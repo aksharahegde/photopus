@@ -4,7 +4,8 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 fail() { echo "Stopped: $1" >&2; exit 1; }
 
-[ -d Photopus/Models/DepthAnythingV2SmallF16.mlpackage ] || fail "the depth model is missing, so Auto focus would not work. Run scripts/get-model.sh first."
+models="DepthAnythingV2SmallF16 DETRResnet50SemanticSegmentationF16P8" # depth for Auto focus, areas for Sky and Water
+for model in $models; do [ -d "Photopus/Models/$model.mlpackage" ] || fail "the model $model is missing. Run scripts/get-model.sh first."; done
 
 # The welcome screen draws its own copy of the icon's octopus.
 shapes() { grep -o ' d="[^"]*"' "$1"; }
@@ -15,7 +16,7 @@ xcodebuild build -quiet -scheme Photopus -configuration Release -destination 'ge
     -derivedDataPath build/release CODE_SIGN_INJECT_BASE_ENTITLEMENTS=NO
 
 app=build/release/Build/Products/Release/Photopus.app
-[ -d "$app/Contents/Resources/DepthAnythingV2SmallF16.mlmodelc" ] || fail "the depth model is not in the app."
+for model in $models; do [ -d "$app/Contents/Resources/$model.mlmodelc" ] || fail "the model $model is not in the app."; done
 [ -f "$app/Contents/Resources/AppIcon.icns" ] || fail "the icon is not in the app."
 codesign --verify --deep --strict "$app"
 codesign -d --entitlements - "$app" 2>&1 | grep -q get-task-allow && fail "the app still has the debugging permission."

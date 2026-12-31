@@ -27,7 +27,7 @@ struct CanvasView: NSViewRepresentable {
         view.isPainting = editor.painting != nil
         view.showsMask = (editor.showsMask || editor.isAdjustingMask) && !editor.showsOriginal
         view.isWhole = editor.showsWholePhoto
-        _ = (editor.viewport, editor.subject, editor.depth, editor.cropProgress, editor.state.crop) // drawing depends on these too
+        _ = (editor.viewport, editor.subject, editor.areas, editor.depth, editor.cropProgress, editor.state.crop) // drawing depends on these too
         view.previewsSDR = editor.previewsSDR
         view.showsHDROverlay = editor.showsHDROverlay && editor.isHDR
         view.updateBrush()

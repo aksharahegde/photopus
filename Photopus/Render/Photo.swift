@@ -54,15 +54,20 @@ final class Photo: Sendable {
     private struct Cached { var proxy: CIImage, peak: Double }
     private let cache = Mutex<[(Version, Cached)]>([])
     /// What is below the edit being dragged. See `Renderer.graded`.
-    private struct Below { var state: EditDocumentState, size: RenderSize, hasSubject: Bool, image: CIImage }
+    private struct Below { var state: EditDocumentState, size: RenderSize, known: Known, image: CIImage }
     private let below = Mutex<Below?>(nil)
     private let half = Mutex<(Version, CIImage)?>(nil)
     let subject = SubjectMask()
+    let areas = AreaMasks()
     let brush = BrushMasks()
     let depth = DepthMap()
     /// Only the latest: moving the focus makes new ones.
     let blurCache = Mutex<(BlurKey, isPrecise: Bool, BlurAmounts)?>(nil)
     let layersCache = Mutex<(LayersKey, BlurLayers)?>(nil)
+
+    /// What has been found so far. A kept picture is outdated when more is known.
+    struct Known: Equatable { var subject, areas, depth: Bool }
+    var known: Known { Known(subject: subject.isFound, areas: areas.isFound, depth: depth.found != nil) }
 
     enum RenderSize {
         /// Half the preview's size, for drags that would otherwise stutter.
@@ -71,14 +76,14 @@ final class Photo: Sendable {
     }
 
     /// Everything the finished picture depends on.
-    struct FinishedKey: Equatable { var state: EditDocumentState, headroom: Double, hasSubject, hasDepth: Bool }
+    struct FinishedKey: Equatable { var state: EditDocumentState, headroom: Double, known: Known }
     /// The finished photo, for the canvas. Made in the background by `keepFinished`.
     private struct Finished { var full, preview: (key: FinishedKey, image: CIImage)? }
     private let finished = Mutex(Finished())
     private let prepared = Mutex<(FinishedKey, Renderer.Edited)?>(nil)
 
     func finishedKey(_ state: EditDocumentState, _ headroom: Double) -> FinishedKey {
-        FinishedKey(state: state, headroom: headroom, hasSubject: subject.isFound, hasDepth: depth.found != nil)
+        FinishedKey(state: state, headroom: headroom, known: known)
     }
 
     /// Nil unless it matches exactly.
@@ -186,6 +191,7 @@ final class Photo: Sendable {
         releaseFinished()
         fullBaked.withLock { $0 = nil }
         subject.releaseFull()
+        areas.releaseFull()
     }
 
     func source(for state: EditDocumentState, size: RenderSize) -> CIImage {
@@ -212,7 +218,7 @@ final class Photo: Sendable {
         return decode(wanted, scale: 1)
     }
 
-    /// A mask stretched over `extent`. Nil when there is no subject, it has not been found yet, or nothing is painted.
+    /// A mask stretched over `extent`. Nil when there is no subject, sky or water, it has not been found yet, or nothing is painted.
     /// `isLive`: see `BrushMasks.image`.
     func mask(_ mask: Mask, in extent: CGRect, isLive: Bool = false) -> CIImage? {
         let isFull = max(extent.width, extent.height) > Self.proxyLongEdge
@@ -228,14 +234,15 @@ final class Photo: Sendable {
         case .subject, .background:
             guard let image = subject.image(for: self, fullSize: isFull) else { return nil }
             return mask == .background ? Kernels.invertMask(stretch(image)) : stretch(image)
+        case .sky, .water, .land: return areas.image(mask, for: self, fullSize: isFull).map(stretch)
         }
     }
 
     func cached(_ state: EditDocumentState, _ size: RenderSize, make: () -> CIImage) -> CIImage {
-        let hasSubject = subject.isFound
-        if let hit = below.withLock({ $0 }), hit.size == size, hit.hasSubject == hasSubject, hit.state == state { return hit.image }
+        let known = known
+        if let hit = below.withLock({ $0 }), hit.size == size, hit.known == known, hit.state == state { return hit.image }
         let image = make()
-        below.withLock { $0 = Below(state: state, size: size, hasSubject: hasSubject, image: image) }
+        below.withLock { $0 = Below(state: state, size: size, known: known, image: image) }
         return image
     }
 

@@ -19,7 +19,7 @@ extension Mask {
             return Kernels.radialMask.apply(extent: extent, arguments: [
                 pixel(center), CIVector(x: rx, y: ry), CIVector(x: cos(angle), y: sin(angle)),
                 Float(min(1 - feather, 1 - 1 / max(rx, ry, 2))), Float(inverted ? 1 : 0)])
-        case .subject, .background, .brush: return nil
+        case .subject, .background, .sky, .water, .land, .brush: return nil
         }
     }
 }

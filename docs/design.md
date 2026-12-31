@@ -256,7 +256,7 @@ Photos also has a checkmark that turns a section off temporarily. We leave it ou
 | Selected | Accent fill, white text, 6 pt corners |
 | Turned off | Symbol and name in `.secondary`, with `eye.slash` |
 | Global | Always first. No eye, and cannot be moved, renamed or deleted. |
-| Add | `plus` in the header, opening a menu: Subject, Background, Brush, Linear Gradient, Radial Gradient |
+| Add | `plus` in the header, opening a menu: Subject, Background, Sky, Water, Brush, Linear Gradient, Radial Gradient |
 | Rename | Double-click the name, or press `Return` |
 | Reorder | Drag. An accent line shows where it will land. |
 | Delete | `Delete` key. No alert, because undo brings it back. [Apple] |
@@ -273,6 +273,9 @@ Photos also has a checkmark that turns a section off temporarily. We leave it ou
 |---|---|
 | Global | `photo` |
 | Subject | `person.fill` |
+| Sky | `cloud.sun.fill` |
+| Water | `water.waves` |
+| Land (only from Auto) | `mountain.2.fill` |
 | Background | `person.and.background.dotted` |
 | Brush | `paintbrush.pointed.fill` |
 | Linear Gradient | `square.tophalf.filled` |
@@ -283,7 +286,7 @@ Photos also has a checkmark that turns a section off temporarily. We leave it ou
 | State | Shown |
 |---|---|
 | Finding the subject | Small spinner in place of the eye |
-| None found | `exclamationmark.triangle`, with the text "No subject found. Try a brush or gradient instead." under the list |
+| None found | `exclamationmark.triangle`, with the text "No subject found. Try a brush or gradient instead." under the list. The same for "No sky found" and "No water found" |
 
 ### 9.4 Mask options (Adjust tab, under Edits)
 

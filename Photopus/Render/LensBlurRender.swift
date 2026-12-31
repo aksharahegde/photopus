@@ -39,13 +39,13 @@ struct BlurLayers { var behind: CIImage, front: CIImage? }
 
 extension Photo {
     struct LayersKey {
-        var state: EditDocumentState, samples: Int, hasSubject, hasDepth: Bool
-        func isSame(as other: LayersKey) -> Bool { state == other.state && hasSubject == other.hasSubject && hasDepth == other.hasDepth }
+        var state: EditDocumentState, samples: Int, known: Known
+        func isSame(as other: LayersKey) -> Bool { state == other.state && known == other.known }
     }
 
     /// Kept until something changes, so zooming and panning do not blur again.
     func blurLayers(_ state: EditDocumentState, samples: Int, make: () -> BlurLayers) -> BlurLayers {
-        let key = LayersKey(state: state, samples: samples, hasSubject: subject.isFound, hasDepth: depth.found != nil)
+        let key = LayersKey(state: state, samples: samples, known: known)
         // Better ones will do, such as while a vignette is dragged.
         if let (old, layers) = layersCache.withLock({ $0 }), old.samples >= samples, old.isSame(as: key) { return layers }
         let layers = make()

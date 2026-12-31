@@ -17,8 +17,8 @@ struct EditList: View {
             rows
             if let id = editor.selectedID {
                 AdjustmentSlider(name: "Opacity", value: \.[edit: id].opacityPercent, range: 0...100, standard: 100, editor: editor)
-                if editor.selectedMask?.needsSubject == true, editor.subject == .missing {
-                    Label("No subject found. Try a brush or gradient instead.", systemImage: "exclamationmark.triangle")
+                if let mask = editor.selectedMask, editor.search(for: mask) == .missing {
+                    Label("No \(mask.wanted) found. Try a brush or gradient instead.", systemImage: "exclamationmark.triangle")
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -123,11 +123,12 @@ struct EditList: View {
     }
 
     @ViewBuilder private func trailing(_ edit: Outline.Edit) -> some View {
-        if edit.mask.needsSubject, editor.subject == .finding {
-            ProgressView().controlSize(.small).accessibilityLabel("Finding the subject")
+        let search = editor.search(for: edit.mask)
+        if search == .finding {
+            ProgressView().controlSize(.small).accessibilityLabel("Finding the \(edit.mask.wanted)")
         } else {
-            if edit.mask.needsSubject, editor.subject == .missing {
-                Image(systemName: "exclamationmark.triangle").accessibilityLabel("No subject found")
+            if search == .missing {
+                Image(systemName: "exclamationmark.triangle").accessibilityLabel("No \(edit.mask.wanted) found")
             }
             Button(edit.isEnabled ? "Turn Off" : "Turn On", systemImage: edit.isEnabled ? "eye" : "eye.slash") { editor.toggleEdit(edit.id) }
                 .labelStyle(.iconOnly)
@@ -155,6 +156,8 @@ struct AddEditItems: View {
     var body: some View {
         item(.subject)
         item(.background)
+        item(.sky)
+        item(.water)
         if hasShortcut { item(.newBrush).keyboardShortcut("b", modifiers: []) } else { item(.newBrush) }
         item(.newLinear)
         item(.newRadial)
@@ -162,7 +165,7 @@ struct AddEditItems: View {
 
     private func item(_ mask: Mask) -> some View {
         Button(mask.title, systemImage: mask.symbol) { editor?.addEdit(mask) }
-            .disabled(mask.needsSubject && editor?.subject == .missing)
+            .disabled(editor?.search(for: mask) == .missing)
     }
 }
 

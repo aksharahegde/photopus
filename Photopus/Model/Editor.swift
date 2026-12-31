@@ -19,7 +19,7 @@ final class Editor {
     private(set) var state = EditDocumentState() {
         didSet {
             let new = Outline(state, untouched: untouched)
-            if new != outline { outline = new }
+            if new != outline { outline = new; findAreas() }
             // A different crop, such as after undo, has a different Fit.
             if tab != .crop, state.crop != oldValue.crop { viewport = Viewport() }
             // One set of points at a time: the ones that belong to what was changed last.
@@ -87,8 +87,10 @@ final class Editor {
     var isFindingAuto = false
     var showsNothingToDo = false
 
-    enum Subject { case finding, missing, found }
-    private(set) var subject = Subject.finding
+    enum Search { case finding, missing, found }
+    private(set) var subject = Search.finding
+    var areas = Search.finding
+    @ObservationIgnored var isLookingForAreas = false
 
     @ObservationIgnored weak var canvas: CanvasMetalView?
     @ObservationIgnored private var sidecar: Sidecar?
@@ -143,6 +145,7 @@ final class Editor {
                 if case .edits(let saved) = found { _ = photo.proxy(for: saved) } else { _ = photo.proxy(for: state) }
                 return (photo, state, sidecar, found, photo.hasLocation)
             }.value
+            (areas, isLookingForAreas) = (.finding, false)
             (self.photo, self.untouched, self.sidecar, state) = (photo, untouched, sidecar, untouched)
             (self.hasLocation, bookmark) = (hasLocation, try? url.bookmarkData(options: .minimalBookmark))
             Self.open.add(self)
@@ -270,6 +273,7 @@ final class Editor {
         let state = state
         pictureTask = Task {
             try? await Task.sleep(for: .seconds(1))
+            await Self.findWhatIsNeeded(state, in: photo)
             if !Task.isCancelled { await RecentPhotos.keepPicture(of: photo, state, for: url, recent: RecentPhotos.all) }
         }
     }
@@ -335,11 +339,12 @@ final class Editor {
         }
     }
 
-    /// Without this, exporting right after opening would miss the subject.
+    /// Without this, exporting right after opening would miss the subject, or the sky.
     private nonisolated static func findWhatIsNeeded(_ state: EditDocumentState, in photo: Photo) async {
         let isAuto = state.lensBlur.isActive && state.lensBlur.mode == .auto
         if isAuto { _ = await photo.depth.find(in: photo) }
         if isAuto || state.localEdits.contains(where: \.mask.needsSubject) { _ = await photo.subject.find(in: photo) }
+        if state.localEdits.contains(where: \.mask.needsAreas) { _ = await photo.areas.find(in: photo) }
     }
 
     /// Works out the edits while the user is still choosing a format and a name. Then only writing the file is left.

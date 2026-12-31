@@ -2,7 +2,7 @@
 
 **Goal:** one click looks at the photo and makes the edits it needs, as ordinary edits you can change, switch off or undo.
 
-In progress: Steps 1 to 3 are built, and Step 3 is being judged. The research, tests and sources behind it are in [auto-edit-research.md](../auto-edit-research.md). [plan.md](../plan.md) keeps the summary.
+In progress: Steps 1 to 4 are built. Step 3 is being judged. Auto does not use the areas yet: that is Step 5. The research, tests and sources behind it are in [auto-edit-research.md](../auto-edit-research.md). [plan.md](../plan.md) keeps the summary.
 
 ## What you will see
 
@@ -100,18 +100,23 @@ Useful even if Auto is never finished.
 **Stop here and judge** (see "How to judge it"). If people prefer the original, fix the look before building landscapes.
 
 ### Step 4. Sky, water and land
-- [ ] Compare Apple's DETR model in 16-bit (86 MB) with its 8-bit version on the test photos. Take the smaller one if the areas look the same.
-- [ ] `get-model.sh` downloads it too, with a fixed version and checksums. `package.sh` checks that it is in the app, and `Credits.rtf` names it.
-- [ ] New `Masks/AreaMasks.swift`, built like `DepthMap`: runs once per photo, on the graphics chip, and keeps the small masks. Islands under 0.5% of the photo join the area around them.
-- [ ] `Mask` gets `sky`, `water` and `land`. Land is everything that is neither sky nor water.
-- [ ] Teach the rest of the app about them:
+- [x] Compare Apple's DETR model in 16-bit (86 MB) with its 8-bit version on the test photos. Take the smaller one if the areas look the same. **Taken: the 43 MB 8-bit palette version.** It differs from the 86 MB one on under 0.5% of the picture, and on 2.3% of the beach photo. The other 8-bit version and the 6-bit one (32 MB) differ by up to 3.7%.
+- [x] `get-model.sh` downloads it too, with a fixed version and checksums. `package.sh` checks that it is in the app, and `Credits.rtf` names it.
+- [x] New `Masks/AreaMasks.swift`, built like `DepthMap`: runs once per photo, on the graphics chip, and keeps the small masks. Islands under 0.5% of the photo join the area around them.
+- [x] `Mask` gets `sky`, `water` and `land`. Land is everything that is neither sky nor water.
+- [x] Teach the rest of the app about them:
   - `Photo.mask`, `Mask.checked`, `Mask.gradient`, `Outline.kind`, titles and symbols, `MaskHandles`.
   - `findWhatIsNeeded`, or an export right after opening would leave the edits out.
-  - Every kept picture that remembers `hasSubject` (`Below`, `FinishedKey`, `LayersKey`) must also remember whether areas were found. Otherwise the window keeps showing a picture without them.
+  - Every kept picture (`Below`, `FinishedKey`, `LayersKey`) remembers everything found so far, in one value (`Photo.Known`). Otherwise the window keeps showing a picture without them.
   - The recent photos on the welcome screen.
-- [ ] Reopening a photo with a Sky edit finds the areas again, with the same spinner and "not found" message that Subject has.
-- [ ] Add Edit offers **Sky** and **Water** by hand. Land only comes from Auto.
-- [ ] Saved files: write version 2 **only if** an edit uses one of the new masks. Version 0.9 then says "made with a newer version" for those photos and still opens all others. Without this it would call the file damaged.
+- [x] Reopening a photo with a Sky edit finds the areas again, with the same spinner and "not found" message that Subject has.
+- [x] Add Edit offers **Sky** and **Water** by hand. Land only comes from Auto.
+- [x] Saved files: write version 2 **only if** an edit uses one of the new masks. Version 0.9 then says "made with a newer version" for those photos and still opens all others. Without this it would call the file damaged.
+
+**What it finds** (12 test photos)
+- Sky and water are right in all photos that have them, with clean edges along hills, boats and tree trunks. No false finds over 1% in the others.
+- It misses part of the white surf on a beach, and some water between branches. That comes from the model. Fix it by hand with a brush, for now.
+- Finding takes 0.2 to 0.3 s in a debug build, once per photo, and only when an edit needs it.
 
 ### Step 5. Landscapes
 - [ ] The three-tone recipe: sky, water and land.
@@ -141,11 +146,11 @@ Useful even if Auto is never finished.
 - [x] Closing the photo while Auto works changes nothing.
 
 **Masks and files**
-- [ ] The smooth gradient from Step 1.
-- [ ] Sky, water and land add up to the whole photo.
-- [ ] Preview and export match with area edits. A Sky edit also shows after reopening, and in an export made right away.
-- [ ] A file with a Sky edit is version 2, one without is version 1, and old files still open.
-- [ ] The random edits in `HardeningTests` include the new masks.
+- [x] The smooth gradient from Step 1.
+- [x] Sky, water and land add up to the whole photo.
+- [x] Preview and export match with area edits. A Sky edit also shows after reopening, and in an export made right away.
+- [x] A file with a Sky edit is version 2, one without is version 1, and old files still open.
+- [x] The random edits in `HardeningTests` include the new masks.
 
 ## How to judge it
 

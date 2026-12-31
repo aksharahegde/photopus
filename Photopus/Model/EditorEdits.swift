@@ -55,6 +55,9 @@ extension Mask {
         switch self {
         case .subject: "Subject"
         case .background: "Background"
+        case .sky: "Sky"
+        case .water: "Water"
+        case .land: "Land"
         case .brush: "Brush"
         case .linearGradient: "Linear Gradient"
         case .radialGradient: "Radial Gradient"
@@ -65,6 +68,9 @@ extension Mask {
         switch self {
         case .subject: "person.fill"
         case .background: "person.and.background.dotted"
+        case .sky: "cloud.sun.fill"
+        case .water: "water.waves"
+        case .land: "mountain.2.fill"
         case .brush: "paintbrush.pointed.fill"
         case .linearGradient: "square.tophalf.filled"
         case .radialGradient: "circle.circle"
@@ -72,6 +78,9 @@ extension Mask {
     }
 
     var needsSubject: Bool { self == .subject || self == .background }
+    var needsAreas: Bool { self == .sky || self == .water || self == .land }
+    /// For "Finding the subject" and "No sky found".
+    var wanted: String { needsSubject ? "subject" : title.lowercased() }
 
     /// The top half, as for a sky.
     static let newLinear = Mask.linearGradient(start: CGPoint(x: 0.5, y: 0.8), end: CGPoint(x: 0.5, y: 0.45), feather: 1)
@@ -92,6 +101,23 @@ extension Editor {
 
     /// Its kind of mask, without its shape or strokes.
     var selectedMask: Mask? { selection.flatMap { id in outline.edits.first { $0.id == id }?.mask } }
+
+    /// Whether a mask can be drawn. Brushes and gradients always can.
+    func search(for mask: Mask) -> Search {
+        if mask.needsSubject { return subject }
+        guard mask.needsAreas else { return .found }
+        return areas == .found && photo?.areas.share(mask) == 0 ? .missing : areas
+    }
+
+    /// Only when an edit needs them, because most photos never do.
+    func findAreas() {
+        guard let photo, !isLookingForAreas, outline.edits.contains(where: \.mask.needsAreas) else { return }
+        isLookingForAreas = true
+        Task {
+            let isFound = await photo.areas.find(in: photo)
+            if self.photo === photo { areas = isFound ? .found : .missing }
+        }
+    }
 
     func addEdit(_ mask: Mask) {
         // Pressing B twice must not leave an empty edit behind.

@@ -18,6 +18,11 @@ using namespace metal;
 
 [[stitchable]] float4 invertMask(coreimage::sample_t m) { return float4(float3(1 - m.r), 1); }
 
+// Whatever is neither sky nor water.
+[[stitchable]] float4 landMask(coreimage::sample_t sky, coreimage::sample_t water) {
+    return float4(float3(clamp(1 - sky.r - water.r, 0.0, 1.0)), 1);
+}
+
 // A plain mix, so values above 1.0 and below 0 survive.
 [[stitchable]] float4 blendEdit(coreimage::sample_t before, coreimage::sample_t after, coreimage::sample_t mask, float opacity) {
     return mix(before, after, clamp(mask.r, 0.0, 1.0) * opacity);

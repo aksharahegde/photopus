@@ -52,11 +52,11 @@ You need Xcode 27.3, the version it is developed with.
 git clone https://github.com/aksharahegde/photopus.git
 cd photopus
 xcodebuild -downloadComponent MetalToolchain   # Apple's shader compiler, once per Mac
-./scripts/get-model.sh                         # the depth model, 50 MB
+./scripts/get-model.sh                         # the depth and area models, 93 MB
 open Photopus.xcodeproj
 ```
 
-Press Run in Xcode. Without the depth model the app still works, except for automatic focus in Lens Blur.
+Press Run in Xcode. Without the models the app still works, except for automatic focus in Lens Blur and the Sky and Water masks.
 
 To make a DMG you can install from, run `./scripts/package.sh`. It ends up in `build/`.
 
@@ -111,4 +111,4 @@ Bug reports and focused fixes are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md
 
 ## Licence
 
-[MIT](LICENSE). The depth model, [Depth Anything V2 Small](https://huggingface.co/apple/coreml-depth-anything-v2-small), is not part of this repository and has its own licence, Apache 2.0.
+[MIT](LICENSE). The two models, [Depth Anything V2 Small](https://huggingface.co/apple/coreml-depth-anything-v2-small) and [DETR ResNet-50](https://huggingface.co/apple/coreml-detr-semantic-segmentation), are not part of this repository and have their own licence, Apache 2.0.

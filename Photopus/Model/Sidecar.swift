@@ -103,8 +103,9 @@ struct Sidecar: Sendable {
         // A link to a device or pipe would never end.
         guard let data = Data(contentsOfRegularFile: current, atMost: Self.mostBytes),
               let version = try? JSONDecoder().decode(Version.self, from: data) else { return .damaged }
-        guard version.schemaVersion <= EditDocumentState.currentSchemaVersion else { return .newer }
+        guard version.schemaVersion <= EditDocumentState.newestSchemaVersion else { return .newer }
         guard var state = try? JSONDecoder().decode(EditDocumentState.self, from: data), state.localEdits.count <= EditDocumentState.mostEdits else { return .damaged }
+        state.schemaVersion = EditDocumentState.currentSchemaVersion
         state.source?.places = nil
         state.source?.fileNumber = nil
         return state.source?.fingerprint == fingerprint ? .edits(state.checked) : .otherPhoto(state.checked)
@@ -117,6 +118,7 @@ struct Sidecar: Sendable {
                 var state = state
                 state.source?.places = earlier.filter { $0 != path } + [path]
                 state.source?.fileNumber = fileNumber
+                if state.localEdits.contains(where: \.mask.needsAreas) { state.schemaVersion = EditDocumentState.newestSchemaVersion }
                 let encoder = JSONEncoder()
                 encoder.outputFormatting = .sortedKeys
                 try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])

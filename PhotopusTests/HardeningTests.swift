@@ -106,7 +106,8 @@ struct KeptPictureTests {
         for i in 0..<60 { editor.viewport = Viewport(zoom: 1, center: CGPoint(x: 0.5 + Double(i % 10) / 100, y: 0.5)); try await Task.sleep(for: .milliseconds(16)) }
         #expect(try await isKept())
         editor.viewport = Viewport()
-        try await Task.sleep(for: .milliseconds(200))
+        // At the next redraw, which takes longer when other tests keep the graphics chip busy.
+        for _ in 0..<60 where photo.hasFull(for: editor.visibleState) { try await Task.sleep(for: .milliseconds(50)) }
         #expect(photo.keptFinished(editor.visibleState, headroom: headroom) == nil)
         #expect(!photo.hasFull(for: editor.visibleState))
         // Slow edits get a finished picture at Fit too. Cheap ones do not need it.
@@ -157,7 +158,7 @@ struct RandomUseTests {
             case 6: let v = random(-5...5); editor.change("Exposure") { $0.globalAdjustments.exposure = v }
             case 7...10: editor.undo()
             case 11...12: editor.redo()
-            case 13...14 where editor.state.localEdits.count < 6: editor.addEdit([.newLinear, .newRadial, .newBrush, .subject, .background].randomElement(using: &dice)!)
+            case 13...14 where editor.state.localEdits.count < 6: editor.addEdit([.newLinear, .newRadial, .newBrush, .subject, .background, .sky, .water, .land].randomElement(using: &dice)!)
             case 15: if let id { editor.deleteEdit(id) }
             case 16: if let id { editor.duplicateEdit(id) }
             case 17: if let id { editor.moveEdit(id, by: Bool.random(using: &dice) ? 1 : -1) }
