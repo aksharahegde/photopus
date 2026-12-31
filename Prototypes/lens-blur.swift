@@ -48,7 +48,7 @@ func px(_ i:CIImage,_ x:Double,_ y:Double)->Float{var p=[Float](repeating:0,coun
 // args: name path focusX focusY(top-origin)
 var a=Array(CommandLine.arguments.dropFirst(2))
 while a.count>=4 { let name=a[0], full=CIImage(contentsOf:URL(fileURLWithPath:a[1]),options:[.applyOrientationProperty:true])!, fx=Double(a[2])!, fy=1-Double(a[3])!; a.removeFirst(4)
- let k=2560/max(full.extent.width,full.extent.height); let e=CGRect(x:0,y:0,width:floor(full.extent.width*k),height:floor(full.extent.height*k))
+ let k=(ProcessInfo.processInfo.environment["FULL"] != nil ? 4096.0 : 2560.0)/max(full.extent.width,full.extent.height); let e=CGRect(x:0,y:0,width:floor(full.extent.width*k),height:floor(full.extent.height*k))
  let img=full.f("CILanczosScaleTransform",[kCIInputScaleKey:k]).cropped(to:e).bake()
  var pb:CVPixelBuffer!; CVPixelBufferCreate(nil,c0.pixelsWide,c0.pixelsHigh,c0.pixelFormatType,[kCVPixelBufferIOSurfacePropertiesKey:[:]] as CFDictionary,&pb)
  ctx.render(img.fit(.init(x:0,y:0,width:c0.pixelsWide,height:c0.pixelsHigh)),to:pb,bounds:.init(x:0,y:0,width:c0.pixelsWide,height:c0.pixelsHigh),colorSpace:sRGB)
@@ -59,15 +59,16 @@ while a.count>=4 { let name=a[0], full=CIImage(contentsOf:URL(fileURLWithPath:a[
  let focus=px(dep,fx,fy); print(name,Int(e.width),"x",Int(e.height),"depth first",Int(ms(t1)),"ms, again",Int(ms(t2)),"ms raw range",lo,hi,"focus",focus,"bottom",px(dep,0.5,0.03),"top",px(dep,0.5,0.97))
  let h=ImageRequestHandler(ctx.createCGImage(img,from:e,format:.RGBA8,colorSpace:sRGB)!); var lowM=CIImage(color:.black).cropped(to:.init(x:0,y:0,width:512,height:512)); var hasMask=false
  if let ob=try await h.perform(GenerateForegroundInstanceMaskRequest()),!ob.allInstances.isEmpty { let l=grey(CIImage(cvPixelBuffer:try ob.generateMask(for:ob.allInstances),options:[.colorSpace:NSNull()])).bake(); if px(l,fx,fy)>0.5 {lowM=l;hasMask=true} }
- let R=0.02*2560.0, zone=Float(0.06), fall=Float(0.45)
+ let R=0.02*Double(max(e.width,e.height)), zone=Float(0.06), fall=Float(0.45)
  // naive: depth only
- let dUp=guided(dep,img).bake(), cocN=col("cocMap",e,[dUp,focus,zone,fall]).bake()
+ func lockD(_ l:CIImage)->CIImage{ guided(l,img).f("CIMinimumCompositing",[kCIInputBackgroundImageKey:mm(l,"CIMorphologyMaximum",3).blur(0.7).fit(e)]).f("CIMaximumCompositing",[kCIInputBackgroundImageKey:mm(l,"CIMorphologyMinimum",3).blur(0.7).fit(e)]).cropped(to:e) }
+ let dOld=guided(dep,img).bake(), cocOld=col("cocMap",e,[dOld,focus,zone,fall]).bake(); let dUp=lockD(dep).bake(), cocN=col("cocMap",e,[dUp,focus,zone,fall]).bake()
  // mask-aware: fill background depth behind and around the subject, so its soft edge does not count
  let mask=hasMask ? locked(lowM,img).bake() : CIImage(color:.black).cropped(to:e)
  let mL=mm(lowM.fit(dep.extent),"CIMorphologyMaximum",6).bake()
  let fill=col("divide",dep.extent,[col("mul1m",dep.extent,[dep,mL]).blur(20),col("mul1m",dep.extent,[CIImage(color:.white).cropped(to:dep.extent),mL]).blur(20),dep,mL.blur(1.5)])
- let bg=hasMask ? guided(fill,img).bake() : dUp
- let coc=col("cocMap",e,[bg,focus,zone,fall]).bake()
+ let bg=hasMask ? lockD(fill).bake() : dUp
+ let cl=col("cocMap",dep.extent,[hasMask ? fill : dep,focus,zone,fall]).bake(); let coc=lockD(mm(mm(cl,"CIMorphologyMaximum",3),"CIMorphologyMinimum",3).cropped(to:cl.extent).bake()).bake()
  func v1(_ r:Double)->CIImage{img.clampedToExtent().f("CIMaskedVariableBlur",["inputMask":cocN,"inputRadius":r/2]).cropped(to:e)}
  func v2(_ r:Double)->CIImage{ let s=CGRect(x:0,y:0,width:floor(e.width/4),height:floor(e.height/4)); let m=mm(mask.fit(s),"CIMorphologyMaximum",3), w=col("mul1m",s,[CIImage(color:.white).cropped(to:s),m])
   var filled=img; for sg in [48.0,16,5]{ let n=col("mul1m",s,[img.fit(s),m]).blur(sg), d=w.blur(sg); let q=n.f("CIDivideBlendMode",[:]); _=q; let ki=div3(n,d,s).fit(e); filled=over(filled,ki,m.fit(e),sg==48 ? nil : d.fit(e)) }
@@ -78,8 +79,10 @@ while a.count>=4 { let name=a[0], full=CIImage(contentsOf:URL(fileURLWithPath:a[
   return col("compose",e,[img,(sc<1 ? g.blur(0.7) : g).fit(e),coc,mask,Float(r)]) }
  let td=MTLTextureDescriptor.texture2DDescriptor(pixelFormat:.rgba16Float,width:Int(e.width),height:Int(e.height),mipmapped:false); td.usage=[.shaderRead,.shaderWrite]; let tex=dev.makeTexture(descriptor:td)!
  func time(_ n:String,_ mk:(Double)->CIImage){ var ts:[Double]=[]; for i in 0..<14{ let im=mk(R*(0.9+0.01*Double(i))); let d=clock.measure{ let t=try! ctx.startTask(toRender:im,to:CIRenderDestination(mtlTexture:tex,commandBuffer:nil)); _=try! t.waitUntilCompleted() }; if i>3{ts.append(ms(d))} }; print("  ",n,String(format:"%.1f ms median",ts.sorted()[ts.count/2])) }
- time("1 variable blur",v1); time("2 fill",v2); time("3 gather full 96",{v3($0,96,1)}); time("3 gather half 96",{v3($0,96,0.5)}); time("3 gather half 48",{v3($0,48,0.5)})
- img.save("out/\(name)-0src.jpg"); v1(R).save("out/\(name)-1var.jpg"); v2(R).save("out/\(name)-2fill.jpg"); v3(R,96,0.5).save("out/\(name)-3half.jpg"); v3(R,96,1).save("out/\(name)-4full.jpg"); v3(R,96,0.5,4).save("out/\(name)-5boost.jpg"); dUp.save("out/\(name)-depth.jpg"); coc.save("out/\(name)-coc.jpg")
+ if ProcessInfo.processInfo.environment["FULL"] != nil { time("full size half-res 96",{v3($0,96,0.5,4)}); time("full size full-res 96",{v3($0,96,1,4)}) } else {
+  
+  func v3x(_ c:CIImage)->CIImage{ let s=CGRect(x:0,y:0,width:floor(e.width/2),height:floor(e.height/2)); let g=ks["gather"]!.apply(extent:s,roiCallback:{_,r in r.insetBy(dx:-60,dy:-60)},arguments:[img.fit(s).clampedToExtent(),c.fit(s).clampedToExtent(),mask.fit(s).clampedToExtent(),Float(R/2),Float(96),Float(4)])!; return col("compose",e,[img,g.blur(0.7).fit(e),c,mask,Float(R)]) }
+  v3x(cocOld).save("out/\(name)-old.jpg"); v3(R,96,0.5,4).save("out/\(name)-new96.jpg"); v3(R,64,0.5,4).save("out/\(name)-new64.jpg"); v3(R,48,0.5,4).save("out/\(name)-new48.jpg") }
 }
 func div3(_ n:CIImage,_ d:CIImage,_ s:CGRect)->CIImage{ (extra["div3"] as! CIColorKernel).apply(extent:s,arguments:[n,d])! }
 func over(_ base:CIImage,_ f:CIImage,_ m:CIImage,_ conf:CIImage?)->CIImage{ (extra["over"] as! CIColorKernel).apply(extent:base.extent,arguments:[base,f,m,conf ?? CIImage(color:.white).cropped(to:base.extent)])! }

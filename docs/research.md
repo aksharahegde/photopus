@@ -344,12 +344,14 @@ Times are for the blur step alone on a 2560 px proxy.
 | `CIMaskedVariableBlur` with depth only | 4 ms | Hair smears and the raised hand goes soft. Rejected. |
 | A: fill the subject area, then `CIMaskedVariableBlur` | 8 to 9 ms | Clean hair, but highlights blur into soft smudges |
 | B: own gather kernel, half size, 96 samples | 8 to 11 ms | Clean hair and round highlight discs, closest to the phone |
-| B with 48 samples | 6 to 8 ms | Timed only, not yet judged by eye |
+| B with 48 samples | 6 to 8 ms | Faint ripple in smooth areas |
 | B at full proxy size, 96 samples | 18 to 23 ms | No visible gain over half size |
 
 What made the difference in A and B was using the subject mask as well as depth: the whole subject stays sharp, and the background is blurred without any subject colour.
 
-**Open:** near objects that are out of focus have hard edges with small specks, such as the tree trunk in the boat photo.
+**Edge specks, fixed:** near objects first had thin sharp lines along their edges. Between a near object and a far background, smoothed depth passes through the focus distance, so a sliver looks in focus. The fix is to work out the blur amount on the small depth map, close gaps in it (3 px), and only then refine it to full size. The cost is that very thin objects in focus can soften slightly.
+
+**Sample count:** 48 and 64 samples show a faint ripple in smooth areas. Use 96 for the still image and export, and 48 only while dragging if speed needs it. At full 12 MP size, 96 samples took 31 ms with the gather at half size.
 
 ## Sources
 

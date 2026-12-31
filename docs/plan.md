@@ -45,7 +45,7 @@ Photopus/
 ├── Masks/       Vision, depth, gradients, brush rasteriser
 └── UI/          canvas, inspector, edit list, export dialog
 PhotopusTests/
-prototypes/      throwaway Phase 1 code, never imported by the app
+Prototypes/      throwaway Phase 1 code, never imported by the app
 ```
 
 One rule matters most: **the graph builder is a plain function.** It takes the edit state, source image, cached masks and render scale, and returns a `CIImage`. Preview, export and tests all call the same function. That is what keeps them matching.
@@ -127,8 +127,8 @@ Keep the last option. Without it, a failing test stalled for more than three min
   2. Fill the subject area from its surroundings, blur, then composite the sharp subject on top.
   3. A custom Metal gather kernel that ignores in-focus neighbours.
 - [x] Time each on a 2560 px proxy.
-- [ ] Time the chosen method at full size.
-- [ ] Lock the refined depth map the same way as the masks. Near objects show specks along their edges.
+- [x] Time the chosen method at full size: 31 ms at 12 MP.
+- [x] Fix the specks along the edges of near objects.
 
 **Decide together:** I show the comparisons and you pick what looks right. Image quality is your call, not something a test can settle.
 
