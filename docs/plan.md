@@ -459,6 +459,19 @@ For Release timings add `-configuration Release ENABLE_TESTABILITY=YES ENABLE_HA
 
 ---
 
+## Phase 14: Level, frame and grade
+
+**Goal:** Auto straightens a tilted horizon, the Crop tab proposes a crop by photographers' rules, and grading is measured inside the frame.
+
+**Detailed plan:** [phases/phase-14.md](phases/phase-14.md). **Research:** [composition-research.md](composition-research.md)
+
+- [ ] Straighten only when two signals agree.
+- [ ] Auto in the Crop tab: candidate crops, composition rules, aesthetics veto.
+- [ ] Grade measured inside the crop, with limits on skin.
+- [ ] People prefer the proposed crop in a blind comparison.
+
+---
+
 ## Risks
 
 | Risk | Phase | Early sign | Fallback |
