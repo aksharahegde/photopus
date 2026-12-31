@@ -1,0 +1,15 @@
+# Changelog
+
+What people using Photopus will notice. Before 1.0, anything may still change, but edits you have saved should keep opening.
+
+## 0.9 (not released yet)
+
+The first public version.
+
+- Local edits with subject, background, brush and gradient masks
+- Light, colour, colour grading, clarity and sharpening
+- Lens blur, black & white, vignette and crop
+- HDR photos: open, edit, view and export
+- Export as JPEG, HEIF, PNG and 16-bit TIFF, without the location unless you turn it on
+- A welcome screen with recent photos
+- Edits are kept in one folder, and found again after a photo is renamed or moved

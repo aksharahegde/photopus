@@ -29,7 +29,7 @@ final class DepthMap: Sendable {
 
     var found: Found? { state.withLock { $0 } }
 
-    /// The model is not in git: see docs/plan.md. Without it the app works, except for Auto focus.
+    /// The model is not in git: scripts/get-model.sh downloads it. Without it the app works, except for Auto focus.
     /// On the GPU, because the Neural Engine is a little faster but needs 6 seconds the first time on each Mac.
     /// Behind a lock, because a model may only be used by one thread at a time.
     private static let model = Mutex<MLModel?>({

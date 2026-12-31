@@ -4,7 +4,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 fail() { echo "Stopped: $1" >&2; exit 1; }
 
-[ -d Photopus/Models/DepthAnythingV2SmallF16.mlpackage ] || fail "the depth model is missing, so Auto focus would not work. See docs/plan.md."
+[ -d Photopus/Models/DepthAnythingV2SmallF16.mlpackage ] || fail "the depth model is missing, so Auto focus would not work. Run scripts/get-model.sh first."
 
 # The welcome screen draws its own copy of the icon's octopus.
 shapes() { grep -o ' d="[^"]*"' "$1"; }

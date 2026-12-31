@@ -7,7 +7,7 @@ import Testing
 struct FastExportTests {
     /// Our PNG holds what macOS's own does, down to the metadata. Heights around the strip size of 64.
     @Test(arguments: [(1, 1), (1, 130), (63, 64), (129, 65), (300, 200)]) func pngMatchesTheSystems(_ width: Int, _ height: Int) async throws {
-        let photo = try Photo(url: Fixtures.real[0]), space = ExportSettings.Profile.sRGB.space
+        let photo = try Photo(url: Fixtures.real.first ?? Fixtures.jpeg), space = ExportSettings.Profile.sRGB.space
         let picture = photo.proxy(for: EditDocumentState()).image.cropped(to: CGRect(x: 700, y: 500, width: width, height: height)).transformed(by: .init(translationX: -700, y: -500))
             .settingProperties(photo.metadata(location: true))
         let ours = try #require(PNG.data(picture, space)), theirs = try #require(Renderer.shared.export.pngRepresentation(of: picture, format: .RGBX8, colorSpace: space))

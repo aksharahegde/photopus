@@ -292,11 +292,14 @@ struct EditorTests {
         defer { window.close() }
         try await Task.sleep(for: .milliseconds(300))
 
-        func send(_ type: NSEvent.EventType, _ x: CGFloat, clicks: Int = 1) async throws {
+        func post(_ type: NSEvent.EventType, _ x: CGFloat, clicks: Int = 1) throws {
             // The slider is the lower part of a block about 31 pt high in the middle of the window.
             let event = try #require(NSEvent.mouseEvent(with: type, location: CGPoint(x: x, y: 32), modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
                                                         windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: clicks, pressure: 1))
             NSApp.postEvent(event, atStart: false)
+        }
+        func send(_ type: NSEvent.EventType, _ x: CGFloat) async throws {
+            try post(type, x)
             try await Task.sleep(for: .milliseconds(30))
         }
         try await send(.leftMouseDown, 150)
@@ -308,11 +311,12 @@ struct EditorTests {
         #expect(editor.undoSteps.count == 1)
 
         try await Task.sleep(for: .seconds(NSEvent.doubleClickInterval + 0.1))
+        // All at once: a busy computer could otherwise pull the two clicks too far apart.
         for clicks in 1...2 {
-            try await send(.leftMouseDown, 60, clicks: clicks)
-            try await send(.leftMouseUp, 60, clicks: clicks)
+            try post(.leftMouseDown, 60, clicks: clicks)
+            try post(.leftMouseUp, 60, clicks: clicks)
         }
-        try await Task.sleep(for: .milliseconds(200))
+        for _ in 0..<60 where editor.state.globalAdjustments.contrast != 0 { try await Task.sleep(for: .milliseconds(50)) }
         #expect(editor.state.globalAdjustments.contrast == 0)
         editor.undo()
         #expect(editor.state.globalAdjustments.contrast == dragged)

@@ -1,0 +1,18 @@
+# Only builds. The tests need a real screen and graphics chip: run scripts/test.sh on a Mac.
+name: Build
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: xcode-27
+    timeout-minutes: 30
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.3.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@v4
+      - run: xcodebuild -downloadComponent MetalToolchain
+      - run: xcodebuild build-for-testing -quiet -scheme Photopus -destination 'generic/platform=macOS' -derivedDataPath build/debug

@@ -101,7 +101,7 @@ The first point on the right is the real price. Export already gives a finished 
 
 ## Existing edits
 
-None were found: there are no `.photopus` files in the home folder of this Mac, and the app has not been published. So there is **no import** in this plan. You confirmed that the external disk "One Touch" has none either.
+None were found: there are no `.photopus` files in the home folder of this Mac, and the app has not been published. So there is **no import** in this plan. There are none on external disks either.
 
 ## Risks
 

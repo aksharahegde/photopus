@@ -318,7 +318,7 @@ For Release timings add `-configuration Release ENABLE_TESTABILITY=YES ENABLE_HA
 - [x] Lower-quality blur while dragging and full quality on release, only if speed requires it.
 - [x] Include the model's Apache-2.0 licence text in the app.
 
-**The model is not in git.** To build with Auto focus, download `DepthAnythingV2SmallF16.mlpackage` from [huggingface.co/apple/coreml-depth-anything-v2-small](https://huggingface.co/apple/coreml-depth-anything-v2-small) and put it in `Photopus/Models/`. Without it the app builds and works, and Auto says it is not available.
+**The model is not in git.** To build with Auto focus, run `scripts/get-model.sh`. It puts `DepthAnythingV2SmallF16.mlpackage` from [huggingface.co/apple/coreml-depth-anything-v2-small](https://huggingface.co/apple/coreml-depth-anything-v2-small) in `Photopus/Models/`. Without it the app builds and works, and Auto says it is not available.
 
 **Tests**
 - [x] Strength 0 changes nothing.

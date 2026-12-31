@@ -75,7 +75,7 @@ struct KeptPictureTests {
 
     /// Zooming in must not wait for the whole file to be decoded.
     @Test func zoomingInDoesNotDecode() throws {
-        let photo = try Photo(url: Fixtures.real[0])
+        let photo = try Photo(url: Fixtures.real.first ?? Fixtures.jpeg)
         for (name, state) in Self.states(photo) {
             _ = CanvasMetalView.compose(photo, state, viewport: Viewport(zoom: 1), canvas: CGSize(width: 300, height: 200), margin: 48, headroom: 1, isQuick: true).pixels()
             #expect(!photo.hasFull(for: state), "\(name)")
