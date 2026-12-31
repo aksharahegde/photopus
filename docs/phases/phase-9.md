@@ -59,8 +59,8 @@ Without a membership the app cannot be checked ("notarised") by Apple. What that
 
 ### Step 3. Accessibility
 - [x] Every control has a name. Checked in the source instead of by a test, because SwiftUI only fills in names while VoiceOver or a similar tool is connected. Two gaps fixed.
-- [ ] Everything except painting works from the keyboard, in the order toolbar, canvas, inspector.
-- [ ] Try Reduce Transparency, Increase Contrast and Reduce Motion on each tab.
+- [x] Everything except painting works from the keyboard, in the order toolbar, canvas, inspector.
+- [x] Try Reduce Transparency, Increase Contrast and Reduce Motion on each tab.
 - [x] The canvas capsule gets a border with Increase Contrast.
 
 ### Step 4. Icon
@@ -68,7 +68,7 @@ Without a membership the app cannot be checked ("notarised") by Apple. What that
 - [x] Build it in layers for Icon Composer, and check default, dark, clear and tinted, down to 16 pt.
 
 ### Step 5. Last look
-- [ ] Go through design §16 on every screen, at the smallest and full window size, at 270, 300 and 360 pt inspector width, and with another accent colour.
+- [x] Go through design §16 on every screen, at the smallest and full window size, at 270, 300 and 360 pt inspector width, and with another accent colour.
 - [x] Every command in the menu bar, every symbol button with a tooltip, all texts in the right case.
 - [ ] Welcome screen, slow loading and every message in design §11.4.
 - [x] About window: version, and the depth model's licence.
