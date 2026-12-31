@@ -353,6 +353,22 @@ What made the difference in A and B was using the subject mask as well as depth:
 
 **Sample count:** 48 and 64 samples show a faint ripple in smooth areas. Use 96 for the still image and export, and 48 only while dragging if speed needs it. At full 12 MP size, 96 samples took 31 ms with the gather at half size.
 
+### Render core
+
+Phase 2 measurements, every adjustment at a strong value.
+
+| Photo | Fit | 100% zoom | Preview against export: mean / 99% |
+|---|---|---|---|
+| Phone JPEG, 12 MP | 7.8 ms | 7.7 ms | 0.0030 / 0.029 |
+| HDR JPEG (generated) | 8.0 ms | 7.5 ms | 0.0009 / 0.017 |
+| Nikon RAW | 7.1 ms | 8.0 ms | 0.0040 / 0.032 |
+
+- Times are medians for a 2560×1600 canvas in Release, including building and encoding. Without clarity it is about 5 ms, without sharpening about 4 ms.
+- Our one-pass sharpening kernel replaced `CIUnsharpMask`, and a plain downsample replaced the blur before clarity. Together they cut about 4 ms.
+- RAW at 100% took 48 ms while it was decoded every frame. The decoded photo now stays in memory: 8 bytes per pixel, about 100 MB at 12 MP. Changing exposure or white balance on a RAW file still decodes again.
+- An idle window with a photo open used no GPU time over 10 seconds.
+- Core Image tone-maps lazily loaded HDR files when the destination is SDR, so HDR photos are decoded into memory before export.
+
 ## Sources
 
 **Google:** [Object Brush segmentation][gseg] · [Control points paper (2013)][nik] · [Ultra HDR image format][uhdr] · [App Store listing][app] · Help: [Stacks][stacks], [Getting started][start], [Save and export][save], [Tune Image][tune], [Details][details], [Selective][selective], [Lens Blur][lens], [Crop][crop], [Vignette][vignette], [Black & White][bw], [Noir][noir], [Histogram][histogram], [Zoom conflicts][zoom]

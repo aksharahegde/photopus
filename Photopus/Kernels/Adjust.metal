@@ -1,0 +1,83 @@
+#include <CoreImage/CoreImage.h>
+using namespace metal;
+
+// All kernels work in extended linear Display P3. Values above 1.0 are HDR and must survive.
+
+constant float3 kLuma = float3(0.2289746, 0.6917385, 0.0792869);
+constant float kGrey = 0.18;
+
+static float stops(float y) { return log2(max(y, 1e-6) / kGrey); }
+
+// Must match ToneCurve in Swift. Each step alone is monotonic, so tones can never swap order.
+static float toneCurve(float l, float ev, float contrast, float hi, float sh, float wh, float bl) {
+    l += ev;
+    l += contrast * 0.5 * l / (1 + (l / 3) * (l / 3));
+    l += hi * 1.5 * smoothstep(-1.0, 2.5, l);
+    l += sh * 1.5 * (1 - smoothstep(-4.0, 0.5, l));
+    l += wh * 0.8 * smoothstep(0.5, 3.0, l);
+    l += bl * 1.5 * (1 - smoothstep(-7.0, -2.0, l));
+    return l;
+}
+
+[[stitchable]] float4 tone(coreimage::sample_t s, float ev, float contrast, float hi, float sh, float wh, float bl) {
+    float l = stops(dot(s.rgb, kLuma));
+    return float4(s.rgb * exp2(toneCurve(l, ev, contrast, hi, sh, wh, bl) - l), s.a);
+}
+
+// Each wheel is (tint rgb with zero luminance, brightness in stops).
+[[stitchable]] float4 grade(coreimage::sample_t s, float4 shadow, float4 mid, float4 high) {
+    float y = dot(s.rgb, kLuma);
+    float l = stops(y);
+    float ws = 1 - smoothstep(-4.0, 0.0, l), wh = smoothstep(-1.0, 2.5, l);
+    float wm = max(0.0, 1 - ws - wh);
+    float4 g = shadow * ws + mid * wm + high * wh;
+    return float4((s.rgb + max(y, 0.0) * g.rgb) * exp2(g.w), s.a);
+}
+
+// Clarity: a guided filter on log brightness, run at a small fixed size.
+[[stitchable]] float4 logMoments(coreimage::sample_t s) {
+    float l = max(stops(dot(s.rgb, kLuma)), -8.0);
+    return float4(l, l * l, 0, 1);
+}
+
+[[stitchable]] float4 guidedCoefficients(coreimage::sample_t mean, float epsilon) {
+    float variance = max(mean.g - mean.r * mean.r, 0.0);
+    float a = variance / (variance + epsilon);
+    return float4(a, mean.r * (1 - a), 0, 1);
+}
+
+[[stitchable]] float4 clarity(coreimage::sample_t s, coreimage::sample_t ab, float amount) {
+    float l = max(stops(dot(s.rgb, kLuma)), -8.0);
+    float detail = l - (ab.r * l + ab.g);
+    return float4(s.rgb * exp2(clamp(detail * amount, -1.5, 1.5)), s.a);
+}
+
+// Unsharp mask in one pass: nine smoothed samples stand in for a small Gaussian blur.
+[[stitchable]] float4 sharpen(coreimage::sampler image, float radius, float amount, coreimage::destination dest) {
+    float2 p = dest.coord();
+    float d = radius * M_SQRT2_F;
+    float4 s = image.sample(image.transform(p));
+    float3 blur = s.rgb * 4;
+    for (int y = -1; y <= 1; y++) {
+        for (int x = -1; x <= 1; x++) {
+            if (x == 0 && y == 0) { continue; }
+            blur += image.sample(image.transform(p + float2(x, y) * d)).rgb * ((x == 0 || y == 0) ? 2 : 1);
+        }
+    }
+    return float4(s.rgb + (s.rgb - blur / 16) * amount, s.a);
+}
+
+// Fits brightness up to `peak` into `target`. Below half of target nothing changes, and when
+// peak equals target the curve is a straight line, so an unedited SDR photo is untouched.
+[[stitchable]] float4 rollOff(coreimage::sample_t s, float target, float peak) {
+    float3 c = select(s.rgb, float3(0), isnan(s.rgb) || isinf(s.rgb));
+    c = max(c, 0.0);
+    float m = max(c.r, max(c.g, c.b)), knee = target * 0.5;
+    if (m > knee && peak > target) {
+        float range = target - knee, limit = (peak - knee) / range, u = (min(m, peak) - knee) / range;
+        c *= (knee + range * u * (1 + u / (limit * limit)) / (1 + u)) / m;
+    } else if (m > target) {
+        c *= target / m;
+    }
+    return float4(min(c, target), s.a);
+}

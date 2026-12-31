@@ -1,0 +1,56 @@
+import CoreImage
+import Metal
+import Testing
+@testable import Photopus
+
+@Suite(.serialized)
+struct CanvasTests {
+    /// Draws like the real canvas and returns the texture. `ms` covers building, encoding and GPU work.
+    @MainActor private func draw(_ photo: Photo, _ state: EditDocumentState, _ viewport: Viewport, _ size: CGSize) throws -> (texture: any MTLTexture, ms: Double) {
+        let d = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .rgba16Float, width: Int(size.width), height: Int(size.height), mipmapped: false)
+        d.usage = [.shaderRead, .shaderWrite, .renderTarget]
+        let texture = try #require(Renderer.shared.device.makeTexture(descriptor: d))
+        let buffer = try #require(Renderer.shared.queue.makeCommandBuffer())
+        let image = CanvasMetalView.compose(photo, state, viewport: viewport, canvas: size, margin: 48, headroom: 1)
+        let start = ContinuousClock.now
+        try CanvasMetalView.encode(image, size: size, into: buffer) { texture }
+        buffer.commit()
+        buffer.waitUntilCompleted()
+        let t = (ContinuousClock.now - start).components
+        return (texture, Double(t.seconds) * 1000 + Double(t.attoseconds) / 1e15)
+    }
+
+    private func read(_ texture: any MTLTexture, _ x: Int, _ y: Int) -> [Float] {
+        var half = [Float16](repeating: 0, count: 4)
+        texture.getBytes(&half, bytesPerRow: 8, from: MTLRegionMake2D(x, y, 1, 1), mipmapLevel: 0)
+        return half.map(Float.init)
+    }
+
+    /// The scene's red patch is low and its white patch is high. Row zero is the top of the screen.
+    @Test @MainActor func photoIsUprightAndFramed() throws {
+        let size = CGSize(width: 1500, height: 1000), photo = try Photo(url: Fixtures.jpeg)
+        let t = try draw(photo, .init(), .init(), size).texture
+        let f = Viewport().frame(photo: photo.size, canvas: size, margin: 48)
+        func at(_ x: Double, _ y: Double) -> [Float] { read(t, Int(f.minX + f.width * x), Int(size.height - (f.minY + f.height * y))) }
+        let red = at(0.55, 0.25), white = at(0.8, 0.72), border = read(t, 5, 5)
+        #expect(red[0] > 0.4 && red[1] < 0.1)
+        #expect(white[1] > 0.95)
+        #expect(abs(border[0] - 0.01298) < 0.002 && abs(border[0] - border[2]) < 0.001)
+    }
+
+    @Test(arguments: [Fixtures.hdr] + Fixtures.real.prefix(1) + Fixtures.real.filter { $0.pathExtension == "nef" })
+    @MainActor func speed(_ url: URL) throws {
+        let photo = try Photo(url: url), size = CGSize(width: 2560, height: 1600)
+        var s = EditDocumentState(globalAdjustments: .strong)
+        s.dynamicRange = photo.isHDR ? .hdr : .sdr
+        for (name, viewport) in [("fit", Viewport()), ("100%", Viewport(zoom: 1))] {
+            var times: [Double] = []
+            for i in 0..<16 {
+                s.globalAdjustments.contrast = Double(i)
+                let ms = try draw(photo, s, viewport, size).ms
+                if i > 3 { times.append(ms) }
+            }
+            print("time \(url.lastPathComponent) \(name): \(times.sorted()[times.count / 2]) ms")
+        }
+    }
+}

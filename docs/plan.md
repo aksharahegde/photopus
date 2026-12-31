@@ -146,48 +146,59 @@ Keep the last option. Without it, a failing test stalled for more than three min
 **Goal:** open a photo, apply a grade in code, and get a matching preview and export. Minimal interface.
 
 **Model**
-- [ ] `EditDocumentState`, `LayerAdjustment`, `LocalEdit`, `BrushStroke` as in PRD §4.
-- [ ] Neutral defaults that produce an unchanged image.
+- [x] `EditDocumentState`, `LayerAdjustment`, `LocalEdit`, `BrushStroke` as in PRD §4.
+- [x] Neutral defaults that produce an unchanged image.
 
 **Loading**
-- [ ] Standard images through Core Image, respecting orientation and embedded colour profile.
-- [ ] RAW through `CIRAWFilter`, with exposure, temperature and tint set at decode.
-- [ ] A screen-sized proxy, using `scaleFactor` for RAW.
-- [ ] Clear errors for unsupported or damaged files.
+- [x] Standard images through Core Image, respecting orientation and embedded colour profile.
+- [x] RAW through `CIRAWFilter`, with exposure, temperature and tint set at decode.
+- [x] A screen-sized proxy, using `scaleFactor` for RAW.
+- [x] Clear errors for unsupported or damaged files.
 
 **Graph builder**
-- [ ] All eight pipeline stages from PRD §6, with unbuilt stages passing the image through.
-- [ ] A render scale parameter that converts relative sizes to pixels.
-- [ ] Skip any stage at its neutral setting.
+- [x] All eight pipeline stages from PRD §6, with unbuilt stages passing the image through.
+- [x] Sizes relative to the photo's long edge. No separate render scale parameter was needed.
+- [x] Skip any stage at its neutral setting.
 
 **Adjustments**
-- [ ] Exposure, contrast, saturation, vibrance, temperature, tint using built-in filters.
-- [ ] One custom kernel for highlights, shadows, whites, blacks and three-way grading.
-- [ ] Clarity as an edge-aware base/detail split, not a wide unsharp mask. Then sharpening.
+- [x] Saturation, vibrance, temperature and tint using built-in filters.
+- [x] Custom kernels: one for exposure, contrast, highlights, shadows, whites and blacks, one for three-way grading. Contrast lives in the tone kernel so one curve can predict the brightest value for the roll-off.
+- [x] Clarity as an edge-aware base/detail split, not a wide unsharp mask. Then sharpening.
 
 **Output**
-- [ ] Preview and export contexts as in PRD §2.2.
-- [ ] The roll-off kernel with a target headroom, plus clamp. Used by canvas, SDR export and HDR export.
-- [ ] Load HDR photos with `expandToHDR`.
-- [ ] HDR canvas that follows the screen's headroom, including moving the window between screens.
-- [ ] A basic HDR JPEG export, enough for testing.
-- [ ] `MTKView` canvas with fit, zoom and pan.
-- [ ] Visible-region rendering from the full source when zoomed past the proxy.
-- [ ] A basic export to 16-bit TIFF, enough for testing.
+- [x] Preview and export contexts as in PRD §2.2.
+- [x] The roll-off kernel with a target headroom, plus clamp. Used by canvas, SDR export and HDR export.
+- [x] Load HDR photos with `expandToHDR`.
+- [x] HDR canvas that follows the screen's headroom, including moving the window between screens.
+- [x] A basic HDR JPEG export, enough for testing.
+- [x] `MTKView` canvas with fit, zoom and pan.
+- [x] Visible-region rendering from the full source when zoomed past the proxy.
+- [x] A basic export to 16-bit TIFF, enough for testing.
 
 **Tests**
-- [ ] Neutral state leaves the image unchanged within rounding, before the roll-off.
-- [ ] Preview and downscaled export match within tolerance, with every adjustment at a strong value.
-- [ ] Values above 1.0 survive to the output step at strong settings, not just neutral ones.
-- [ ] No SDR output pixel is above 1.0, below 0, or NaN. HDR output never exceeds its target headroom.
-- [ ] The roll-off leaves midtones unchanged for both SDR and HDR photos.
-- [ ] HDR round trip: export, reopen, compare highlights and the SDR version.
+- [x] Neutral state leaves the image unchanged within rounding, before the roll-off.
+- [x] Preview and downscaled export match within tolerance, with every adjustment at a strong value.
+- [x] Values above 1.0 survive to the output step at strong settings, not just neutral ones.
+- [x] No SDR output pixel is above 1.0, below 0, or NaN. HDR output never exceeds its target headroom.
+- [x] The roll-off leaves midtones unchanged for both SDR and HDR photos.
+- [x] HDR round trip: export, reopen, compare highlights and the SDR version.
 
 **Done when**
 - All tests pass on a JPEG, a HEIF, an HDR photo and a RAW file.
 - An HDR photo looks right on an HDR screen (see HDR checking below).
 - A hard-coded grade renders on the proxy in under 8 ms.
 - An SDR photo with no edits looks the same as in Preview. 
+
+**Result.** 20 tests pass on JPEG, HEIF, HDR JPEG, a phone photo and a Nikon RAW. With every adjustment strong, a 2560×1600 canvas takes about 7 to 8 ms (Release, build plus GPU), so the target is met with almost no room left. Numbers are in research.md. Still to be judged by eye: the HDR look, and an unedited photo beside Preview.
+
+Real-photo tests need a folder outside Documents, because macOS asks for permission there:
+
+```
+TEST_RUNNER_PHOTOPUS_TEST_PHOTOS=/path/to/photos xcodebuild test -scheme Photopus \
+  -destination 'platform=macOS,arch=arm64' -derivedDataPath build/debug -collect-test-diagnostics never
+```
+
+For Release timings add `-configuration Release ENABLE_TESTABILITY=YES ENABLE_HARDENED_RUNTIME=NO`.
 
 **HDR checking.** This Mac mini's monitor reports no HDR headroom, so HDR brightness cannot be seen here. The numeric tests cover correctness, but someone has to judge the look on a real HDR screen:
 
@@ -410,4 +421,4 @@ None at the moment.
 
 ## Next step
 
-Finish the open 1B tasks, then Phase 2.
+Phase 3.
