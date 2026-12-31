@@ -97,6 +97,22 @@ Release build, the same Mac and photos as the first table. Milliseconds, as a ra
 
 **Worth a look by eye:** right after zooming in, the photo is slightly soft for a moment and then turns sharp. It used to freeze instead.
 
+## Later: the window's own work
+
+The figures above time the picture only. The rest of the window also works on the main thread, and that was the larger part. Main-thread time for each step of a drag, Release build, M4, middle of 50 steps, 1280 × 1000 window, 6 MP photo. Repeated runs differ by 1 to 2 ms:
+
+| Contrast slider | Before | Now |
+|---|---|---|
+| All sections open | 22 ms | 10 ms |
+| All sections open, three local edits, one selected | 29 ms | 9 to 10 ms |
+| All sections open, four local edits, 300 brush strokes | 28 ms | 10 ms |
+
+- **Cause:** `Editor.state` is one value, so every view that read any part of it was worked out again for every step: all sliders and wheels, the list of edits, the toolbar and the menus.
+- **`Outline`** holds what those views need and rarely changes. Views read it instead of `state` where they can.
+- **Sliders and wheels** are drawn again only when their own value changes.
+- **The panel's size** no longer depends on its rows, which macOS measured again each time.
+- **What is left** is SwiftUI checking the open rows. A 120 Hz screen allows 8.3 ms, so it can still miss frames there with every section open. The next step would be one observable object for each slider.
+
 ## Tests
 
 - [x] The final picture on the canvas is the same as before, for every kind of edit.

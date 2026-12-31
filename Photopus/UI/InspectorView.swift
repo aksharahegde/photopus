@@ -42,7 +42,7 @@ struct InspectorView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var hasMaskOptions: Bool {
-        guard let mask = editor.selectedEdit?.mask else { return false }
+        guard let mask = editor.selectedMask else { return false }
         return mask.isBrush || !mask.handles.isEmpty
     }
 
@@ -74,9 +74,7 @@ struct InspectorView: View {
         }
     }
 
-    private func isChanged(_ section: AdjustSection) -> Bool {
-        editor.state[adjustments: editor.selectedID].differs(in: section.parts)
-    }
+    private func isChanged(_ section: AdjustSection) -> Bool { editor.outline.changed(editor.selectedID).contains(section) }
 
     private func show(_ section: AdjustSection, _ proxy: ScrollViewProxy) {
         isOpen(section).wrappedValue = true
@@ -104,7 +102,7 @@ struct InspectorView: View {
                 }
                 .id(AdjustSection.edits)
             }
-            if let selected, let mask = editor.selectedEdit?.mask, hasMaskOptions {
+            if let selected, let mask = editor.selectedMask, hasMaskOptions {
                 Section(isExpanded: $maskOptions) {
                     VStack(spacing: 10) {
                         if mask.isBrush {
@@ -227,7 +225,7 @@ private struct DynamicRangePicker: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Picker("Dynamic Range", selection: .init(get: { editor.state.dynamicRange }, set: { new in
+            Picker("Dynamic Range", selection: .init(get: { editor.isHDR ? DynamicRange.hdr : .sdr }, set: { new in
                 editor.change("Dynamic Range") { $0.dynamicRange = new }
             })) {
                 Text("HDR").tag(DynamicRange.hdr)

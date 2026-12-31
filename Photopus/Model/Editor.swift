@@ -18,12 +18,16 @@ final class Editor {
     private(set) var photo: Photo?
     private(set) var state = EditDocumentState() {
         didSet {
+            let new = Outline(state, untouched: untouched)
+            if new != outline { outline = new }
             // A different crop, such as after undo, has a different Fit.
             if tab != .crop, state.crop != oldValue.crop { viewport = Viewport() }
             // One set of points at a time: the ones that belong to what was changed last.
             if state.vignette != oldValue.vignette { showsVignettePoint = state.vignette.enabled } else if state.lensBlur != oldValue.lensBlur { showsVignettePoint = false }
         }
     }
+    /// Always in step with `state`. Views should read this where they can: see `Outline`.
+    private(set) var outline = Outline()
     private(set) var isLoading = false
     /// Edits from a newer version of the app are never changed.
     private(set) var isLocked = false
@@ -97,9 +101,9 @@ final class Editor {
     @ObservationIgnored private var lastCommit = ContinuousClock.now
 
     var canEdit: Bool { photo != nil && !isLoading && !isLocked }
-    var isEdited: Bool { photo != nil && state != untouched }
+    var isEdited: Bool { photo != nil && outline.isEdited }
     var canBeHDR: Bool { photo.map { $0.isHDR || $0.isRAW } ?? false }
-    var isHDR: Bool { state.dynamicRange == .hdr }
+    var isHDR: Bool { outline.isHDR }
 
     /// What the canvas draws.
     var visibleState: EditDocumentState {

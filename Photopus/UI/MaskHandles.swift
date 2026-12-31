@@ -95,11 +95,11 @@ struct MaskHandles: View {
     var body: some View {
         GeometryReader { geometry in
             if let map = editor.map(view: geometry.size, backing: displayScale), !editor.showsOriginal || editor.showsWholePhoto {
-                let blur = editor.state.lensBlur
                 Group {
                     if editor.showsWholePhoto {
                         CropFrame(editor: editor, map: map)
                     } else if editor.tab == .effects {
+                        let blur = editor.state.lensBlur
                         if editor.showsVignettePoint {
                             VignettePoint(editor: editor, map: map)
                         } else if blur.enabled, blur.mode != .auto {
@@ -107,7 +107,7 @@ struct MaskHandles: View {
                         } else if editor.canFocus {
                             FocusFrame(editor: editor, map: map)
                         }
-                    } else if editor.tab == .adjust, let id = editor.selectedID {
+                    } else if editor.tab == .adjust, let id = editor.selectedID, editor.selectedMask?.handles.isEmpty == false {
                         shape(\.[edit: id].mask, inner: nil, map)
                     }
                 }

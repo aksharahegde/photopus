@@ -125,13 +125,13 @@ private struct ImageCommands: View {
         Divider()
         Menu("Add Edit") { AddEditItems(editor: editor, hasShortcut: true) }.disabled(editor?.canEdit != true)
         Button("Reset Selected Edit") { editor?.resetEdit(editor?.selectedID) }
-            .disabled(editor?.canEdit != true || editor?.tab != .adjust || editor?.state[adjustments: editor?.selectedID] == LayerAdjustment())
+            .disabled(editor?.canEdit != true || editor?.tab != .adjust || editor?.outline.changed(editor?.selectedID).isEmpty != false)
         Button("Move Edit Up") { if let id = editor?.shownID { editor?.moveEdit(id, by: -1) } }
             .keyboardShortcut(.upArrow, modifiers: [.command, .option])
-            .disabled(editor?.shownID == nil || editor?.shownID == editor?.state.localEdits.first?.id)
+            .disabled(editor?.shownID == nil || editor?.shownID == editor?.outline.edits.first?.id)
         Button("Move Edit Down") { if let id = editor?.shownID { editor?.moveEdit(id, by: 1) } }
             .keyboardShortcut(.downArrow, modifiers: [.command, .option])
-            .disabled(editor?.shownID == nil || editor?.shownID == editor?.state.localEdits.last?.id)
+            .disabled(editor?.shownID == nil || editor?.shownID == editor?.outline.edits.last?.id)
         Divider()
         Button("Revert to Original") { editor?.askToRevert() }
             .disabled(editor?.canEdit != true || editor?.isEdited != true)

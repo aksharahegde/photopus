@@ -22,7 +22,8 @@ struct EditorWindow: View {
             .overlay(alignment: .top) { badge }
             .frame(minWidth: 500, minHeight: 500)
             .inspector(isPresented: .init(get: { showsInspector && editor.photo != nil }, set: { if editor.photo != nil { showsInspector = $0 } })) {
-                Group {
+                // An overlay, so the panel's size does not depend on what is inside. Otherwise macOS measures every row again whenever a number changes.
+                Color.clear.overlay {
                     switch editor.tab {
                     case .adjust: InspectorView(editor: editor)
                     case .effects: EffectsView(editor: editor)

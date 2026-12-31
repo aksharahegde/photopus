@@ -68,9 +68,21 @@ private struct LuminanceSlider: View {
     let grade: WritableKeyPath<EditDocumentState, ToneGrade>
     let editor: Editor
 
+    var body: some View { LuminanceTrack(name: name, grade: grade, current: editor.state[keyPath: grade].luminance, editor: editor).equatable() }
+}
+
+/// Drawn again only when its own value changes.
+private struct LuminanceTrack: View, @MainActor Equatable {
+    let name: String
+    let grade: WritableKeyPath<EditDocumentState, ToneGrade>
+    let current: Double
+    let editor: Editor
+
+    static func == (a: Self, b: Self) -> Bool { a.current == b.current && a.grade == b.grade && a.name == b.name && a.editor === b.editor }
+
     var body: some View {
         let value = grade.appending(path: \ToneGrade.luminance)
-        Slider(value: .init(get: { editor.state[keyPath: value] }, set: { new in editor.update { $0[keyPath: value] = new.rounded() } }),
+        Slider(value: .init(get: { current }, set: { new in editor.update { $0[keyPath: value] = new.rounded() } }),
                in: -100...100, neutralValue: 0) { Text("Luminance") } onEditingChanged: { if !$0 { editor.commit("\(name) Luminance") } }
             .labelsHidden()
             .help("Luminance")
@@ -83,12 +95,23 @@ private struct ColorWheel: View {
     let name: String
     let grade: WritableKeyPath<EditDocumentState, ToneGrade>
     let editor: Editor
+
+    var body: some View { WheelFace(name: name, grade: grade, value: editor.state[keyPath: grade], editor: editor).equatable() }
+}
+
+/// Drawn again only when its own colour changes.
+private struct WheelFace: View, @MainActor Equatable {
+    let name: String
+    let grade: WritableKeyPath<EditDocumentState, ToneGrade>
+    let value: ToneGrade
+    let editor: Editor
     @FocusState private var isFocused: Bool
+
+    static func == (a: Self, b: Self) -> Bool { a.value == b.value && a.grade == b.grade && a.name == b.name && a.editor === b.editor }
 
     private static let rim = AngularGradient(colors: (0...12).map { Color(hue: 1 - Double($0) / 12, saturation: 0.85, brightness: 0.9) }, center: .center)
 
     var body: some View {
-        let value = editor.state[keyPath: grade]
         GeometryReader { geometry in
             let radius = geometry.size.width / 2
             ZStack {
@@ -132,7 +155,7 @@ private struct ColorWheel: View {
 
     private func spoken(_ label: String, _ part: WritableKeyPath<ToneGrade, Double>, _ scale: Double) -> some View {
         let path = grade.appending(path: part)
-        return Slider(value: .init(get: { editor.state[keyPath: path] * scale }, set: { new in editor.change("\(name) \(label)") { $0[keyPath: path] = new / scale } }),
+        return Slider(value: .init(get: { value[keyPath: part] * scale }, set: { new in editor.change("\(name) \(label)") { $0[keyPath: path] = new / scale } }),
                       in: 0...scale, step: scale / 100) { Text("\(name) \(label)") }
     }
 

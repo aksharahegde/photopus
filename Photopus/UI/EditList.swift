@@ -17,7 +17,7 @@ struct EditList: View {
             rows
             if let id = editor.selectedID {
                 AdjustmentSlider(name: "Opacity", value: \.[edit: id].opacityPercent, range: 0...100, standard: 100, editor: editor)
-                if editor.state[edit: id].mask.needsSubject, editor.subject == .missing {
+                if editor.selectedMask?.needsSubject == true, editor.subject == .missing {
                     Label("No subject found. Try a brush or gradient instead.", systemImage: "exclamationmark.triangle")
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
@@ -30,10 +30,10 @@ struct EditList: View {
     @ViewBuilder private var rows: some View {
         let list = VStack(spacing: 0) {
             row(nil)
-            ForEach(editor.state.localEdits) { row($0) }
+            ForEach(editor.outline.edits) { row($0) }
         }
         Group {
-            if editor.state.localEdits.count > 5 {
+            if editor.outline.edits.count > 5 {
                 ScrollViewReader { proxy in
                     ScrollView { list }
                         .frame(height: Self.rowHeight * 6)
@@ -63,7 +63,7 @@ struct EditList: View {
         return .handled
     }
 
-    @ViewBuilder private func row(_ edit: LocalEdit?) -> some View {
+    @ViewBuilder private func row(_ edit: Outline.Edit?) -> some View {
         let isSelected = editor.selectedID == edit?.id, isOn = edit?.isEnabled ?? true
         let content = HStack(spacing: 8) {
             Image(systemName: edit?.mask.symbol ?? "photo").frame(width: 18).accessibilityHidden(true)
@@ -112,17 +112,17 @@ struct EditList: View {
                     if let i = editor.state.localEdits.firstIndex(where: { $0.id == edit.id }) { editor.moveEdit(id, to: i) }
                 })
         } else {
-            content.contextMenu { Button("Reset") { editor.resetEdit(nil) }.disabled(editor.state.globalAdjustments == LayerAdjustment()) }
+            content.contextMenu { Button("Reset") { editor.resetEdit(nil) }.disabled(editor.outline.globalChanged.isEmpty) }
         }
     }
 
     private func movesDown(to target: UUID) -> Bool {
-        let ids = editor.state.localEdits.map(\.id)
+        let ids = editor.outline.edits.map(\.id)
         guard let dragged, let from = ids.firstIndex(of: dragged), let to = ids.firstIndex(of: target) else { return false }
         return from < to
     }
 
-    @ViewBuilder private func trailing(_ edit: LocalEdit) -> some View {
+    @ViewBuilder private func trailing(_ edit: Outline.Edit) -> some View {
         if edit.mask.needsSubject, editor.subject == .finding {
             ProgressView().controlSize(.small).accessibilityLabel("Finding the subject")
         } else {
@@ -136,11 +136,11 @@ struct EditList: View {
         }
     }
 
-    @ViewBuilder private func menu(_ edit: LocalEdit) -> some View {
+    @ViewBuilder private func menu(_ edit: Outline.Edit) -> some View {
         Button("Rename") { renaming = edit.id }
         Button("Duplicate") { editor.duplicateEdit(edit.id) }
         Button(edit.isEnabled ? "Turn Off" : "Turn On") { editor.toggleEdit(edit.id) }
-        Button("Reset") { editor.resetEdit(edit.id) }.disabled(edit.adjustments == LayerAdjustment())
+        Button("Reset") { editor.resetEdit(edit.id) }.disabled(edit.changed.isEmpty)
         Divider()
         Button("Delete", role: .destructive) { editor.deleteEdit(edit.id) }
     }

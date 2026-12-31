@@ -2,7 +2,7 @@ import AppKit
 
 extension Editor {
     /// The size after cropping, in pixels.
-    var visibleSize: CGSize { photo.map { state.crop.pixels(in: $0.size).size } ?? .zero }
+    var visibleSize: CGSize { photo.map { outline.crop.pixels(in: $0.size).size } ?? .zero }
 
     /// The Crop tab's picture is on screen, or still easing in or out. It shows the whole photo.
     var showsWholePhoto: Bool { cropProgress > 0 }
@@ -10,17 +10,17 @@ extension Editor {
     /// Where things are on screen. In the Crop tab, `crop.normalizedRect` is the whole photo.
     func map(view: CGSize, backing: CGFloat) -> CanvasMap? {
         guard let photo, view.width > 0 else { return nil }
-        let normal = CanvasMap(photo: photo.size, viewport: viewport, view: view, backing: backing, crop: state.crop)
+        let crop = outline.crop, normal = CanvasMap(photo: photo.size, viewport: viewport, view: view, backing: backing, crop: crop)
         guard showsWholePhoto else { return normal }
         // From where the photo is now to the whole turned photo.
-        let r = state.crop.normalizedRect, a = state.crop.rotationDegrees * .pi / 180, from = normal.frame, size = CGSize(width: from.width / r.width, height: from.height / r.height)
+        let r = crop.normalizedRect, a = crop.rotationDegrees * .pi / 180, from = normal.frame, size = CGSize(width: from.width / r.width, height: from.height / r.height)
         let start = CGRect(x: from.minX - r.minX * size.width, y: from.minY - (1 - r.maxY) * size.height, width: size.width, height: size.height)
         let bounds = CGSize(width: photo.size.width * cos(a) + photo.size.height * abs(sin(a)), height: photo.size.width * abs(sin(a)) + photo.size.height * cos(a))
         let scale = Viewport.fitScale(photo: bounds, canvas: view, margin: Viewport.marginPoints), w = photo.size.width * scale, h = photo.size.height * scale
         let end = CGRect(x: (view.width - w) / 2, y: (view.height - h) / 2, width: w, height: h), t = cropProgress
         func mix(_ a: CGFloat, _ b: CGFloat) -> CGFloat { a + (b - a) * t }
         return CanvasMap(photo: photo.size, frame: CGRect(x: mix(start.minX, end.minX), y: mix(start.minY, end.minY), width: mix(start.width, end.width), height: mix(start.height, end.height)),
-                         crop: Crop(rotationDegrees: state.crop.rotationDegrees))
+                         crop: Crop(rotationDegrees: crop.rotationDegrees))
     }
 
     // MARK: The tab

@@ -5,6 +5,7 @@ What people using Photopus will notice. Before 1.0, anything may still change, b
 ## Unreleased
 
 - A bar of icons above the Adjust sections: click one to open that section and scroll to it. A dot shows where you have changed something.
+- Dragging sliders is smoother, most of all with several sections open and local edits.
 
 ## 0.9 (31 December 2026)
 

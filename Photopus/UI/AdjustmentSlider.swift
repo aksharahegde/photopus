@@ -19,12 +19,30 @@ struct AdjustmentSlider: View {
     var step: String?
     let editor: Editor
 
-    private var current: Double { editor.state[keyPath: value] }
-    private var stepName: String { step ?? name }
+    var body: some View { AdjustmentRow(current: editor.state[keyPath: value], slider: self).equatable() }
+}
+
+/// Drawn again only when its own number changes, not whenever any slider moves.
+private struct AdjustmentRow: View, @MainActor Equatable {
+    let current: Double
+    let slider: AdjustmentSlider
+
+    static func == (a: Self, b: Self) -> Bool {
+        a.current == b.current && a.slider.value == b.slider.value && a.slider.name == b.slider.name && a.slider.range == b.slider.range
+            && a.slider.standard == b.slider.standard && a.slider.editor === b.slider.editor
+    }
+
+    private var name: String { slider.name }
+    private var value: WritableKeyPath<EditDocumentState, Double> { slider.value }
+    private var range: ClosedRange<Double> { slider.range }
+    private var decimals: Int { slider.decimals }
+    private var standard: Double { slider.standard }
+    private var editor: Editor { slider.editor }
+    private var stepName: String { slider.step ?? name }
     private var stepSize: Double { [1, 0.1, 0.05][min(decimals, 2)] }
 
     private func put(_ new: Double, _ state: inout EditDocumentState) {
-        if let write { write(&state, new) } else { state[keyPath: value] = new }
+        if let write = slider.write { write(&state, new) } else { state[keyPath: value] = new }
     }
 
     var body: some View {
@@ -32,7 +50,7 @@ struct AdjustmentSlider: View {
             HStack {
                 Text(name).onTapGesture(count: 2, perform: doubleClicked)
                 Spacer()
-                NumberField(value: current, range: range, decimals: decimals, standard: standard, symbol: symbol) { new in
+                NumberField(value: current, range: range, decimals: decimals, standard: standard, symbol: slider.symbol) { new in
                     editor.change(stepName) { put(new, &$0) }
                 }
             }
@@ -48,7 +66,7 @@ struct AdjustmentSlider: View {
             .onKeyPress(keys: [.leftArrow, .rightArrow, .upArrow, .downArrow]) { press in
                 let up = press.key == .rightArrow || press.key == .upArrow
                 let amount = stepSize * (press.modifiers.contains(.shift) ? 10 : 1) * (up ? 1 : -1)
-                editor.change(stepName) { put(NumberField.rounded(current + amount, decimals, range), &$0) }
+                editor.change(stepName) { put(NumberField.rounded(editor.state[keyPath: value] + amount, decimals, range), &$0) }
                 return .handled
             }
             .accessibilityLabel(name)
@@ -60,7 +78,7 @@ struct AdjustmentSlider: View {
     }
 
     private func set(_ new: Double) {
-        if showsMask { editor.showMaskWhileDragging() }
+        if slider.showsMask { editor.showMaskWhileDragging() }
         editor.update { put(NumberField.rounded(new, decimals, range), &$0) }
     }
 
@@ -71,7 +89,7 @@ struct AdjustmentSlider: View {
     private var spoken: String {
         let number = abs(current).formatted(.number.precision(.fractionLength(0...decimals)))
         let sign = current < 0 ? "minus " : current > 0 && range.lowerBound < 0 ? "plus " : ""
-        return sign + number + (unit.isEmpty ? "" : " " + unit)
+        return sign + number + (slider.unit.isEmpty ? "" : " " + slider.unit)
     }
 }
 

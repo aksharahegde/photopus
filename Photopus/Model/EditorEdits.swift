@@ -81,7 +81,7 @@ extension Mask {
 extension Editor {
     /// Nil means Global. Undo can remove the selected edit, and Global takes over until it returns.
     var selectedID: UUID? {
-        get { selection.flatMap { id in state.localEdits.contains { $0.id == id } ? id : nil } }
+        get { selection.flatMap { id in outline.edits.contains { $0.id == id } ? id : nil } }
         set { selection = newValue }
     }
 
@@ -89,6 +89,9 @@ extension Editor {
     var shownID: UUID? { tab == .adjust ? selectedID : nil }
 
     var selectedEdit: LocalEdit? { selectedID.map { state[edit: $0] } }
+
+    /// Its kind of mask, without its shape or strokes.
+    var selectedMask: Mask? { selection.flatMap { id in outline.edits.first { $0.id == id }?.mask } }
 
     func addEdit(_ mask: Mask) {
         // Pressing B twice must not leave an empty edit behind.

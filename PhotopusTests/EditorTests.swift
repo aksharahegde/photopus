@@ -322,6 +322,29 @@ struct EditorTests {
         #expect(editor.state.globalAdjustments.contrast == dragged)
     }
 
+    /// Most of the window reads the outline. If a drag changed it, or a view read all of `state` through these,
+    /// everything would be worked out again for every step: 22 ms instead of 10.
+    @Test func draggingLeavesTheRestOfTheWindowAlone() async throws {
+        final class Count: @unchecked Sendable { var value = 0 }
+        let editor = try await Place().open(), count = Count()
+        editor.addEdit(.newRadial)
+        let id = editor.selectedID
+        editor.update { $0[adjustments: id].contrast = 1 }
+        withObservationTracking {
+            _ = (editor.outline, editor.selectedID, editor.selectedMask, editor.isEdited, editor.isHDR, editor.isBrushSelected, editor.map(view: CGSize(width: 300, height: 200), backing: 2))
+        } onChange: { count.value += 1 }
+        for i in 2...50 { editor.update { $0[adjustments: id].contrast = Double(i); $0.vignette.radius = Double(i) } }
+        #expect(count.value == 0)
+        #expect(editor.outline.changed(id) == [.light] && editor.outline.changed(nil).isEmpty)
+        editor.update { $0[adjustments: id].clarity = 5 }
+        #expect(count.value == 1 && editor.outline.changed(id) == [.light, .detail])
+        editor.commit("Drag")
+        editor.undo()
+        #expect(editor.outline.changed(id).isEmpty && editor.outline == Outline(editor.state, untouched: EditDocumentState(source: editor.state.source)))
+        editor.change("All") { $0.globalAdjustments = .strong }
+        #expect(editor.outline.changed(nil) == [.light, .color, .grading, .detail])
+    }
+
     /// Clicking a section's button opens the section and brings it into view.
     @Test func sectionButtonsOpenAndScroll() async throws {
         let editor = try await Place().open()

@@ -44,7 +44,7 @@ extension Mask {
 }
 
 extension Editor {
-    var isBrushSelected: Bool { tab == .adjust && selectedEdit?.mask.isBrush ?? false }
+    var isBrushSelected: Bool { tab == .adjust && selectedMask?.isBrush ?? false }
     /// Not while the original is shown or the edit is off, because the result would be invisible.
     var canPaint: Bool { canEdit && !showsOriginal && isBrushSelected && selectedEdit.map { $0.mask.isBrush && $0.isEnabled } ?? false }
 
