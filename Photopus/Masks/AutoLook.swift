@@ -3,19 +3,25 @@ import Vision
 
 extension AutoFacts {
     /// Looks at the unedited photo, so the answer never depends on the edits. Takes about 0.2 s, not on the main thread.
-    static func look(at photo: Photo) async -> AutoFacts {
+    /// Light and colour are measured inside `crop`, or inside the straightening Auto will make, because that is what will show.
+    static func look(at photo: Photo, crop: Crop = Crop()) async -> AutoFacts {
         async let hasSubject = photo.subject.find(in: photo)
         async let hasDepth = photo.depth.find(in: photo)
         async let hasPerson = person(in: photo)
         async let hasAreas = photo.areas.find(in: photo)
+        async let frameFacts = FrameFacts.look(at: photo, forCrop: false)
         let found = await (subject: hasSubject, depth: hasDepth, person: hasPerson, areas: hasAreas)
-        var facts = measure(photo, hasSubject: found.subject, depth: found.depth ? photo.depth.found : nil)
-        facts.hasPerson = found.person
+        let level = AutoFrame.level(await frameFacts), depth = found.depth ? photo.depth.found : nil
+        let frame = (crop != Crop() ? crop : level.map { AutoFrame.whole(photo.size, turnedBy: $0) }).flatMap { $0.checked(in: photo.size) == $0 ? $0 : nil }
+        var facts = measure(photo, hasSubject: found.subject, depth: frame == nil ? depth : nil, in: frame ?? Crop())
+        // The depth map has no turned version, and how far away the subject is does not change with the frame.
+        if frame != nil, depth != nil { facts.subjectDepth = measure(photo, hasSubject: found.subject, depth: depth).subjectDepth }
+        (facts.hasPerson, facts.level) = (found.person, level)
         return facts
     }
 
     /// A small copy with the photo's own shape.
-    private static func small(_ photo: Photo, longEdge: CGFloat) -> CIImage {
+    static func small(_ photo: Photo, longEdge: CGFloat) -> CIImage {
         let plain = photo.plain(fullSize: false), scale = min(1, longEdge / max(plain.extent.width, plain.extent.height))
         let width = max((plain.extent.width * scale).rounded(), 1), height = max((plain.extent.height * scale).rounded(), 1)
         return plain.transformed(by: .init(scaleX: width / plain.extent.width, y: height / plain.extent.height), highQualityDownsample: true)
@@ -30,8 +36,9 @@ extension AutoFacts {
         return (try? await handler.perform(DetectHumanRectanglesRequest()))?.isEmpty == false
     }
 
-    private static func measure(_ photo: Photo, hasSubject: Bool, depth: DepthMap.Found?) -> AutoFacts {
-        let image = small(photo, longEdge: 512), width = Int(image.extent.width), height = Int(image.extent.height), context = Renderer.shared.export
+    private static func measure(_ photo: Photo, hasSubject: Bool, depth: DepthMap.Found?, in frame: Crop = Crop()) -> AutoFacts {
+        let whole = small(photo, longEdge: 512), cut = Cut(frame, photo: photo.size, extent: whole.extent)
+        let image = cut(whole), width = Int(image.extent.width), height = Int(image.extent.height), context = Renderer.shared.export
         var pixels = [Float](repeating: 0, count: width * height * 4)
         context.render(image, toBitmap: &pixels, rowBytes: width * 16, bounds: image.extent, format: .RGBAf, colorSpace: Renderer.workingSpace)
         // The same brightness as in the tone kernel.
@@ -45,7 +52,7 @@ extension AutoFacts {
         func middle(_ values: [Float]) -> Double { values.isEmpty ? 0 : Double(values.sorted()[values.count / 2]) }
         func covered(by mask: CIImage) -> [Float] {
             var values = [Float](repeating: 0, count: width * height)
-            context.render(mask.transformed(by: .init(scaleX: image.extent.width / mask.extent.width, y: image.extent.height / mask.extent.height)),
+            context.render(cut(mask.transformed(by: .init(scaleX: whole.extent.width / mask.extent.width, y: whole.extent.height / mask.extent.height))),
                            toBitmap: &values, rowBytes: width * 4, bounds: image.extent, format: .Rf, colorSpace: nil)
             return values
         }

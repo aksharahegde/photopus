@@ -23,7 +23,7 @@ Photopus is a native Mac app, free and open source. Make as many local edits as 
 | 🔍 | **Bring out detail** | Clarity and sharpening, on the whole photo or only where you want it. |
 | 📷 | **Blur the background** | Click what should stay sharp. Photopus works out the depth, or you place the focus area yourself. |
 | 🎞️ | **Go black & white** | Five styles, from clean to noir to sepia, with a red, green and blue mix to adjust. |
-| ✂️ | **Crop and straighten** | Common shapes from square to 16:9, or any shape you like. |
+| ✂️ | **Crop and straighten** | Common shapes from square to 16:9, or any shape you like. Auto levels a tilted horizon and suggests a crop by the rule of thirds. |
 | 🔦 | **Add a vignette** | Darken or lighten the edges. It stays centred after you crop. |
 | ✨ | **Keep the HDR** | Open, edit and export HDR photos that also look right on ordinary screens. |
 | ↩️ | **Change your mind** | Undo any step, hold `M` to see the original, and pick up where you left off next time. |

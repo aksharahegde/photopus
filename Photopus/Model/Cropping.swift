@@ -42,7 +42,8 @@ extension Crop {
     /// Where a point of the turned photo is in the photo itself.
     private static func source(_ p: CGPoint, _ degrees: Double, _ photo: CGSize) -> CGPoint { turned(p, -degrees, photo) }
 
-    private static func turned(_ p: CGPoint, _ degrees: Double, _ photo: CGSize) -> CGPoint {
+    /// Where a point of the photo is in the turned photo.
+    static func turned(_ p: CGPoint, _ degrees: Double, _ photo: CGSize) -> CGPoint {
         let a = degrees * .pi / 180, x = p.x - photo.width / 2, y = p.y - photo.height / 2
         return CGPoint(x: photo.width / 2 + x * cos(a) - y * sin(a), y: photo.height / 2 + x * sin(a) + y * cos(a))
     }

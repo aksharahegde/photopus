@@ -104,6 +104,15 @@ struct AutoRuleTests {
         #expect(sunset.localEdits.count == 3 && sunset.localEdits.allSatisfy { $0.adjustments.shadowGrade == ToneGrade() && $0.adjustments.temperature >= 0 })
     }
 
+    /// Land holds the people in a landscape, and skin pushed towards orange is the first thing people notice.
+    @Test func lessColourOnSkin() {
+        func land(_ f: AutoFacts) -> LayerAdjustment { plan(f).localEdits.first { $0.mask == .land }!.adjustments }
+        let alone = land(view), mine = land(with(view) { $0.hasPerson = true })
+        #expect(mine.temperature > 0 && mine.temperature < alone.temperature && mine.highlightGrade.saturation < alone.highlightGrade.saturation)
+        let forest = plan(AutoFacts(hasPerson: true, nature: 0.9)).globalAdjustments
+        #expect(forest.shadowGrade.saturation < plan(AutoFacts(nature: 0.9)).globalAdjustments.shadowGrade.saturation)
+    }
+
     @Test func twoTonesWithoutSkyOrWater() {
         let forest = AutoFacts(nature: 0.9), s = plan(forest)
         #expect(s.localEdits.isEmpty && s.globalAdjustments.shadowGrade.hue > 0.5 && s.globalAdjustments.highlightGrade.hue < 0.2)
@@ -249,7 +258,7 @@ struct AutoLookTests {
             let f = await AutoFacts.look(at: photo), time = (ContinuousClock.now - t) / .milliseconds(1)
             let s = AutoEdit.plan(f, for: EditDocumentState())
             func short(_ v: Double) -> String { v.formatted(.number.precision(.fractionLength(2))) }
-            print("value auto \(url.lastPathComponent): \(AutoEdit.kind(f)), \(Int(time)) ms, light \(short(f.dark)) \(short(f.middle)) \(short(f.bright)), subjects \(f.subjects) share \(short(f.subjectShare)) light \(short(f.subjectLight)) background \(short(f.backgroundLight)) depth \(short(f.subjectDepth)) detail \(short(f.backgroundDetail)), sky \(short(f.sky)) blue \(short(f.skyBlue)) water \(short(f.water)) nature \(short(f.nature)), blur \(s.lensBlur.enabled)")
+            print("value auto \(url.lastPathComponent): \(AutoEdit.kind(f)), \(Int(time)) ms, light \(short(f.dark)) \(short(f.middle)) \(short(f.bright)), subjects \(f.subjects) share \(short(f.subjectShare)) light \(short(f.subjectLight)) background \(short(f.backgroundLight)) depth \(short(f.subjectDepth)) detail \(short(f.backgroundDetail)), sky \(short(f.sky)) blue \(short(f.skyBlue)) water \(short(f.water)) nature \(short(f.nature)), blur \(s.lensBlur.enabled), level \(f.level.map(short) ?? "none")")
             #expect(s == s.checked)
             guard let pairs else { continue }
             for (name, state) in [("before", EditDocumentState()), ("after", s)] {

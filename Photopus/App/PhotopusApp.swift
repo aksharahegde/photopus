@@ -124,6 +124,7 @@ private struct ImageCommands: View {
         Toggle("Crop", isOn: tab(.crop)).keyboardShortcut("c", modifiers: []).disabled(editor?.photo == nil)
         Divider()
         Button("Auto") { editor?.auto() }.disabled(editor?.canAuto != true)
+        Button("Auto Crop") { editor?.autoCrop() }.disabled(editor?.canAutoCrop != true)
         Menu("Add Edit") { AddEditItems(editor: editor, hasShortcut: true) }.disabled(editor?.canEdit != true)
         Button("Reset Selected Edit") { editor?.resetEdit(editor?.selectedID) }
             .disabled(editor?.canEdit != true || editor?.tab != .adjust || editor?.outline.changed(editor?.selectedID).isEmpty != false)

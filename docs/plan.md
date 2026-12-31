@@ -465,9 +465,9 @@ For Release timings add `-configuration Release ENABLE_TESTABILITY=YES ENABLE_HA
 
 **Detailed plan:** [phases/phase-14.md](phases/phase-14.md). **Research:** [composition-research.md](composition-research.md)
 
-- [ ] Straighten only when two signals agree.
-- [ ] Auto in the Crop tab: candidate crops, composition rules, aesthetics veto.
-- [ ] Grade measured inside the crop, with limits on skin.
+- [x] Straighten only when two signals agree.
+- [x] Auto in the Crop tab: candidate crops, composition rules, aesthetics veto.
+- [x] Grade measured inside the crop, with limits on skin.
 - [ ] People prefer the proposed crop in a blind comparison.
 
 ---

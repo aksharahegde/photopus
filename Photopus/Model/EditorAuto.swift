@@ -8,8 +8,9 @@ extension Editor {
     func auto() {
         guard canAuto, let photo else { return }
         isFindingAuto = true
+        let crop = state.crop
         Task {
-            let facts = await Task.detached(priority: .userInitiated) { await AutoFacts.look(at: photo) }.value
+            let facts = await Task.detached(priority: .userInitiated) { await AutoFacts.look(at: photo, crop: crop) }.value
             // A drag or stroke that is still going on would end up in the same step.
             while self.photo === photo, isDragging || painting != nil { try? await Task.sleep(for: .milliseconds(50)) }
             isFindingAuto = false
@@ -19,13 +20,41 @@ extension Editor {
 
     /// On the edits as they are now, not as they were when Auto started.
     func applyAuto(_ facts: AutoFacts) {
-        guard canEdit else { return }
-        let new = AutoEdit.plan(facts, for: state)
+        guard canEdit, let photo else { return }
+        var new = AutoEdit.plan(facts, for: state)
+        // Only a photo nobody has cropped or turned is straightened. A crop of yours stays as it is. Not while the Crop tab
+        // is open either, where Cancel would take back the turn and leave the rest.
+        if let level = facts.level, new.crop == Crop(), tab != .crop { new.crop = AutoFrame.whole(photo.size, turnedBy: level) }
         guard new != state else { return showNothingToDo() }
         change("Auto") { $0 = new }
         // So the whole result shows, without a mask or handles over it.
         (selection, showsOriginal) = (nil, false)
         findDepth()
+    }
+
+    // MARK: In the Crop tab
+
+    var canAutoCrop: Bool { canEdit && !isFindingAuto && tab == .crop && !isDragging }
+
+    /// Straightens and crops by the rules photographers frame by. Your crop stays when nothing is clearly better.
+    func autoCrop() {
+        guard canAutoCrop, let photo else { return }
+        isFindingAuto = true
+        let now = state.crop
+        Task {
+            let crop = await Task.detached(priority: .userInitiated) { await AutoFrame.propose(for: photo, instead: now) }.value
+            while self.photo === photo, isDragging { try? await Task.sleep(for: .milliseconds(50)) }
+            isFindingAuto = false
+            if self.photo === photo { applyAutoCrop(crop) }
+        }
+    }
+
+    /// Only while the Crop tab is still open: leaving it, or Cancel, means you no longer want the result.
+    func applyAutoCrop(_ crop: Crop) {
+        guard canEdit, tab == .crop, let photo else { return }
+        let crop = crop.checked(in: photo.size)
+        guard !crop.isSame(as: state.crop) else { return showNothingToDo() }
+        change("Auto Crop") { $0.crop = crop }
     }
 
     private func showNothingToDo() {
