@@ -2,7 +2,7 @@
 
 **Goal:** When Auto brightens a photo, it never blows out highlights that weren't blown before: a lit face, a white shirt or the clouds keep their detail.
 
-Not started.
+**Dropped.** Built, validated and reviewed, then taken out: the problem it solves doesn't exist in Photopus, and the fix could cause it. See *Why it was dropped*.
 
 ## The problem
 
@@ -38,10 +38,27 @@ AutoEdit, after the global light and only in SDR:
 
 ## Order of work
 
-- [ ] `AutoFacts.top` from `AutoLook`.
-- [ ] `AutoEdit`: the highlight guard after `light`, using `ToneCurve`.
-- [ ] Tests: a dark photo with a bright top keeps it below white; an already-clipped top is left alone; user sliders are respected; HDR is skipped; any numbers.
-- [ ] **Validate** on the 11 test photos and the scene and face photos.
+- [x] `AutoFacts.top` from `AutoLook`.
+- [x] `AutoEdit`: the highlight guard after `light`, using `ToneCurve`.
+- [x] Tests: a dark photo with a bright top keeps it below white; an already-clipped top is left alone; user sliders are respected; HDR is skipped; any numbers.
+- [x] **Validate** on the 11 test photos and the scene and face photos.
   - *Done when* no photo gets newly clipped highlights from Auto;
   - and the midtones lose no more than 0.1 EV of their lift on average.
 - [ ] Update prd.md §3.8, plan.md and the changelog.
+
+## Why it was dropped
+
+**It never acted.** On 33 photos (the 11 test photos, the face and scene photos, and four dim rooms with bright windows from Wikimedia Commons) the guard changed nothing. Auto's lifts are small (+0.7 at most, +0.2 at night), and the brightest hundredth either stayed well below white or was white already. The closest was a sunlit living room at 2.29 against a limit of 2.37.
+
+**The premise was wrong.** The review read the SDR output stage. `fit` in `Adjust.metal` rolls brightness off from half of white up to a peak predicted by the same `ToneCurve` (`RenderGraph.peak`), so a lift squeezes highlights towards white instead of clipping them. Detail below source white survives any of Auto's lifts.
+
+**The fix could cause the harm.** Pulling Highlights lowers that predicted peak more than it dims a bright saturated colour, so a pure red that rolled off smoothly before would hard-clip at its maximum channel. Saturated flowers, neon and blue skies would lose detail *because of* the guard.
+
+The review also found:
+- **Taste would learn from a different baseline.** `Taste.Base.auto` is planned on a fresh SDR state, so HDR documents and user-set sliders would teach offsets nobody made.
+- **The taste nudge bypasses the guard.**
+- **It greys pages.** It pulled Highlights on documents, which are meant to be white.
+
+None of these is worth fixing for a rule that never acts.
+
+**What would be worth doing instead:** guard the *maximum channel* of saturated colours against vibrance and saturation, which do raise channels without moving the peak. That needs a measurement Auto doesn't have yet (the brightest saturated pixels), and evidence on real photos that it happens.
