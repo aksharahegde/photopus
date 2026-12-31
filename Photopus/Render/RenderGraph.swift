@@ -77,12 +77,7 @@ enum RenderGraph {
         let longEdge = max(extent.width, extent.height)
         var image = input
 
-        if a.temperature != 0 || a.tint != 0 {
-            image = image.applyingFilter("CITemperatureAndTint", parameters: [
-                "inputNeutral": CIVector(x: WhiteBalance.shifted(6500, by: a.temperature), y: a.tint),
-                "inputTargetNeutral": CIVector(x: 6500, y: 0),
-            ])
-        }
+        image = WhiteBalance.applied(to: image, temperature: a.temperature, tint: a.tint)
         if ToneCurve(a) != ToneCurve(LayerAdjustment()) {
             let t = ToneCurve(a)
             image = Kernels.tone(image, Float(t.exposure), Float(t.contrast), Float(t.highlights),
@@ -132,6 +127,13 @@ enum WhiteBalance {
     /// Equal slider steps look equal when measured in mireds, not kelvin. Positive is warmer.
     static func shifted(_ kelvin: Double, by amount: Double) -> Double {
         1e6 / max(1e6 / kelvin - amount, 20)
+    }
+
+    /// The Temperature and Tint sliders. Auto's white balance measures through this too.
+    static func applied(to image: CIImage, temperature: Double, tint: Double) -> CIImage {
+        temperature == 0 && tint == 0 ? image : image.applyingFilter("CITemperatureAndTint", parameters: [
+            "inputNeutral": CIVector(x: shifted(6500, by: temperature), y: tint), "inputTargetNeutral": CIVector(x: 6500, y: 0),
+        ])
     }
 }
 

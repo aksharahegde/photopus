@@ -7,6 +7,7 @@ What people using Photopus will notice. Before 1.0, anything may still change, b
 - Auto Crop, in the Crop tab: straightens a tilted horizon or wall and suggests a crop by the rules photographers use, such as the rule of thirds and room in front of a face. It keeps the whole photo when no crop is clearly better.
 - Auto also straightens a photo you have not cropped, but only when it is sure. It still never crops.
 - Auto measures the light inside your crop, and puts less warmth and tint on landscapes with people in them.
+- Auto removes a clear colour cast, such as the blue of shade or the orange of indoor bulbs, with Temperature and Tint. When it isn't sure, it leaves the colour alone, and it never cools a sunset.
 
 ## 1.0 (1 January 2027)
 

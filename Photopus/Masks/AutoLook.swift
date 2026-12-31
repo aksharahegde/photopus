@@ -10,13 +10,13 @@ extension AutoFacts {
         async let hasPerson = person(in: photo)
         async let hasAreas = photo.areas.find(in: photo)
         async let frameFacts = FrameFacts.look(at: photo, forCrop: false)
-        let found = await (subject: hasSubject, depth: hasDepth, person: hasPerson, areas: hasAreas)
+        let found = await (subject: hasSubject, depth: hasDepth, person: hasPerson, areas: hasAreas), faces = found.person.faces
         let level = AutoFrame.level(await frameFacts), depth = found.depth ? photo.depth.found : nil
         let frame = (crop != Crop() ? crop : level.map { AutoFrame.whole(photo.size, turnedBy: $0) }).flatMap { $0.checked(in: photo.size) == $0 ? $0 : nil }
-        var facts = measure(photo, hasSubject: found.subject, depth: frame == nil ? depth : nil, in: frame ?? Crop())
+        var facts = measure(photo, hasSubject: found.subject, depth: frame == nil ? depth : nil, faces: faces, in: frame ?? Crop())
         // The depth map has no turned version, and how far away the subject is does not change with the frame.
         if frame != nil, depth != nil { facts.subjectDepth = measure(photo, hasSubject: found.subject, depth: depth).subjectDepth }
-        (facts.hasPerson, facts.level) = (found.person, level)
+        (facts.hasPerson, facts.level) = (found.person.found, level)
         return facts
     }
 
@@ -28,15 +28,16 @@ extension AutoFacts {
             .cropped(to: CGRect(x: 0, y: 0, width: width, height: height))
     }
 
-    private static func person(in photo: Photo) async -> Bool {
+    /// Whether there is a person, and the faces, as fractions of the photo with y up.
+    private static func person(in photo: Photo) async -> (found: Bool, faces: [CGRect]) {
         let image = small(photo, longEdge: 1024)
-        guard let picture = Renderer.shared.export.createCGImage(image, from: image.extent, format: .RGBA8, colorSpace: CGColorSpace(name: CGColorSpace.sRGB)!) else { return false }
+        guard let picture = Renderer.shared.export.createCGImage(image, from: image.extent, format: .RGBA8, colorSpace: CGColorSpace(name: CGColorSpace.sRGB)!) else { return (false, []) }
         let handler = ImageRequestHandler(picture)
-        if let faces = try? await handler.perform(DetectFaceRectanglesRequest()), !faces.isEmpty { return true }
-        return (try? await handler.perform(DetectHumanRectanglesRequest()))?.isEmpty == false
+        if let faces = try? await handler.perform(DetectFaceRectanglesRequest()), !faces.isEmpty { return (true, faces.map(\.boundingBox.cgRect)) }
+        return ((try? await handler.perform(DetectHumanRectanglesRequest()))?.isEmpty == false, [])
     }
 
-    private static func measure(_ photo: Photo, hasSubject: Bool, depth: DepthMap.Found?, in frame: Crop = Crop()) -> AutoFacts {
+    private static func measure(_ photo: Photo, hasSubject: Bool, depth: DepthMap.Found?, faces: [CGRect] = [], in frame: Crop = Crop()) -> AutoFacts {
         let whole = small(photo, longEdge: 512), cut = Cut(frame, photo: photo.size, extent: whole.extent)
         let image = cut(whole), width = Int(image.extent.width), height = Int(image.extent.height), context = Renderer.shared.export
         var pixels = [Float](repeating: 0, count: width * height * 4)
@@ -58,8 +59,33 @@ extension AutoFacts {
         }
 
         (facts.sky, facts.water, facts.nature) = (photo.areas.share(.sky), photo.areas.share(.water), photo.areas.natureShare)
-        if let mask = photo.areas.image(.sky, for: photo, fullSize: false) {
-            let sky = covered(by: mask), inside = sky.indices.filter { sky[$0] > 0.8 }
+
+        // White balance without sky and water, which have their own colour, and without faces: skin is warm, and balancing it away turns people blue.
+        var skip = [Bool](repeating: false, count: width * height)
+        let sky = photo.areas.image(.sky, for: photo, fullSize: false).map(covered(by:))
+        let left = faces.reduce(CIImage.empty()) { $0.composited(over: CIImage(color: .white).cropped(to: CGRect(x: $1.minX * whole.extent.width, y: $1.minY * whole.extent.height,
+                                                                                                                  width: $1.width * whole.extent.width, height: $1.height * whole.extent.height))) }
+        // Cropped, because a face cut off at the edge has a box past it, and a mask bigger than the photo would be scaled down to fit.
+        let water = photo.areas.image(.water, for: photo, fullSize: false).map(covered(by:)), skin = faces.isEmpty ? nil : covered(by: left.composited(over: CIImage(color: .black)).cropped(to: whole.extent))
+        for case let mask? in [sky, water, skin] {
+            for (i, v) in mask.enumerated() where v > 0.5 { skip[i] = true }
+        }
+        // From the pixels already measured, so that each of the solver's dozen tries does not shrink the whole photo again.
+        let measured = CIImage(bitmapData: pixels.withUnsafeBytes { Data($0) }, bytesPerRow: width * 16, size: image.extent.size, format: .RGBAf, colorSpace: Renderer.workingSpace)
+        func neutral(_ light: ([Float], Int, Int, [Bool]) -> (u: Double, v: Double)?) -> AutoFacts.White? {
+            WhiteLook.neutral { t, n in
+                var balanced = [Float](repeating: 0, count: width * height * 4)
+                context.render(WhiteBalance.applied(to: measured, temperature: t, tint: n), toBitmap: &balanced, rowBytes: width * 16, bounds: measured.extent,
+                               format: .RGBAf, colorSpace: Renderer.workingSpace)
+                return light(balanced, width, height, skip)
+            }.map { AutoFacts.White(temperature: $0.temperature, tint: $0.tint) }
+        }
+        // The second guess only counts when the first is one Auto could use (`AutoEdit.white`), so it is skipped otherwise.
+        if let edges = neutral(WhiteLook.edges) {
+            facts.whites = [edges] + (AutoEdit.isLikely(edges) ? [neutral(WhiteLook.greys)].compactMap { $0 } : [])
+        }
+        if let sky {
+            let inside = sky.indices.filter { sky[$0] > 0.8 }
             let red = middle(inside.map { pixels[$0 * 4] }), blue = middle(inside.map { pixels[$0 * 4 + 2] })
             (facts.skyBlue, facts.skyLight) = ((blue - red) / max(blue, red, 1e-4), middle(inside.map { light[$0] }))
         }
