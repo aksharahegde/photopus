@@ -305,20 +305,24 @@ For Release timings add `-configuration Release ENABLE_TESTABILITY=YES ENABLE_HA
 
 **Goal:** turn the Phase 1 winner into a finished feature.
 
-- [ ] Run the depth model once per photo and cache the result.
-- [ ] Optional: read embedded depth from iPhone Portrait files (`CIDepthBlurEffect`). Only if a sample file is available to test with; other photos do not need it.
-- [ ] Start the depth model when the Effects tab is opened, so it is often ready before use.
-- [ ] Click to focus, with a visible focus point.
-- [ ] Strength, falloff and highlight boost.
-- [ ] Radial and linear modes, reusing the Phase 4 handles.
-- [ ] A depth map view for checking focus.
-- [ ] Lower-quality blur while dragging and full quality on release, only if speed requires it.
-- [ ] Include the model's Apache-2.0 licence text in the app.
+**Detailed plan:** [phases/phase-6.md](phases/phase-6.md)
+
+- [x] Run the depth model once per photo and cache the result.
+- [ ] Moved to after v1: read embedded depth from iPhone Portrait files. There is no sample to test with, and the depth model handles those photos too.
+- [x] Start the depth model when the Effects tab is opened, so it is often ready before use.
+- [x] Click to focus, with a visible focus point.
+- [x] Strength, falloff and highlight boost.
+- [x] Radial and linear modes, reusing the Phase 4 handles.
+- [x] A depth map view for checking focus.
+- [x] Lower-quality blur while dragging and full quality on release, only if speed requires it.
+- [x] Include the model's Apache-2.0 licence text in the app.
+
+**The model is not in git.** To build with Auto focus, download `DepthAnythingV2SmallF16.mlpackage` from [huggingface.co/apple/coreml-depth-anything-v2-small](https://huggingface.co/apple/coreml-depth-anything-v2-small) and put it in `Photopus/Models/`. Without it the app builds and works, and Auto says it is not available.
 
 **Tests**
-- [ ] Strength 0 changes nothing.
-- [ ] The area at the focus depth stays sharp.
-- [ ] The preview/export match test covers blur, which is the effect most sensitive to size.
+- [x] Strength 0 changes nothing.
+- [x] The area at the focus depth stays sharp.
+- [x] The preview/export match test covers blur, which is the effect most sensitive to size.
 
 **Done when**
 - You approve the results on all the test photos.
@@ -429,4 +433,4 @@ None at the moment.
 
 ## Next step
 
-A detailed plan for Phase 6 (lens blur). Still open: your checks by eye, listed in [phases/phase-3.md](phases/phase-3.md), [phases/phase-4.md](phases/phase-4.md) and [phases/phase-5.md](phases/phase-5.md).
+Write the detailed plan for Phase 7 (crop, vignette, black and white). Still open: your checks by eye, listed in the phase 3, 4, 5 and [6](phases/phase-6.md) documents.

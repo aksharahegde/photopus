@@ -21,7 +21,10 @@ struct EditorWindow: View {
             .overlay(alignment: .top) { badge }
             .frame(minWidth: 500, minHeight: 500)
             .inspector(isPresented: .init(get: { showsInspector && editor.photo != nil }, set: { if editor.photo != nil { showsInspector = $0 } })) {
-                InspectorView(editor: editor).inspectorColumnWidth(min: 270, ideal: 300, max: 360)
+                Group {
+                    if editor.tab == .adjust { InspectorView(editor: editor) } else { EffectsView(editor: editor) }
+                }
+                .inspectorColumnWidth(min: 270, ideal: 300, max: 360)
             }
             .toolbar(id: "editor") { EditorToolbar(editor: editor, showsInspector: $showsInspector) }
             .frame(minWidth: 900, minHeight: 600)
@@ -69,7 +72,7 @@ struct EditorWindow: View {
     }
 
     @ViewBuilder private var badge: some View {
-        let text = editor.showsOriginal ? "Original" : editor.previewsSDR && editor.isHDR ? "SDR Preview" : nil
+        let text = editor.showsOriginal ? "Original" : editor.previewsSDR && editor.isHDR ? "SDR Preview" : editor.showsFocusHint && editor.canFocus ? "Click to change focus" : nil
         ZStack {
             if let text, editor.photo != nil {
                 Text(text)

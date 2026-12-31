@@ -329,7 +329,7 @@ Each effect is a card with a small switch in its first row. Its controls appear 
 | Highlight Boost | Slider, 0 to 100 |
 | Show Depth | Switch, Auto only |
 
-While the depth model runs, a small spinner sits next to Focus and the sliders are dimmed. Turning on Auto shows the canvas hint "Click to change focus". That wording comes from Photos.
+While the depth model runs, a small spinner sits next to Show Depth and the sliders are dimmed. Turning on Auto shows the canvas hint "Click to change focus". That wording comes from Photos.
 
 **Black & White**
 

@@ -353,6 +353,8 @@ What made the difference in A and B was using the subject mask as well as depth:
 
 **Sample count:** 48 and 64 samples show a faint ripple in smooth areas. Use 96 for the still image and export, and 48 only while dragging if speed needs it. At full 12 MP size, 96 samples took 31 ms with the gather at half size.
 
+**Final version (Phase 6):** the gather runs at 1,280 px for every output size, in two layers, with 48 samples while dragging and 192 otherwise. See [phases/phase-6.md](phases/phase-6.md).
+
 ### Render core
 
 Phase 2 measurements, every adjustment at a strong value.

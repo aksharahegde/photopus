@@ -5,6 +5,14 @@ struct EditorToolbar: CustomizableToolbarContent {
     @Binding var showsInspector: Bool
 
     var body: some CustomizableToolbarContent {
+        ToolbarItem(id: "tab", placement: .principal) {
+            Picker("Tool", selection: $editor.tab) {
+                Text("Adjust").tag(Editor.Tab.adjust)
+                Text("Effects").tag(Editor.Tab.effects)
+            }
+            .pickerStyle(.segmented)
+            .disabled(editor.photo == nil)
+        }
         ToolbarItem(id: "original", placement: .primaryAction) {
             Toggle("Show Original", systemImage: "square.split.2x1", isOn: $editor.showsOriginal)
                 .help("Show Original (hold M)")
@@ -54,7 +62,7 @@ struct ViewToggles: View {
     @Bindable var editor: Editor
 
     var body: some View {
-        Toggle("Show Mask", isOn: $editor.showsMask).disabled(editor.selectedID == nil)
+        Toggle("Show Mask", isOn: $editor.showsMask).disabled(editor.shownID == nil)
         Toggle("Show HDR Overlay", isOn: $editor.showsHDROverlay).disabled(!editor.isHDR)
         Toggle("Preview in SDR", isOn: $editor.previewsSDR).disabled(!editor.isHDR)
     }

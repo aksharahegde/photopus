@@ -19,11 +19,13 @@ struct CanvasView: NSViewRepresentable {
         view.photo = editor.photo
         view.state = editor.visibleState
         view.isDragging = editor.isDragging
-        if view.selected != editor.selectedID { view.endFade() }
-        view.selected = editor.selectedID
+        let selected = editor.tab == .effects ? LensBlur.step : editor.selectedID
+        if view.selected != selected { view.endFade() }
+        view.selected = selected
+        view.showsDepth = editor.showsDepth && editor.tab == .effects && editor.state.lensBlur.enabled && editor.state.lensBlur.mode == .auto && !editor.showsOriginal
         view.isPainting = editor.painting != nil
         view.showsMask = (editor.showsMask || editor.isAdjustingMask) && !editor.showsOriginal
-        _ = (editor.viewport, editor.subject) // drawing depends on these too
+        _ = (editor.viewport, editor.subject, editor.depth) // drawing depends on these too
         view.previewsSDR = editor.previewsSDR
         view.showsHDROverlay = editor.showsHDROverlay && editor.isHDR
         view.updateBrush()
@@ -40,12 +42,16 @@ final class CanvasMetalView: MTKView, MTKViewDelegate {
     var showsHDROverlay = false
     var selected: UUID?
     var showsMask = false
+    var showsDepth = false
     /// The mask shows while painting, then fades.
     var isPainting = false { didSet { if oldValue, !isPainting { fadeMask() } } }
     private var fade = 0.0
     private var fadeAnimation: Task<Void, Never>?
     private let ring = BrushRing()
     private var isHovering = false
+    /// False once the mouse has moved far enough to be a drag.
+    private var isClick = false
+    private var pressed = CGPoint.zero
     /// Space is held to move the photo while a brush is selected.
     private var isPanning = false { didSet { if isPanning != oldValue { updateBrush() } } }
     weak var editor: Editor?
@@ -150,7 +156,7 @@ final class CanvasMetalView: MTKView, MTKViewDelegate {
         let image = Self.compose(photo, state, viewport: viewport, canvas: canvas, margin: margin,
                                  headroom: previewsSDR ? 1 : headroom, stripes: stripes,
                                  selected: selected, maskOpacity: showsMask || isPainting ? 1 : fade,
-                                 isDragging: isDragging || isPainting || fade > 0)
+                                 isDragging: isDragging || isPainting || fade > 0, showsDepth: showsDepth)
         photo?.brush.releaseUnused()
         if let photo, !Self.needsFull(photo, viewport.frame(photo: photo.size, canvas: canvas, margin: margin)) { photo.releaseFull() }
 
@@ -172,10 +178,10 @@ final class CanvasMetalView: MTKView, MTKViewDelegate {
     }
 
     /// Everything the canvas shows. `stripes` is the HDR overlay's spacing in pixels, or nil for no overlay.
-    /// `selected` is the edit being worked on, or nil for Global. Core Image renders only the part that lands inside `canvas`.
+    /// `selected` is the edit being worked on, nil for Global, or `LensBlur.step`. Core Image renders only the part that lands inside `canvas`.
     static func compose(_ photo: Photo?, _ state: EditDocumentState, viewport: Viewport,
                         canvas: CGSize, margin: CGFloat, headroom: Double,
-                        stripes: CGFloat? = nil, selected: UUID? = nil, maskOpacity: Double = 0, isDragging: Bool = false) -> CIImage {
+                        stripes: CGFloat? = nil, selected: UUID? = nil, maskOpacity: Double = 0, isDragging: Bool = false, showsDepth: Bool = false) -> CIImage {
         let bounds = CGRect(origin: .zero, size: canvas)
         let backdrop = CIImage(color: background).cropped(to: bounds)
         guard let photo else { return backdrop }
@@ -187,9 +193,10 @@ final class CanvasMetalView: MTKView, MTKViewDelegate {
             return sampled.transformed(by: CGAffineTransform(translationX: frame.minX, y: frame.minY)
                 .scaledBy(x: frame.width / image.extent.width, y: frame.height / image.extent.height))
         }
-        var image = place(Renderer.shared.finished(photo, state, size: size, headroom: headroom, cacheBefore: cacheBefore))
+        if showsDepth, let depth = photo.depth.view { return place(depth).composited(over: backdrop).cropped(to: bounds) }
+        var image = place(Renderer.shared.finished(photo, state, size: size, headroom: headroom, cacheBefore: cacheBefore, isDragging: isDragging))
         if let stripes {
-            let graded = place(Renderer.shared.graded(photo, state, size: size, cacheBefore: cacheBefore))
+            let graded = place(Renderer.shared.graded(photo, state, size: size, cacheBefore: cacheBefore, isDragging: isDragging))
             image = Kernels.hdrStripes(graded, stripeColor, Float(stripes)).composited(over: image)
         }
         // At the size being drawn, because a full-size mask is slow to make.
@@ -207,12 +214,13 @@ final class CanvasMetalView: MTKView, MTKViewDelegate {
         // Clarity and sharpening take about 3.5 ms each at preview size, and everything else very little.
         func slow(_ a: LayerAdjustment) -> Int { (a.clarity != 0 ? 1 : 0) + (a.sharpening != 0 ? 1 : 0) }
         func slow(_ edits: some Sequence<LocalEdit>) -> Int { edits.reduce(0) { $0 + ($1.isEnabled && $1.opacity > 0 ? slow($1.adjustments) : 0) } }
-        let all = slow(state.globalAdjustments) + slow(state.localEdits)
+        let blur = state.lensBlur.isActive ? 2 : 0
+        let all = slow(state.globalAdjustments) + slow(state.localEdits) + blur
         // Some RAW sliders also decode the file again, which is too slow at full size.
         if needsFull, all <= 2, photo.hasFull(for: state) { return .full }
         // What is below the edit being dragged is kept in memory.
         let index = state.localEdits.firstIndex { $0.id == selected }
-        return index.map { slow(state.localEdits[$0...]) } ?? all > 3 ? .draft : .preview
+        return selected == LensBlur.step ? .preview : index.map { slow(state.localEdits[$0...]) + blur } ?? all > 3 ? .draft : .preview
     }
 
     /// Past the preview image's own resolution, the full-size photo is needed.
@@ -258,6 +266,9 @@ final class CanvasMetalView: MTKView, MTKViewDelegate {
             map.map { editor?.extendStroke(to: point(event), $0) }
             return
         }
+        // A hand is never perfectly still during a click.
+        if isClick, editor?.canFocus == true, hypot(event.locationInWindow.x - pressed.x, event.locationInWindow.y - pressed.y) < 3 { return }
+        isClick = false
         zoomAnimation?.cancel()
         viewport.pan(by: CGSize(width: event.deltaX * backing, height: -event.deltaY * backing), photo: photo.size, canvas: drawableSize)
     }
@@ -265,6 +276,7 @@ final class CanvasMetalView: MTKView, MTKViewDelegate {
     override func mouseDown(with event: NSEvent) {
         window?.makeFirstResponder(self)
         movePointer(event)
+        (isClick, pressed) = (true, event.locationInWindow)
         guard let editor, editor.canPaint, !isPanning, let map else { return }
         // Every position the mouse reports, so fast curves stay round.
         NSEvent.isMouseCoalescingEnabled = false
@@ -278,7 +290,12 @@ final class CanvasMetalView: MTKView, MTKViewDelegate {
     }
 
     override func mouseUp(with event: NSEvent) {
-        if editor?.painting != nil { finishStroke() } else if event.clickCount == 2, editor?.isBrushSelected != true { toggleFit(at: anchor(event)) }
+        if editor?.painting != nil { finishStroke(); return }
+        if isClick, event.clickCount == 1, let map, editor?.canFocus == true { editor?.setFocus(map.source(point(event))) }
+        if event.clickCount == 2, editor?.isBrushSelected != true {
+            if editor?.canFocus == true { editor?.takeBack(Editor.focusStep) } // the first click moved it
+            toggleFit(at: anchor(event))
+        }
     }
 
     func toggleFit(at point: CGPoint? = nil) {

@@ -28,7 +28,8 @@ final class Renderer: Sendable {
     }
 
     /// Renders now, so later edits do not repeat the decoding and scaling.
-    func bake(_ image: CIImage, format: MTLPixelFormat = .rgba16Float) -> CIImage {
+    /// Skip the wait only for a step whose result goes straight into another bake.
+    func bake(_ image: CIImage, format: MTLPixelFormat = .rgba16Float, waits: Bool = true) -> CIImage {
         let extent = image.extent.integral
         // The largest texture Metal allows. Wider panoramas stay undecoded: slower, but they work.
         guard max(extent.width, extent.height) <= 16384 else { return image }
@@ -40,7 +41,7 @@ final class Renderer: Sendable {
         let destination = CIRenderDestination(mtlTexture: texture, commandBuffer: nil)
         destination.colorSpace = Self.workingSpace
         guard let task = try? preview.startTask(toRender: image, from: extent, to: destination, at: .zero),
-              (try? task.waitUntilCompleted()) != nil else { return image }
+              !waits || (try? task.waitUntilCompleted()) != nil else { return image }
         return CIImage(mtlTexture: texture, options: [.colorSpace: Self.workingSpace]) ?? image
     }
 
@@ -53,24 +54,37 @@ final class Renderer: Sendable {
     }
 
     /// The finished image for a given headroom: 1.0 for SDR, the screen's for the canvas, nil for all the photo has.
-    func finished(_ photo: Photo, _ state: EditDocumentState, size: Photo.RenderSize, headroom: Double?, cacheBefore: UUID? = nil) -> CIImage {
-        let image = graded(photo, state, size: size, cacheBefore: cacheBefore)
-        let peak = RenderGraph.peak(state, source: photo.proxy(for: state).peak, isDecodedRAW: photo.isRAW, extent: image.extent) { photo.mask($0, in: $1, isLive: cacheBefore != nil) }
+    func finished(_ photo: Photo, _ state: EditDocumentState, size: Photo.RenderSize, headroom: Double?, cacheBefore: UUID? = nil, isDragging: Bool = false) -> CIImage {
+        let image = graded(photo, state, size: size, cacheBefore: cacheBefore, isDragging: isDragging)
+        let peak = RenderGraph.spread(RenderGraph.peak(state, source: photo.proxy(for: state).peak, isDecodedRAW: photo.isRAW, extent: image.extent) { photo.mask($0, in: $1, isLive: cacheBefore != nil) }, by: state.lensBlur)
         let target = state.dynamicRange == .hdr ? min(headroom ?? peak.highest, peak.highest) : 1
         return RenderGraph.output(image, target: target, peak: peak)
     }
 
     /// Every edit applied, before the roll-off, so highlights can still be above 1.0.
-    /// `cacheBefore` names the edit being dragged. Everything below it is drawn once and kept.
-    func graded(_ photo: Photo, _ state: EditDocumentState, size: Photo.RenderSize, cacheBefore: UUID? = nil) -> CIImage {
+    /// `cacheBefore` names the edit being dragged, or `LensBlur.step`. Everything below it is drawn once and kept.
+    /// `isDragging` saves time on the blur.
+    func graded(_ photo: Photo, _ state: EditDocumentState, size: Photo.RenderSize, cacheBefore: UUID? = nil, isDragging: Bool = false) -> CIImage {
+        let image = sharp(photo, state, size: size, cacheBefore: cacheBefore), blur = state.lensBlur
+        guard blur.isActive, let amounts = photo.blurAmounts(blur, in: image.extent) else { return image }
+        let layers = photo.blurLayers(state, samples: isDragging ? 48 : 192) {
+            RenderGraph.blurLayers(size == .full ? sharp(photo, state, size: .preview, cacheBefore: cacheBefore) : image, blur, amounts, samples: isDragging ? 48 : 192)
+        }
+        return RenderGraph.compose(image, blur, amounts, layers)
+    }
+
+    /// Everything before lens blur.
+    private func sharp(_ photo: Photo, _ state: EditDocumentState, size: Photo.RenderSize, cacheBefore: UUID?) -> CIImage {
         let mask: RenderGraph.MaskSource = { photo.mask($0, in: $1, isLive: cacheBefore != nil) }
         func build(_ state: EditDocumentState) -> CIImage {
             RenderGraph.build(state, source: photo.source(for: state, size: size), guide: size == .full ? photo.proxy(for: state).image : nil,
                               isDecodedRAW: photo.isRAW, mask: mask)
         }
-        guard size != .full, let index = state.localEdits.firstIndex(where: { $0.id == cacheBefore }) else { return build(state) }
+        let index = cacheBefore == LensBlur.step ? state.localEdits.endIndex : state.localEdits.firstIndex { $0.id == cacheBefore }
+        guard size != .full, let index else { return build(state) }
         var below = state
         below.localEdits = Array(state.localEdits[..<index])
+        below.lensBlur = LensBlur()
         let start = photo.cached(below, size) { bake(build(below)) }
         return RenderGraph.apply(state.localEdits[index...], to: start, mask: mask)
     }

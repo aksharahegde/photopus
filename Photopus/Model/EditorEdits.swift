@@ -85,11 +85,15 @@ extension Editor {
         set { selection = newValue }
     }
 
+    /// For commands that act on the selected edit: none on the Effects tab, where the selection cannot be seen.
+    var shownID: UUID? { tab == .adjust ? selectedID : nil }
+
     var selectedEdit: LocalEdit? { selectedID.map { state[edit: $0] } }
 
     func addEdit(_ mask: Mask) {
         // Pressing B twice must not leave an empty edit behind.
         guard canEdit, mask != .newBrush || selectedEdit?.mask != mask else { return }
+        tab = .adjust
         let edit = LocalEdit(name: freeName(mask.title), mask: mask)
         change("Add \(mask.title)") { $0.localEdits.append(edit) }
         selection = edit.id

@@ -94,14 +94,17 @@ struct MaskHandles: View {
 
     var body: some View {
         GeometryReader { geometry in
-            if let photo = editor.photo, let edit = editor.selectedEdit, !edit.mask.handles.isEmpty, !editor.showsOriginal {
-                let map = CanvasMap(photo: photo.size, viewport: editor.viewport, view: geometry.size, backing: displayScale)
-                ZStack {
-                    HandleLines(mask: edit.mask, map: map)
-                    ForEach(edit.mask.handles, id: \.self) { handle in
-                        if let position = edit.mask.position(handle, map) {
-                            HandlePoint(editor: editor, id: edit.id, handle: handle, position: position, map: map)
+            if let photo = editor.photo, !editor.showsOriginal {
+                let map = CanvasMap(photo: photo.size, viewport: editor.viewport, view: geometry.size, backing: displayScale), blur = editor.state.lensBlur
+                Group {
+                    if editor.tab == .effects {
+                        if blur.enabled, blur.mode != .auto {
+                            shape(\.blurShape, inner: 1 - blur.falloff / 100, map)
+                        } else if editor.canFocus {
+                            FocusFrame(editor: editor, map: map)
                         }
+                    } else if let id = editor.selectedID {
+                        shape(\.[edit: id].mask, inner: nil, map)
                     }
                 }
                 .disabled(!editor.canEdit)
@@ -110,11 +113,27 @@ struct MaskHandles: View {
         .coordinateSpace(.named("canvas"))
         .clipped()
     }
+
+    @ViewBuilder private func shape(_ path: WritableKeyPath<EditDocumentState, Mask>, inner: Double?, _ map: CanvasMap) -> some View {
+        let mask = editor.state[keyPath: path]
+        if !mask.handles.isEmpty {
+            ZStack {
+                HandleLines(mask: mask, map: map, inner: inner)
+                ForEach(mask.handles, id: \.self) { handle in
+                    if let position = mask.position(handle, map) {
+                        HandlePoint(editor: editor, path: path, isBlur: inner != nil, handle: handle, position: position, map: map)
+                    }
+                }
+            }
+        }
+    }
 }
 
 private struct HandleLines: View {
     let mask: Mask
     let map: CanvasMap
+    /// Lens blur's sharp part, 0...1 of the shape. Its falloff is a slider, not part of the shape.
+    let inner: Double?
     @Environment(\.colorSchemeContrast) private var contrast
 
     var body: some View {
@@ -134,7 +153,9 @@ private struct HandleLines: View {
     private func solid(_ path: inout Path) {
         guard let c = mask.position(.center, map) else { return }
         switch mask {
-        case .linearGradient: line(&path, through: c)
+        case .linearGradient:
+            // Lens blur is a band, sharp on both sides of the middle.
+            if let inner { [Mask.Handle.softStart, .softEnd].compactMap { mask.position($0, map) }.forEach { line(&path, through: c + ($0 - c) * inner) } } else { line(&path, through: c) }
         case .radialGradient(_, let radii, _, _, _): ellipse(&path, c, radii, 1)
         default: break
         }
@@ -144,7 +165,8 @@ private struct HandleLines: View {
         switch mask {
         case .linearGradient: [.softStart, .softEnd].compactMap { mask.position($0, map) }.forEach { line(&path, through: $0) }
         case .radialGradient(_, let radii, _, let feather, _):
-            if let c = mask.position(.center, map), feather < 0.99 { ellipse(&path, c, radii, 1 - feather) }
+            let scale = inner ?? 1 - feather
+            if let c = mask.position(.center, map), scale > 0.01 { ellipse(&path, c, radii, scale) }
         default: break
         }
     }
@@ -167,7 +189,8 @@ private struct HandleLines: View {
 
 private struct HandlePoint: View {
     let editor: Editor
-    let id: UUID
+    let path: WritableKeyPath<EditDocumentState, Mask>
+    let isBlur: Bool
     let handle: Mask.Handle
     let position: CGPoint
     let map: CanvasMap
@@ -214,8 +237,8 @@ private struct HandlePoint: View {
     }
 
     private func move(to p: CGPoint) {
-        editor.showMaskWhileDragging()
-        editor.update { $0[edit: id].mask.drag(handle, to: p, map) }
+        if !isBlur { editor.showMaskWhileDragging() }
+        editor.update { $0[keyPath: path].drag(handle, to: p, map) }
     }
 
     private func nudge(_ dx: CGFloat, _ dy: CGFloat) {
@@ -225,18 +248,19 @@ private struct HandlePoint: View {
 
     private var name: String {
         switch handle {
-        case .center: "Move Gradient"
-        case .rotation: "Rotate Gradient"
-        default: "Resize Gradient"
+        case .center: isBlur ? "Move Focus" : "Move Gradient"
+        case .rotation: isBlur ? "Rotate Focus" : "Rotate Gradient"
+        default: isBlur ? "Resize Focus" : "Resize Gradient"
         }
     }
 
     private var label: String {
-        switch handle {
-        case .center: "Gradient Centre"
-        case .rotation: "Gradient Rotation"
-        case .softStart: "Gradient Start"
-        case .softEnd: "Gradient End"
+        let kind = isBlur ? "Focus" : "Gradient"
+        return switch handle {
+        case .center: "\(kind) Centre"
+        case .rotation: "\(kind) Rotation"
+        case .softStart: "\(kind) Start"
+        case .softEnd: "\(kind) End"
         case .right: "Right Edge"
         case .left: "Left Edge"
         case .top: "Top Edge"

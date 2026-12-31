@@ -44,9 +44,9 @@ extension Mask {
 }
 
 extension Editor {
-    var isBrushSelected: Bool { selectedEdit?.mask.isBrush ?? false }
+    var isBrushSelected: Bool { tab == .adjust && selectedEdit?.mask.isBrush ?? false }
     /// Not while the original is shown or the edit is off, because the result would be invisible.
-    var canPaint: Bool { canEdit && !showsOriginal && selectedEdit.map { $0.mask.isBrush && $0.isEnabled } ?? false }
+    var canPaint: Bool { canEdit && !showsOriginal && isBrushSelected && selectedEdit.map { $0.mask.isBrush && $0.isEnabled } ?? false }
 
     /// `p` is in the canvas, in points with y down, like everything that uses `CanvasMap`.
     func beginStroke(at p: CGPoint, erases: Bool, _ map: CanvasMap) {

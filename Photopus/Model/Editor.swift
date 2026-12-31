@@ -42,6 +42,17 @@ final class Editor {
     /// The mask shows by itself while it is being changed.
     private(set) var isAdjustingMask = false
 
+    enum Tab { case adjust, effects }
+    var tab = Tab.adjust { didSet { findDepth() } }
+    enum Depth { case unknown, finding, missing, found }
+    var depth = Depth.unknown
+    /// Shows the depth map instead of the photo.
+    var showsDepth = false
+    var showsFocusHint = false
+    /// Goes up with every click, to make the focus frame pulse.
+    var focusPulse = 0
+    @ObservationIgnored var hintTask: Task<Void, Never>?
+
     enum Subject { case finding, missing, found }
     private(set) var subject = Subject.finding
 
@@ -110,6 +121,7 @@ final class Editor {
             }
             NSDocumentController.shared.noteNewRecentDocumentURL(url)
             Task { subject = await photo.subject.find(in: photo) ? .found : .missing }
+            findDepth()
         } catch {
             self.url = nil
             notice = Notice(title: "“\(url.lastPathComponent)” can’t be opened.",
@@ -125,6 +137,7 @@ final class Editor {
         state = saved
         state.source = untouched.source
         save()
+        findDepth()
     }
 
     // MARK: Changing
@@ -172,6 +185,14 @@ final class Editor {
         save()
     }
 
+    /// Removes the step the first click of a double-click just made.
+    func takeBack(_ name: String) {
+        guard let last = undoSteps.last, last.name == name, .now - lastCommit < .seconds(NSEvent.doubleClickInterval) else { return }
+        state = last.before
+        undoSteps.removeLast()
+        save()
+    }
+
     func revert() { change("Revert to Original") { $0 = untouched } }
 
     func undo() {
@@ -215,6 +236,10 @@ final class Editor {
             try await Task.detached(priority: .userInitiated) {
                 // Without this, exporting right after opening would miss the subject.
                 if state.localEdits.contains(where: \.mask.needsSubject) { _ = await photo.subject.find(in: photo) }
+                if state.lensBlur.isActive, state.lensBlur.mode == .auto {
+                    _ = await photo.depth.find(in: photo)
+                    _ = await photo.subject.find(in: photo)
+                }
                 try Renderer.shared.exportJPEG(photo, state, to: target, original: url)
             }.value
         } catch {

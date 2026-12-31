@@ -33,6 +33,10 @@ final class Photo: Sendable {
     private let half = Mutex<(Version, CIImage)?>(nil)
     let subject = SubjectMask()
     let brush = BrushMasks()
+    let depth = DepthMap()
+    /// Only the latest: moving the focus makes new ones.
+    let blurCache = Mutex<(BlurKey, BlurAmounts)?>(nil)
+    let layersCache = Mutex<(LayersKey, BlurLayers)?>(nil)
 
     enum RenderSize {
         /// Half the preview's size, for drags that would otherwise stutter.

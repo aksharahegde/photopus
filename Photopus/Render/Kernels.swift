@@ -27,10 +27,26 @@ enum Kernels {
     static let blendEdit = load("blendEdit")
     static let maskOverlay = load("maskOverlay")
     static let hdrStripes = load("hdrStripes")
-    static let sharpen: CIKernel = {
-        do { return try CIKernel(functionName: "sharpen", fromMetalLibraryData: library) }
-        catch { fatalError("Kernel sharpen failed to load: \(error)") }
-    }()
+    static let blurAmounts = load("blurAmounts")
+    static let blurTotal = load("blurTotal")
+    static let blurFarClosed = load("blurFarClosed")
+    static let depthHole = load("depthHole")
+    static let depthFill = load("depthFill")
+    static let bandMask = load("bandMask")
+    static let depthView = load("depthView")
+    static let blurField = load("blurField")
+    static let blurOpen = load("blurOpen")
+    static let blurCompose = load("blurCompose")
+    static let largerRed = load("largerRed")
+    static let sharpen = loadArea("sharpen")
+    static let blurBehind = loadArea("blurBehind")
+    static let blurFront = loadArea("blurFront")
+
+    /// For kernels that read more than one pixel of each input.
+    private static func loadArea(_ name: String) -> CIKernel {
+        do { return try CIKernel(functionName: name, fromMetalLibraryData: library) }
+        catch { fatalError("Kernel \(name) failed to load: \(error)") }
+    }
 }
 
 extension CIColorKernel {

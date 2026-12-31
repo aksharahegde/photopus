@@ -51,14 +51,14 @@ struct EditCommands: View {
 
     var body: some View {
         Divider()
-        Button("Duplicate Edit") { if let id = editor?.selectedID { editor?.duplicateEdit(id) } }
+        Button("Duplicate Edit") { if let id = editor?.shownID { editor?.duplicateEdit(id) } }
             .keyboardShortcut("d")
-            .disabled(editor?.selectedID == nil)
+            .disabled(editor?.shownID == nil)
         Button("Delete Edit") {
-            if !Self.deleteInText(NSApp.keyWindow?.firstResponder), let id = editor?.selectedID { editor?.deleteEdit(id) }
+            if !Self.deleteInText(NSApp.keyWindow?.firstResponder), let id = editor?.shownID { editor?.deleteEdit(id) }
         }
         .keyboardShortcut(.delete, modifiers: [])
-        .disabled(editor?.selectedID == nil)
+        .disabled(editor?.shownID == nil)
     }
 
     /// While a name or number is being typed, Delete belongs to the text.
@@ -105,19 +105,24 @@ private struct ImageCommands: View {
     @FocusedValue(\.editor) private var editor
 
     var body: some View {
+        Toggle("Adjust", isOn: tab(.adjust)).keyboardShortcut("a", modifiers: []).disabled(editor?.photo == nil)
+        Toggle("Effects", isOn: tab(.effects)).keyboardShortcut("e", modifiers: []).disabled(editor?.photo == nil)
+        Divider()
         Menu("Add Edit") { AddEditItems(editor: editor, hasShortcut: true) }.disabled(editor?.canEdit != true)
         Button("Reset Selected Edit") { editor?.resetEdit(editor?.selectedID) }
-            .disabled(editor?.canEdit != true || editor?.state[adjustments: editor?.selectedID] == LayerAdjustment())
-        Button("Move Edit Up") { if let id = editor?.selectedID { editor?.moveEdit(id, by: -1) } }
+            .disabled(editor?.canEdit != true || editor?.tab != .adjust || editor?.state[adjustments: editor?.selectedID] == LayerAdjustment())
+        Button("Move Edit Up") { if let id = editor?.shownID { editor?.moveEdit(id, by: -1) } }
             .keyboardShortcut(.upArrow, modifiers: [.command, .option])
-            .disabled(editor?.selectedID == nil || editor?.selectedID == editor?.state.localEdits.first?.id)
-        Button("Move Edit Down") { if let id = editor?.selectedID { editor?.moveEdit(id, by: 1) } }
+            .disabled(editor?.shownID == nil || editor?.shownID == editor?.state.localEdits.first?.id)
+        Button("Move Edit Down") { if let id = editor?.shownID { editor?.moveEdit(id, by: 1) } }
             .keyboardShortcut(.downArrow, modifiers: [.command, .option])
-            .disabled(editor?.selectedID == nil || editor?.selectedID == editor?.state.localEdits.last?.id)
+            .disabled(editor?.shownID == nil || editor?.shownID == editor?.state.localEdits.last?.id)
         Divider()
         Button("Revert to Original") { editor?.askToRevert() }
             .disabled(editor?.canEdit != true || editor?.isEdited != true)
     }
+
+    private func tab(_ tab: Editor.Tab) -> Binding<Bool> { Binding(get: { editor?.tab == tab }, set: { _ in editor?.tab = tab }) }
 }
 
 private struct ViewCommands: View {
@@ -126,7 +131,7 @@ private struct ViewCommands: View {
     var body: some View {
         Group {
             Toggle("Show Original", isOn: bind(\.showsOriginal))
-            Toggle("Show Mask", isOn: bind(\.showsMask)).keyboardShortcut("o", modifiers: []).disabled(editor?.selectedID == nil)
+            Toggle("Show Mask", isOn: bind(\.showsMask)).keyboardShortcut("o", modifiers: []).disabled(editor?.shownID == nil)
             Toggle("Show HDR Overlay", isOn: bind(\.showsHDROverlay)).keyboardShortcut("h", modifiers: []).disabled(editor?.isHDR != true)
             Toggle("Preview in SDR", isOn: bind(\.previewsSDR)).disabled(editor?.isHDR != true)
             Divider()

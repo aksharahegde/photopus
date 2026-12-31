@@ -17,7 +17,7 @@ A lightweight, high-throughput, non-destructive photo editor for macOS built nat
 
 * **UI Layer:** SwiftUI (controls, sidebars, inspector panels, crop overlay, toolbar).
 * **Canvas & Rendering:** `MTKView` wrapped in `NSViewRepresentable` driven by Metal and Core Image.
-* **On-Device ML / Vision:** Apple `Vision` framework (`GenerateForegroundInstanceMaskRequest`) for foreground/background isolation; Core ML (Depth Anything V2 Small, 16-bit `.mlpackage`, about 50 MB) for monocular depth estimation on non-Portrait photos.
+* **On-Device ML / Vision:** Apple `Vision` framework (`GenerateForegroundInstanceMaskRequest`) for foreground/background isolation; Core ML (Depth Anything V2 Small, 16-bit `.mlpackage`, about 50 MB) for monocular depth estimation.
 * **RAW & Image I/O:** `CIRAWFilter` for RAW decoding; `CGImageDestination` / `CIContext` for HEIF, JPEG, PNG, and 16-bit TIFF export.
 
 ### 2.2 Color & Precision Pipeline
@@ -76,15 +76,15 @@ The **Global** grade and every **local edit** use the same adjustment stack:
 ### 3.3 Lens Blur (Auto + Manual)
 
 * **Auto Depth Mode:**
-* If the image contains embedded depth/disparity metadata (e.g., iPhone Portrait photos), extract and normalize it directly.
-* If no depth metadata exists, run the bundled Core ML depth estimation model (`Depth Anything V2`) once on demand and cache the normalized depth map.
+* Run the bundled Core ML depth estimation model (`Depth Anything V2`) once on demand and cache the normalized depth map.
+* After v1: use the depth embedded in iPhone Portrait photos.
 
 
 * **Manual Focus Mode:** Allow users to switch to a **Radial** (oval/circular focus zone) or **Linear** (tilt-shift band) blur mask controlled directly on the canvas.
 * **Controls:** Blur Strength (radius), Focus Point / Plane (click-to-focus on depth map), Transition Falloff, and optional highlight bokeh boost.
-* **Implementation:** Work in linear HDR space so bright highlights form clean bokeh rather than muddy gray spots. Use `CIDepthBlurEffect` when native disparity data is available. For all other photos:
+* **Implementation:** Work in linear HDR space so bright highlights form clean bokeh rather than muddy gray spots. A custom Metal gather kernel, chosen in Phase 1:
   * Compute blur amount from distance to the focus plane, `abs(depth − focusDepth)`, minus a sharp zone, then falloff. Upsample the depth map with the same edge-aware step as masks.
-  * **Known risk:** `CIMaskedVariableBlur` smears a sharp subject into the blurred background, and `CIBokehBlur` accepts no mask. Prototype this feature first. Try filling the subject area before blurring and compositing the sharp subject on top; if that is not good enough, write a custom Metal gather kernel.
+  * What is in front of the focus and what is behind it are blurred separately, so near objects spread over the background and a sharp subject never smears into it.
 
 ### 3.4 Crop & Geometry
 
