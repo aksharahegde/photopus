@@ -19,5 +19,6 @@ run() {
 }
 failed=0
 run most "${skip[@]}"
-run alone "${only[@]}"
+# One at a time: these click, and clicks from two tests at once get lost.
+run alone -parallel-testing-enabled NO "${only[@]}"
 exit $failed

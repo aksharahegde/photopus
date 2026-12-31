@@ -83,6 +83,9 @@ final class Editor {
     /// Goes up with every click, to make the focus frame pulse.
     var focusPulse = 0
     @ObservationIgnored var hintTask: Task<Void, Never>?
+    /// Auto is looking at the photo.
+    var isFindingAuto = false
+    var showsNothingToDo = false
 
     enum Subject { case finding, missing, found }
     private(set) var subject = Subject.finding

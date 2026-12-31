@@ -4,6 +4,7 @@ What people using Photopus will notice. Before 1.0, anything may still change, b
 
 ## Unreleased
 
+- Auto: one click looks at the photo and makes the edits it needs, such as light, separate subject and background edits, lens blur and a vignette. They are ordinary edits, so you can change them or undo them all at once.
 - A bar of icons above the Adjust sections: click one to open that section and scroll to it. A dot shows where you have changed something.
 - Dragging sliders is smoother, most of all with several sections open and local edits.
 - Cleaner edges for Subject, Background and lens blur in photos with very smooth areas, such as a clear sky.

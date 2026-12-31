@@ -76,7 +76,7 @@ struct EditorWindow: View {
     }
 
     @ViewBuilder private var badge: some View {
-        let text = editor.showsOriginal ? "Original" : editor.previewsSDR && editor.isHDR ? "SDR Preview" : editor.showsFocusHint && editor.canFocus ? "Click to change focus" : nil
+        let text = editor.showsOriginal ? "Original" : editor.previewsSDR && editor.isHDR ? "SDR Preview" : editor.showsFocusHint && editor.canFocus ? "Click to change focus" : editor.showsNothingToDo ? Editor.nothingToDo : nil
         ZStack {
             if let text, editor.photo != nil {
                 Text(text)

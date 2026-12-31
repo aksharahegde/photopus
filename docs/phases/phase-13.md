@@ -29,7 +29,7 @@ Photo ──► AutoLook ──► AutoFacts ──► AutoEdit.plan ──► E
 | Rules or an AI model for the values? | Rules | In the test, Apple's language model wanted to brighten all 11 photos |
 | Which photo is measured? | Always the unedited SDR one, like the masks | The same photo always gives the same answer |
 | You already made edits | Keep them. Auto only fills settings that are still at zero, and only switches on an effect that was never used. If you already have a Subject edit, it adds no second one, and the same goes for every other area | Never overwrite your work |
-| Auto pressed twice | Its own list edits are replaced, never doubled, even if you changed them since. Undo brings your changes back. If nothing would change, no undo step is made | The ids of its edits are kept in the saved file |
+| Auto pressed twice | Its own list edits are replaced, never doubled, even if you changed them since. Undo brings your changes back. If nothing would change, no undo step is made | Each of its edits is marked as Auto's in the saved file. A duplicate is not: it is yours |
 | When does it start working? | On the click, not when a photo opens | Most photos are opened without wanting Auto |
 | Crop tab | Auto is disabled there | The vignette is hidden in that tab, so you would not see the whole result |
 | Crop, straighten, black & white | Never automatic | They are choices about the picture, not corrections |
@@ -82,13 +82,14 @@ Useful even if Auto is never finished.
 - Looking takes 0.2 to 0.7 s in a debug build. Not measured in a release build yet.
 
 ### Step 3. The button
-- [ ] `Editor.auto()`: look in the background, then apply with one `change("Auto")`, so the menu says "Undo Auto".
-- [ ] While it works: a spinner, and a second click does nothing. If the photo is closed or replaced, drop the result. If you are dragging a slider or painting, wait until you let go.
-- [ ] Apply to the edits as they are **when it finishes**, not as they were at the click.
-- [ ] Keep the ids of Auto's edits in the saved file as an optional field. Older files open as before.
-- [ ] Toolbar button and menu command, both with a label for VoiceOver. Check the toolbar at the smallest window size, and for people who already customised theirs.
-- [ ] Select Global afterwards, so no mask covers the result.
-- [ ] If the depth model is missing: everything except lens blur.
+- [x] `Editor.auto()`: look in the background, then apply with one `change("Auto")`, so the menu says "Undo Auto".
+- [x] While it works: a spinner, and a second click does nothing. If the photo is closed or replaced, drop the result. If you are dragging a slider or painting, wait until you let go.
+- [x] Apply to the edits as they are **when it finishes**, not as they were at the click.
+- [x] Mark Auto's edits in the saved file with an optional field (`isAuto`). Older files open as before.
+- [x] Toolbar button and menu command, both with a label for VoiceOver. It fits at the smallest window size.
+- [ ] Check what people see who already customised their toolbar. The menu command is there either way.
+- [x] Select Global afterwards, so no mask covers the result.
+- [x] If the depth model is missing: everything except lens blur.
 
 **Stop here and judge** (see "How to judge it"). If people prefer the original, fix the look before building landscapes.
 
@@ -128,10 +129,10 @@ Useful even if Auto is never finished.
 - [x] Whatever the numbers, including zero, enormous and not-a-number, every result already lies within the app's limits: `plan == plan.checked`.
 
 **Editor**
-- [ ] One undo returns exactly the earlier edits, and redo brings Auto back.
-- [ ] Pressing Auto twice gives the same result as once, keeps the same ids, and adds no second undo step.
-- [ ] Your own exposure, vignette and Subject edit survive.
-- [ ] Closing the photo while Auto works changes nothing.
+- [x] One undo returns exactly the earlier edits, and redo brings Auto back.
+- [x] Pressing Auto twice gives the same result as once, keeps the same ids, and adds no second undo step.
+- [x] Your own exposure, vignette and Subject edit survive.
+- [x] Closing the photo while Auto works changes nothing.
 
 **Masks and files**
 - [ ] The smooth gradient from Step 1.

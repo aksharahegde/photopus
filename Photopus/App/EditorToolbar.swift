@@ -14,6 +14,18 @@ struct EditorToolbar: CustomizableToolbarContent {
             .pickerStyle(.segmented)
             .disabled(editor.photo == nil)
         }.hidden(editor.photo == nil)
+        ToolbarItem(id: "auto", placement: .primaryAction) {
+            Button { editor.auto() } label: {
+                // The symbol keeps its place, so the toolbar does not move.
+                Label("Auto", systemImage: "wand.and.stars").opacity(editor.isFindingAuto ? 0 : 1)
+                    .overlay { if editor.isFindingAuto { ProgressView().controlSize(.small) } }
+            }
+            .help("Edit the photo automatically")
+            .accessibilityLabel("Auto")
+            .accessibilityValue(editor.isFindingAuto ? "Working" : "")
+            .disabled(!editor.canAuto)
+        }.hidden(editor.photo == nil)
+        ToolbarSpacer(.fixed, placement: .primaryAction)
         ToolbarItem(id: "original", placement: .primaryAction) {
             Toggle("Show Original", systemImage: "square.split.2x1", isOn: $editor.showsOriginal)
                 .help("Show Original (hold M)")

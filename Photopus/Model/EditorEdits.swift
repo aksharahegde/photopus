@@ -115,6 +115,7 @@ extension Editor {
         var copy = state.localEdits[i]
         copy.id = UUID()
         copy.name = freeName(copy.name)
+        copy.isAuto = nil // now it is the user's
         change("Duplicate Edit") { $0.localEdits.insert(copy, at: i + 1) }
         selection = copy.id
     }

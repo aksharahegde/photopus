@@ -66,7 +66,7 @@ extension Editor {
 
     private func showFocusHint() {
         hintTask?.cancel()
-        showsFocusHint = true
+        (showsFocusHint, showsNothingToDo) = (true, false)
         hintTask = Task {
             try? await Task.sleep(for: .seconds(3))
             if !Task.isCancelled { showsFocusHint = false }

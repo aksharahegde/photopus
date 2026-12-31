@@ -27,7 +27,7 @@ enum AutoEdit {
         return f.hasPerson ? .portrait : .subject
     }
 
-    /// The edits with Auto's added. Whatever the user already set or added stays as it is.
+    /// The edits with Auto's added. Whatever the user already set or added stays as it is. What Auto added earlier is replaced.
     static func plan(_ f: AutoFacts, for state: EditDocumentState) -> EditDocumentState {
         var s = state
         light(f, &s.globalAdjustments)
@@ -37,7 +37,11 @@ enum AutoEdit {
         // Around a small subject the background is most of the picture, so it changes less.
         let k = limited(f.subjectShare / 0.15, 0.25...1)
         func add(_ mask: Mask, _ adjustments: LayerAdjustment) {
-            if !s.localEdits.contains(where: { $0.mask == mask }) { s.localEdits.append(LocalEdit(name: mask.title, mask: mask, adjustments: adjustments)) }
+            if let i = s.localEdits.firstIndex(where: { $0.mask == mask && $0.isAuto == true }) {
+                s.localEdits[i] = LocalEdit(id: s.localEdits[i].id, name: s.localEdits[i].name, mask: mask, adjustments: adjustments, isAuto: true)
+            } else if !s.localEdits.contains(where: { $0.mask == mask }) {
+                s.localEdits.append(LocalEdit(name: mask.title, mask: mask, adjustments: adjustments, isAuto: true))
+            }
         }
         add(.background, LayerAdjustment(exposure: -0.35 * k, highlights: -20 * k, temperature: -6 * k, saturation: -12 * k,
                                          shadowGrade: ToneGrade(hue: 0.53, saturation: 0.12 * k)))

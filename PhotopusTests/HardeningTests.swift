@@ -182,6 +182,7 @@ struct RandomUseTests {
             case 31: editor.turnVignette(on: Bool.random(using: &dice)); editor.moveVignette(to: point().scaled(to: canvas), map); editor.commit("Vignette")
             case 32: editor.showsOriginal.toggle(); editor.viewport = Viewport(zoom: random(0.2...8), center: CGPoint(x: random(0...1), y: random(0...1)))
             case 33 where step % 10 == 0: editor.revert()
+            case 33 where step % 3 == 0: editor.applyAuto(AutoFacts(dark: random(-9...0), middle: random(-5...3), hasPerson: Bool.random(using: &dice), subjects: 1, subjectShare: random(0...1), subjectDepth: 0.5, focus: point()))
             default: editor.resetAfterDoubleClick("Slider") { $0.globalAdjustments.contrast = 0 }
             }
             #expect(editor.state.crop == editor.state.crop.checked(in: photo.size), "step \(step): the crop left the photo")

@@ -166,10 +166,11 @@ Numbers always use `.monospacedDigit()`, so they do not shift while dragging.
 |---|---|---|---|
 | Leading | File name, with "Edited" as the subtitle | – | `navigationTitle`, `navigationSubtitle` |
 | Centre | **Adjust / Effects / Crop** | text only | Segmented `Picker` in `.principal` |
-| Trailing, group 1 | Show Original | `square.split.2x1` | Hold to view, or click to toggle |
-| Trailing, group 1 | View Options | `eye` | Menu, below |
-| Trailing, group 2 | Export… | `square.and.arrow.up` | Opens the export sheet |
-| Trailing, group 3 | Inspector | `sidebar.trailing` | Shows or hides the inspector |
+| Trailing, group 1 | Auto | `wand.and.stars` | Edits the photo automatically, as one undo step. A spinner takes the symbol's place while it works. Dimmed in Crop |
+| Trailing, group 2 | Show Original | `square.split.2x1` | Hold to view, or click to toggle |
+| Trailing, group 2 | View Options | `eye` | Menu, below |
+| Trailing, group 3 | Export… | `square.and.arrow.up` | Opens the export sheet |
+| Trailing, group 4 | Inspector | `sidebar.trailing` | Shows or hides the inspector |
 
 **View Options menu** (a checkmark shows what is on)
 
@@ -440,6 +441,7 @@ One glass capsule at the top centre of the canvas, 12 pt below the toolbar. It i
 | Original | While showing the original |
 | SDR Preview | While previewing an HDR photo in SDR |
 | Click to change focus | Lens Blur Auto turned on. Fades after 3 seconds. |
+| Nothing to change | Auto found nothing to do. Fades after 3 seconds. |
 
 It uses `.callout`, 12 pt side padding and 6 pt top and bottom, and does not respond to clicks.
 
@@ -531,6 +533,7 @@ Single-letter keys follow Photos where it has one. They are ignored while typing
 | Image | Adjust | `A` | same |
 | | Effects | `E` | |
 | | Crop | `C` | same |
+| | Auto | | same |
 | | Add Edit ▸ | `B` for Brush | |
 | | Reset Selected Edit | | |
 | | Revert to Original | | same name |

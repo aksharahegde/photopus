@@ -79,6 +79,94 @@ struct AutoRuleTests {
     }
 }
 
+@MainActor
+struct AutoButtonTests {
+    private let portrait = AutoFacts(middle: -2, hasPerson: true, subjects: 1, subjectShare: 0.2, subjectDepth: 0.5, focus: CGPoint(x: 0.4, y: 0.6))
+
+    private func open(_ url: URL = Fixtures.jpeg) async -> (Editor, edits: URL) {
+        let editor = Editor(), edits = Fixtures.folder.appending(path: UUID().uuidString)
+        await editor.load(url, editsFolder: edits)
+        return (editor, edits)
+    }
+
+    private func waitForAuto(_ editor: Editor) async throws {
+        for _ in 0..<600 where editor.isFindingAuto { try await Task.sleep(for: .milliseconds(50)) }
+        #expect(!editor.isFindingAuto)
+    }
+
+    @Test func isOneUndoStep() async throws {
+        let (editor, edits) = await open()
+        editor.change("Contrast") { $0.globalAdjustments.contrast = 10 }
+        let before = editor.state
+        editor.applyAuto(portrait)
+        let after = editor.state
+        #expect(after.localEdits.count == 2 && after.lensBlur.enabled && after.vignette.enabled && after.globalAdjustments.exposure > 0 && editor.selectedID == nil)
+        #expect(editor.undoSteps.map(\.name) == ["Contrast", "Auto"])
+        editor.undo()
+        #expect(editor.state == before)
+        editor.redo()
+        #expect(editor.state == after)
+        Sidecar.waitForSaves()
+        let again = Editor()
+        await again.load(Fixtures.jpeg, editsFolder: edits)
+        #expect(again.state == after, "Auto's mark is saved too")
+    }
+
+    @Test func twiceIsTheSameAsOnce() async throws {
+        let (editor, _) = await open()
+        editor.applyAuto(portrait)
+        let once = editor.state
+        editor.applyAuto(portrait)
+        #expect(editor.state == once && editor.undoSteps.count == 1 && editor.showsNothingToDo)
+        // Its own edits go back to what Auto makes of them, and undo returns the change.
+        let id = once.localEdits[0].id
+        editor.change("Exposure") { $0[edit: id].adjustments.exposure = 2 }
+        let mine = editor.state
+        editor.applyAuto(portrait)
+        #expect(editor.state == once)
+        editor.undo()
+        #expect(editor.state == mine)
+        // A copy belongs to the user.
+        editor.duplicateEdit(id)
+        let copy = editor.state.localEdits[1]
+        editor.applyAuto(portrait)
+        #expect(editor.state.localEdits.contains(copy) && editor.state.localEdits.count == 3)
+    }
+
+    @Test func waitsForADragAndKeepsLaterEdits() async throws {
+        let (editor, _) = await open(try darkPhoto())
+        editor.auto()
+        #expect(editor.isFindingAuto && !editor.canAuto)
+        editor.update { $0.globalAdjustments.contrast = 25 }
+        try await Task.sleep(for: .seconds(2))
+        #expect(editor.isFindingAuto && editor.undoSteps.isEmpty, "the drag is not over")
+        editor.commit("Contrast")
+        try await waitForAuto(editor)
+        #expect(editor.undoSteps.map(\.name) == ["Contrast", "Auto"] && editor.state.globalAdjustments.contrast == 25 && editor.state.globalAdjustments.exposure > 0)
+    }
+
+    @Test func anotherPhotoGetsNothing() async throws {
+        let (editor, edits) = await open(try darkPhoto())
+        editor.auto()
+        await editor.load(Fixtures.heif, editsFolder: edits)
+        try await waitForAuto(editor)
+        #expect(!editor.isEdited && editor.undoSteps.isEmpty)
+    }
+
+    @Test func notInCrop() async throws {
+        let (editor, _) = await open()
+        editor.tab = .crop
+        editor.auto()
+        #expect(!editor.canAuto && !editor.isFindingAuto)
+    }
+
+    private func darkPhoto() throws -> URL {
+        let url = Fixtures.folder.appending(path: "dark-\(UUID()).jpg")
+        try Renderer.shared.export.writeJPEGRepresentation(of: Fixtures.color(0.02, 0.02, 0.02).cropped(to: CGRect(x: 0, y: 0, width: 800, height: 600)), to: url, colorSpace: Renderer.displayP3)
+        return url
+    }
+}
+
 /// These look at pictures.
 @Suite(.serialized)
 struct AutoLookTests {

@@ -63,6 +63,8 @@ struct LocalEdit: Codable, Equatable, Identifiable, Sendable {
     var opacity = 1.0
     var mask: Mask
     var adjustments = LayerAdjustment()
+    /// Made by Auto, which replaces it when used again. Optional, because older files do not have it.
+    var isAuto: Bool?
 }
 
 /// All geometry is relative to the uncropped photo: points from its bottom left as fractions of width and height,

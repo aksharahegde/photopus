@@ -123,6 +123,7 @@ private struct ImageCommands: View {
         Toggle("Effects", isOn: tab(.effects)).keyboardShortcut("e", modifiers: []).disabled(editor?.photo == nil)
         Toggle("Crop", isOn: tab(.crop)).keyboardShortcut("c", modifiers: []).disabled(editor?.photo == nil)
         Divider()
+        Button("Auto") { editor?.auto() }.disabled(editor?.canAuto != true)
         Menu("Add Edit") { AddEditItems(editor: editor, hasShortcut: true) }.disabled(editor?.canEdit != true)
         Button("Reset Selected Edit") { editor?.resetEdit(editor?.selectedID) }
             .disabled(editor?.canEdit != true || editor?.tab != .adjust || editor?.outline.changed(editor?.selectedID).isEmpty != false)
