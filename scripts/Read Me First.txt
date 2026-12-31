@@ -12,7 +12,7 @@ Photopus is not checked by Apple, so macOS blocks it once. To allow it:
 2. Open System Settings > Privacy & Security and scroll down to Security.
 3. Next to the message about Photopus, click Open Anyway. The button is there for about an hour after step 1.
 4. Click Open Anyway again and enter your password.
-Only do this if you got this file directly from someone you trust.
+Only do this if you got this file from github.com/aksharahegde/photopus or directly from someone you trust.
 
 Where your edits are
 Your photo is never changed. Edits are saved in your Library folder, under Application Support/Photopus/Edits. Nothing is added to your photo folders.

@@ -2,7 +2,7 @@
 
 What people using Photopus will notice. Before 1.0, anything may still change, but edits you have saved should keep opening.
 
-## 0.9 (not released yet)
+## 0.9 (31 December 2026)
 
 The first public version.
 

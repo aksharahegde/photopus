@@ -6,7 +6,7 @@ I wanted what Snapseed does on a phone: open a photo, brighten just the face, bl
 
 Photopus is a native Mac app, free and open source. Make as many local edits as you like, on RAW and HDR photos too, and come back to change them later. There is no account, nothing leaves your Mac, and your original photo is never touched.
 
-> **Status: 0.9.** It works, but few people have used it yet. There is no download so far, so you build it yourself.
+> **Status: 0.9.** It works, but few people have used it yet. **[Download the DMG](https://github.com/aksharahegde/photopus/releases/latest)**, or [build it yourself](#build-it).
 
 ## What it does
 
@@ -32,6 +32,14 @@ Photopus is a native Mac app, free and open source. Make as many local edits as 
 - A Mac with Apple Silicon (M1 or newer). Intel Macs are not supported.
 - macOS 27 or newer.
 
+## Install it
+
+1. Download the DMG from [Releases](https://github.com/aksharahegde/photopus/releases/latest), open it, and drag Photopus to Applications.
+2. Open Photopus. macOS says it cannot verify the app. Click **Done**.
+3. Go to System Settings > Privacy & Security, scroll down to Security, click **Open Anyway** and enter your password.
+
+macOS asks because the app is not notarised, which needs a paid Apple Developer membership. You only do this once per version.
+
 ## Build it
 
 You need Xcode 27.3, the version it is developed with.
@@ -47,8 +55,6 @@ open Photopus.xcodeproj
 Press Run in Xcode. Without the depth model the app still works, except for automatic focus in Lens Blur.
 
 To make a DMG you can install from, run `./scripts/package.sh`. It ends up in `build/`.
-
-The app is not notarised, because that needs a paid Apple Developer membership. If you give the DMG to someone else, macOS blocks the app the first time. The Read Me inside the DMG explains [how to open it](scripts/Read%20Me%20First.txt).
 
 ## Keys worth knowing
 
