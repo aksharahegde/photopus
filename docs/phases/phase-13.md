@@ -180,6 +180,13 @@ Useful even if Auto is never finished.
 
 The photos and results stay out of the repository, because it is public.
 
+**How to run it**
+1. `./scripts/compare.sh make <folder with photos> <page.html>` makes one page that holds all the pairs. It works without internet. Keep it outside the repository.
+2. Send the page to each person. The order, and which side is the edited one, are different for everyone. At the end they save a small text file and send it back.
+3. `./scripts/compare.sh count answers-*.txt` adds the answers up, for all photos, per kind and per person. It says whether the goal is reached and lists the photos where the original won.
+
+The page shows both versions in SDR at up to 1800 pixels, without the photo's own metadata such as the location.
+
 ## Risks
 
 | Risk | Early sign | Fallback |

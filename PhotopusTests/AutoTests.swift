@@ -229,7 +229,7 @@ struct AutoLookTests {
         #expect(facts.subjects == 0 && !facts.hasPerson && abs(facts.middle) < 0.05 && abs(facts.dark) < 0.05 && abs(facts.bright) < 0.05)
     }
 
-    /// Real photos. With PHOTOPUS_AUTO_PAIRS set to a folder, also writes before and after there, to judge by eye.
+    /// Real photos. With PHOTOPUS_AUTO_PAIRS set to a folder, also writes before and after there, for `scripts/compare.sh`.
     @Test func realPhotos() async throws {
         let pairs = ProcessInfo.processInfo.environment["PHOTOPUS_AUTO_PAIRS"].map { URL(filePath: $0) }
         for url in Fixtures.real {
@@ -240,10 +240,12 @@ struct AutoLookTests {
             print("value auto \(url.lastPathComponent): \(AutoEdit.kind(f)), \(Int(time)) ms, light \(short(f.dark)) \(short(f.middle)) \(short(f.bright)), subjects \(f.subjects) share \(short(f.subjectShare)) light \(short(f.subjectLight)) depth \(short(f.subjectDepth)) detail \(short(f.backgroundDetail)), sky \(short(f.sky)) blue \(short(f.skyBlue)) water \(short(f.water)) nature \(short(f.nature)), blur \(s.lensBlur.enabled)")
             #expect(s == s.checked)
             guard let pairs else { continue }
-            let before = photo.proxy(for: .init()).image, after = Renderer.shared.finished(photo, s, size: .preview, headroom: 1)
-            let both = after.transformed(by: .init(translationX: before.extent.width + 20, y: 0)).composited(over: before)
-            let white = Fixtures.color(1, 1, 1).cropped(to: both.extent)
-            try Renderer.shared.export.writeJPEGRepresentation(of: both.composited(over: white), to: pairs.appending(path: url.deletingPathExtension().lastPathComponent + ".jpg"), colorSpace: Renderer.displayP3)
+            for (name, state) in [("before", EditDocumentState()), ("after", s)] {
+                let file = pairs.appending(path: "\(url.deletingPathExtension().lastPathComponent).\(AutoEdit.kind(f)).\(name).jpg")
+                // Without the photo's own metadata, because the pairs are sent to other people.
+                let image = Renderer.shared.finished(photo, state, size: .preview, headroom: 1).settingProperties([:])
+                try Renderer.shared.export.writeJPEGRepresentation(of: image, to: file, colorSpace: Renderer.displayP3)
+            }
         }
     }
 }

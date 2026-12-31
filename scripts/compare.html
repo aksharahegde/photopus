@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Which photo do you prefer?</title>
+<style>
+  * { box-sizing: border-box }
+  body { margin: 0; height: 100vh; display: flex; flex-direction: column; background: #1e1e1e; color: #ddd; font: 15px system-ui }
+  main { flex: 1; min-height: 0; display: flex; gap: 12px; padding: 12px }
+  figure { flex: 1; min-width: 0; min-height: 0; margin: 0 }
+  img { width: 100%; height: 100%; object-fit: contain; cursor: zoom-in }
+  main.big figure:not(.on) { display: none }
+  main.big { padding: 0 }
+  main.big img { cursor: zoom-out }
+  footer { display: flex; gap: 10px; align-items: center; justify-content: center; padding: 0 12px 14px }
+  button, input { font: inherit; padding: 9px 18px; border-radius: 8px; border: 1px solid #555; background: #333; color: #eee }
+  button:hover { background: #444 }
+  button:disabled { opacity: .4 }
+  #count { min-width: 80px; text-align: right; color: #999 }
+  #page { max-width: 560px; margin: auto; padding: 24px; line-height: 1.5 }
+  [hidden] { display: none !important }
+</style>
+<div id="page">
+  <div id="start">
+    <h1>Which photo do you prefer?</h1>
+    <p>You will see the same photo twice. Choose the one you would rather keep, or "No difference" if you cannot decide. Go with your first impression.</p>
+    <p>Click a photo to see it large, and click again to go back. Please turn off Night Shift and True Tone, and use a computer rather than a phone.</p>
+    <p>Keys: ← left, → right, space for no difference. The answers stay on your computer until you send them.</p>
+    <p><input id="name" placeholder="Your first name" aria-label="Your first name"> <button id="go">Start</button></p>
+  </div>
+  <div id="end" hidden>
+    <h1>Done. Thank you!</h1>
+    <p>Save your answers and send the file back.</p>
+    <p><button id="save">Save Answers</button> <button id="again">Next Person</button></p>
+  </div>
+</div>
+<main hidden><figure><img alt="Left photo"></figure><figure><img alt="Right photo"></figure></main>
+<footer hidden>
+  <button id="back">Back</button><button data-a="0">Left</button><button data-a="none">No Difference</button><button data-a="1">Right</button><span id="count"></span>
+</footer>
+<script>
+const photos = /*PHOTOS*/[]
+const $ = s => document.querySelector(s), imgs = document.querySelectorAll('img'), main = $('main')
+const shuffled = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]] } return a }
+const key = 'answers ' + photos.map(p => p.name).join()
+// Kept, so closing the page by accident loses nothing. The edited photo is on the left in half of them.
+let s
+try { s = JSON.parse(localStorage.getItem(key)) } catch {}
+const fresh = () => ({ name: '', at: 0, order: shuffled(photos.map((_, i) => i)), left: shuffled(photos.map((_, i) => i % 2)), answers: [] })
+s ??= fresh()
+const keep = () => { try { localStorage.setItem(key, JSON.stringify(s)) } catch {} }
+
+function show() {
+  const running = s.name && s.at < photos.length
+  $('#page').hidden = running; main.hidden = $('footer').hidden = !running
+  $('#start').hidden = !!s.name; $('#end').hidden = !s.name
+  if (!running) return
+  const p = photos[s.order[s.at]], pair = [p.before, p.after]
+  if (s.left[s.at]) pair.reverse()
+  imgs.forEach((img, i) => img.src = pair[i])
+  main.className = ''
+  $('#count').textContent = `${s.at + 1} of ${photos.length}`
+  $('#back').disabled = s.at == 0
+}
+function answer(a) {
+  if (main.hidden) return
+  s.answers[s.at] = a == 'none' ? 'none' : (a == 0) == !!s.left[s.at] ? 'auto' : 'original'
+  s.at++; keep(); show()
+}
+const start = () => { s.name = $('#name').value.trim().replace(/\s+/g, ' '); keep(); show() }
+$('#go').onclick = start
+$('#name').onkeydown = e => { if (e.key == 'Enter') start() }
+$('#again').onclick = () => { if (confirm('Have you saved the answers? They are removed from this page.')) { s = fresh(); keep(); $('#name').value = ''; show() } }
+$('#back').onclick = () => { s.at--; show() }
+document.querySelectorAll('[data-a]').forEach(b => b.onclick = () => { b.blur(); answer(b.dataset.a) })
+imgs.forEach(img => img.onclick = () => { imgs.forEach(i => i.parentNode.classList.toggle('on', i == img)); main.classList.toggle('big') })
+onkeydown = e => {
+  const a = { ArrowLeft: 0, ArrowRight: 1, ' ': 'none' }[e.key]
+  if (a === undefined || main.hidden || e.repeat) return
+  e.preventDefault(); answer(a)
+}
+$('#save').onclick = () => {
+  const lines = s.order.map((p, i) => [s.name, photos[p].kind, photos[p].name, s.answers[i]].join('\t')).sort()
+  const a = document.createElement('a')
+  a.href = URL.createObjectURL(new Blob([lines.join('\n') + '\n'], { type: 'text/plain' }))
+  a.download = `answers-${s.name.replace(/[^\p{L}\p{N}]+/gu, '-')}.txt`
+  a.click()
+}
+show()
+</script>
