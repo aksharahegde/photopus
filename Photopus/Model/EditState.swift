@@ -63,7 +63,8 @@ struct LocalEdit: Codable, Equatable, Identifiable, Sendable {
     var name: String
     var isEnabled = true
     var opacity = 1.0
-    var mask: Mask
+    /// Moving or reshaping it makes it the user's, so Auto no longer replaces it.
+    var mask: Mask { didSet { if mask != oldValue { isAuto = nil } } }
     var adjustments = LayerAdjustment()
     /// Made by Auto, which replaces it when used again. Optional, because older files do not have it.
     var isAuto: Bool?

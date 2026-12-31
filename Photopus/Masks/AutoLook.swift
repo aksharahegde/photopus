@@ -18,6 +18,7 @@ extension AutoFacts {
         // The depth map has no turned version, and how far away the subject is does not change with the frame.
         if frame != nil, depth != nil { facts.subjectDepth = measure(photo, hasSubject: found.subject, depth: depth).subjectDepth }
         (facts.hasPerson, facts.level, facts.labels) = (found.person.found, level, await labels)
+        facts.faces = Self.faces(faces, in: photo)
         return facts
     }
 
@@ -36,6 +37,28 @@ extension AutoFacts {
         let handler = ImageRequestHandler(picture)
         if let faces = try? await handler.perform(DetectFaceRectanglesRequest()), !faces.isEmpty { return (true, faces.map(\.boundingBox.cgRect)) }
         return ((try? await handler.perform(DetectHumanRectanglesRequest()))?.isEmpty == false, [])
+    }
+
+    /// How bright each face is, on the same scale as `middle`: the mean of the middle of its box, which leaves out hair and background.
+    /// And how much darker one half of that is than the other, top against bottom and left against right: a shadow across the face.
+    private static func faces(_ boxes: [CGRect], in photo: Photo) -> [AutoFacts.Face] {
+        let image = small(photo, longEdge: 512), e = image.extent
+        func light(_ r: CGRect) -> Double? {
+            let r = r.intersection(e)
+            guard !r.isEmpty else { return nil }
+            var mean = [Float](repeating: 0, count: 4)
+            Renderer.shared.export.render(image.applyingFilter("CIAreaAverage", parameters: [kCIInputExtentKey: CIVector(cgRect: r)]), toBitmap: &mean, rowBytes: 16,
+                                          bounds: CGRect(x: 0, y: 0, width: 1, height: 1), format: .RGBAf, colorSpace: Renderer.workingSpace)
+            return log2(max(Double(0.2289746 * mean[0] + 0.6917385 * mean[1] + 0.0792869 * mean[2]), 1e-4) / 0.18)
+        }
+        return boxes.filter { $0.width * $0.height >= 0.002 }.sorted { $0.width * $0.height > $1.width * $1.height }.prefix(3).compactMap { box in
+            let inner = CGRect(x: e.minX + (box.midX - box.width * 0.25) * e.width, y: e.minY + (box.midY - box.height * 0.25) * e.height,
+                               width: box.width * 0.5 * e.width, height: box.height * 0.5 * e.height)
+            guard let all = light(inner) else { return nil }
+            let (top, bottom) = inner.divided(atDistance: inner.height / 2, from: .maxYEdge), (left, right) = inner.divided(atDistance: inner.width / 2, from: .minXEdge)
+            let halves = [(top, bottom), (left, right)].compactMap { a, b in light(a).flatMap { a in light(b).map { abs(a - $0) } } }
+            return AutoFacts.Face(box: box, light: all, shade: halves.max() ?? 0)
+        }
     }
 
     /// What Vision thinks the photo shows, only for the labels Auto has rules for.
@@ -78,6 +101,12 @@ extension AutoFacts {
         let water = photo.areas.image(.water, for: photo, fullSize: false).map(covered(by:)), skin = faces.isEmpty ? nil : covered(by: left.composited(over: CIImage(color: .black)).cropped(to: whole.extent))
         for case let mask? in [sky, water, skin] {
             for (i, v) in mask.enumerated() where v > 0.5 { skip[i] = true }
+        }
+        // A close-up face is much of the picture: a face in shadow would darken `middle` with it. Without sky, water and
+        // white, which are bright whatever the light on the face. Nil when hardly anything is left, rather than a made-up grey.
+        if skin != nil {
+            let around = light.indices.filter { !skip[$0] && light[$0] < 2.3 }.map { light[$0] }
+            if around.count * 20 >= light.count { facts.aroundFaces = middle(around) }
         }
         // From the pixels already measured, so that each of the solver's dozen tries does not shrink the whole photo again.
         let measured = CIImage(bitmapData: pixels.withUnsafeBytes { Data($0) }, bytesPerRow: width * 16, size: image.extent.size, format: .RGBAf, colorSpace: Renderer.workingSpace)

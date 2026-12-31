@@ -511,6 +511,19 @@ For Release timings add `-configuration Release ENABLE_TESTABILITY=YES ENABLE_HA
 
 ---
 
+## Phase 18: Auto lights the face
+
+**Goal:** A face in shadow gets lifted on its own, and a face in even light is never lightened, whatever the skin tone.
+
+**Detailed plan:** [phases/phase-18.md](phases/phase-18.md)
+
+- [x] Face brightness, and how much darker one half of the face is than the other.
+- [x] A soft "Face" edit for a shadow across the face (1 EV between its halves), or a face darker than the darkest skin could be in the light around it.
+- [x] Faces in even light get none, whatever the skin tone or the background (a white wall included). 5 of 6 faces with a shadow across them are lifted.
+- [ ] Real backlit portraits, and a check by people with darker skin tones. A face evenly in shade is mostly left to the Subject edit.
+
+---
+
 ## Risks
 
 | Risk | Phase | Early sign | Fallback |

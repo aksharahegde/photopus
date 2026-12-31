@@ -26,6 +26,12 @@ struct AutoFacts: Equatable, Sendable {
     /// Temperature and Tint that would make the light grey, one for each guess in `WhiteLook` that found an answer.
     var whites: [White] = []
     struct White: Equatable, Sendable { var temperature = 0.0, tint = 0.0 }
+    /// Faces, as fractions of the uncropped photo with y up, how bright each is on the scale of `middle`, and how many EV
+    /// darker the darker half of it is. Up to 3, largest first.
+    var faces: [Face] = []
+    struct Face: Equatable, Sendable { var box: CGRect, light: Double, shade = 0.0 }
+    /// Like `middle`, without faces, sky, water and near white. Nil without faces, or when little else is left.
+    var aroundFaces: Double?
     /// Vision's confidence, 0...1, for the labels in `AutoEdit.Scene.labels`.
     var labels: [String: Double] = [:]
     /// The turn that makes the photo level, when two signals agree on it. See `AutoFrame.level`.
@@ -84,6 +90,7 @@ enum AutoEdit {
         case .landscape: landscape(f, snow: scenes.contains(.snow), &s)
         case .other: [(Mask, LayerAdjustment)]()
         }
+        if kind(f) == .portrait, !scenes.contains(.night) { edits += faces(f, in: state) }
         if scenes.contains(.night) {
             // Noise lives in the shadows, and clarity and opened shadows bring it out.
             edits = edits.map { mask, a in var a = a; (a.clarity, a.shadows) = (0, min(a.shadows, 0)); return (mask, a) }
@@ -98,7 +105,9 @@ enum AutoEdit {
             if let i = s.localEdits.firstIndex(where: { $0.mask == mask && $0.isAuto == true }) {
                 s.localEdits[i] = LocalEdit(id: s.localEdits[i].id, name: s.localEdits[i].name, mask: mask, adjustments: adjustments, isAuto: true)
             } else if !s.localEdits.contains(where: { $0.mask == mask }) {
-                s.localEdits.append(LocalEdit(name: mask.title, mask: mask, adjustments: adjustments, isAuto: true))
+                // Auto's only gradients are on faces: "Face", "Face 2".
+                let name = if case .radialGradient = mask { (1...).lazy.map { $0 == 1 ? "Face" : "Face \($0)" }.first { n in !s.localEdits.contains { $0.name == n } }! } else { mask.title }
+                s.localEdits.append(LocalEdit(name: name, mask: mask, adjustments: adjustments, isAuto: true))
             }
         }
         // From when Auto saw another kind of photo in it.
@@ -134,6 +143,29 @@ enum AutoEdit {
         }
         if k > 0, s.vignette == Vignette() { (s.vignette.enabled, s.vignette.intensity) = (true, (isPortrait ? -28 : -12) * k) }
         return k > 0 ? edits : edits.filter { $0.0 != .background }
+    }
+
+    /// Dodges a face in shadow, from docs/phases/phase-18.md. Brightness alone cannot tell less light from darker skin, so
+    /// either the same skin is compared with itself (a shadow across the face, 1 EV), or the face is darker than the darkest
+    /// skin would be in the light around it (2.5 EV below it, and that light counts as no brighter than middle grey, so a
+    /// white wall does not make dark skin look shaded). A face evenly in shade is the Subject edit's.
+    static func faces(_ f: AutoFacts, in state: EditDocumentState) -> [(Mask, LayerAdjustment)] {
+        guard let source = state.source, source.width > 0, source.height > 0 else { return [] }
+        let photo = CGSize(width: source.width, height: source.height), long = max(photo.width, photo.height)
+        let crop = state.crop.pixels(in: photo), seen = CGRect(x: crop.minX / photo.width, y: crop.minY / photo.height, width: crop.width / photo.width, height: crop.height / photo.height)
+        let theirs = state.localEdits.compactMap { edit -> CGPoint? in
+            guard edit.isAuto != true, case .radialGradient(let center, _, _, _, _) = edit.mask else { return nil }
+            return center
+        }
+        return f.faces.compactMap { face in
+            let excess = max(face.shade - 1, min(f.aroundFaces ?? f.middle, 0) - 2.5 - face.light)
+            guard excess >= 0.2, excess.isFinite, face.box.width.isFinite, face.box.height.isFinite, face.box.intersects(seen),
+                  !theirs.contains(where: face.box.contains) else { return nil }
+            let radii = CGSize(width: face.box.width * photo.width / long * 0.7, height: face.box.height * photo.height / long * 0.9)
+            let mask = Mask.radialGradient(center: CGPoint(x: face.box.midX, y: face.box.midY), radii: radii, rotation: 0, feather: 0.6, inverted: false)
+            // Shadows works on dark tones, so it grows with the shadow rather than starting at full strength.
+            return (mask, LayerAdjustment(exposure: (limited(excess / 2, 0...0.4) * 100).rounded() / 100, shadows: (12 * min(excess / 0.8, 1)).rounded()))
+        }
     }
 
     /// Cool sky and water against warm land. More colour rather than less light: a sky that only gets darker looks dull.

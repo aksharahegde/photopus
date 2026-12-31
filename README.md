@@ -16,7 +16,7 @@ Photopus is a native Mac app, free and open source. Make as many local edits as 
 
 | | You can | How it works |
 |:-:|---|---|
-| 🪄 | **Start with one click** | Auto looks at the photo and makes the edits it needs, from the light to a colour cast. It keeps snow bright and night dark, and learns from how you change its edits. They are ordinary edits, so change what you like, or undo them all at once. |
+| 🪄 | **Start with one click** | Auto looks at the photo and makes the edits it needs, from the light to a colour cast. It lifts a face in shadow, keeps snow bright and night dark, and learns from how you change its edits. They are ordinary edits, so change what you like, or undo them all at once. |
 | 🎯 | **Edit just one part** | Pick the subject, background, sky or water in one click, paint an area, or drag a gradient. Each gets its own look. |
 | ☀️ | **Fix the light** | Exposure, contrast, highlights, shadows, whites and blacks. |
 | 🎨 | **Shape the colour** | Temperature, tint, saturation and vibrance, plus colour wheels for shadows, midtones and highlights. |
