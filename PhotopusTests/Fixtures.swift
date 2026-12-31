@@ -8,6 +8,8 @@ enum Fixtures {
         let temporary = FileManager.default.temporaryDirectory, url = temporary.appending(path: "PhotopusTests-\(UUID().uuidString)")
         // What earlier runs left behind, up to 200 MB each.
         for old in (try? FileManager.default.contentsOfDirectory(at: temporary, includingPropertiesForKeys: nil)) ?? [] where old.lastPathComponent.hasPrefix("PhotopusTests-") {
+            // Another run may still be using a recent one.
+            guard let made = try? old.resourceValues(forKeys: [.creationDateKey]).creationDate, made < .now - 3600 else { continue }
             try? FileManager.default.removeItem(at: old)
         }
         try! FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)

@@ -16,7 +16,7 @@ struct EditorWindow: View {
         CanvasView(editor: editor)
             .accessibilityLabel(editor.photo == nil ? "Empty canvas" : "Photo")
             .overlay { MaskHandles(editor: editor) }
-            .overlay { if editor.photo == nil, !editor.isLoading { welcome } }
+            .overlay { if url == nil, editor.photo == nil, !editor.isLoading { WelcomeView(editor: editor, isDropTarget: isDropTarget) } }
             .overlay { if isSlow { ProgressView() } }
             .overlay { if isDropTarget { Rectangle().strokeBorder(Color.accentColor, lineWidth: 3) } }
             .overlay(alignment: .top) { badge }
@@ -46,7 +46,12 @@ struct EditorWindow: View {
             // An open window takes files from Finder. Otherwise macOS makes an extra empty window for each one.
             .handlesExternalEvents(preferring: ["*"], allowing: ["*"])
             .onOpenURL { PhotoOpener.open([$0], from: editor, openWindow) }
-            .task(id: url) { if let url { await editor.load(url) } }
+            .task(id: url) {
+                guard let url else { return }
+                await editor.load(url)
+                // It could not be opened, so this is a welcome window again.
+                if editor.photo == nil, !Task.isCancelled { self.url = nil }
+            }
             // After a move, this window still belongs to the same photo.
             .onChange(of: editor.url) { if let new = editor.url { url = new } }
             .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in editor.followPhoto() }
@@ -67,18 +72,6 @@ struct EditorWindow: View {
                     Button("Cancel", role: .cancel) {}
                 }
             } message: { Text($0.text) }
-    }
-
-    private var welcome: some View {
-        ContentUnavailableView {
-            Label("Open a Photo", systemImage: "photo")
-        } description: {
-            Text("Drag a photo here, or choose one from your Mac.")
-        } actions: {
-            Button("Open…") { PhotoOpener.choose(from: editor, openWindow) }
-                .buttonStyle(.borderedProminent)
-                .controlSize(.large)
-        }
     }
 
     @ViewBuilder private var badge: some View {

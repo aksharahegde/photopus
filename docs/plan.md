@@ -424,6 +424,17 @@ For Release timings add `-configuration Release ENABLE_TESTABILITY=YES ENABLE_HA
 
 ---
 
+## Phase 11: A new welcome screen
+
+**Goal:** the first thing people see looks like Photopus, and recent photos are right there to go back to.
+
+**Detailed plan and results:** [phases/phase-11.md](phases/phase-11.md)
+
+- [x] The octopus from the icon, with an iris that opens.
+- [x] Recent photos with pictures that show the edits.
+
+---
+
 ## Risks
 
 | Risk | Phase | Early sign | Fallback |

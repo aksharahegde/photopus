@@ -87,6 +87,9 @@ final class Editor {
     @ObservationIgnored private var sidecar: Sidecar?
     /// Finds the photo after it is moved or renamed.
     @ObservationIgnored private var bookmark: Data?
+    /// Off in tests, which must not fill the real folder.
+    @ObservationIgnored private var keepsPicture = false
+    @ObservationIgnored private var pictureTask: Task<Void, Never>?
     @ObservationIgnored private var untouched = EditDocumentState()
     @ObservationIgnored private var beforeChange: EditDocumentState? {
         didSet { if beforeChange == nil, isDragging { (isDragging, isAdjustingMask) = (false, false) } }
@@ -155,6 +158,8 @@ final class Editor {
                                 text: "The file may be damaged. A copy has been kept, and you can start again from the original photo.")
             }
             NSDocumentController.shared.noteNewRecentDocumentURL(url)
+            keepsPicture = fallbackFolder == Sidecar.fallbackFolder
+            keepPicture()
             Task { subject = await photo.subject.find(in: photo) ? .found : .missing }
             findDepth()
         } catch {
@@ -250,8 +255,21 @@ final class Editor {
         save()
     }
 
+    /// For the welcome screen. Waits until the editing pauses.
+    /// ponytail: quitting within that second keeps the picture from before the last change.
+    private func keepPicture() {
+        pictureTask?.cancel()
+        guard keepsPicture, let photo, let url else { return }
+        let state = state
+        pictureTask = Task {
+            try? await Task.sleep(for: .seconds(1))
+            if !Task.isCancelled { await RecentPhotos.keepPicture(of: photo, state, for: url, recent: RecentPhotos.all) }
+        }
+    }
+
     private func save() {
         followPhoto()
+        keepPicture()
         sidecar?.save(state) { [weak self] in
             Task { @MainActor in
                 guard let self, let url = self.url else { return }

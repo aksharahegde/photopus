@@ -106,7 +106,8 @@ San Francisco, through text styles only. Never set a font name or point size. ma
 | Edit rows, menus, sheets | `.body` | 13 |
 | Slider name and value | `.callout` | 12 |
 | Wheel names, footnotes | `.subheadline` | 11 |
-| Welcome screen title | set by `ContentUnavailableView` | system |
+| Welcome screen title | `.title`, bold | 22 |
+| "Recent Photos" | `.title2`, bold | 17 |
 
 Numbers always use `.monospacedDigit()`, so they do not shift while dragging.
 
@@ -461,13 +462,24 @@ A standard sheet on the window, about 420 pt wide, with a grouped form.
 
 ### 11.2 Welcome screen
 
-`ContentUnavailableView` on the canvas, with the inspector hidden.
+On the canvas, with the inspector and the editing buttons in the toolbar hidden. [Choice]
 
-> **Open a Photo**
-> Drag a photo here, or choose one from your Mac.
+**No recent photos.** The octopus from the icon, 148 pt wide. Its iris opens and closes once.
+
+> **Photopus**
+> Drag in a photo to start.
+> Your original is never changed.
 > `[ Open… ]`
 
-The button is `.borderedProminent` and large. Dragging a photo over the window shows a 3 pt accent-coloured outline inside the canvas. Recent photos are in File > Open Recent.
+**With recent photos.** A small octopus, "Recent Photos" and Open… on top. Below, up to 10 photos, uncropped, 160 pt high, with their names. They show the photo as last edited.
+
+- One click selects, with a 3 pt accent-coloured frame. A double-click opens, as in Finder.
+- Arrow keys move and Return opens. With nothing selected, Return presses Open….
+- A photo without a picture yet shows a grey box with a photo symbol.
+
+**Dragging a photo over the window.** The octopus with its iris open, "Drop to Open", and a 3 pt accent-coloured outline inside the canvas.
+
+The button is `.borderedProminent` and large.
 
 ### 11.3 Loading
 
@@ -536,9 +548,10 @@ Single-letter keys follow Photos where it has one. They are ignored while typing
 - System controls animate themselves. Add nothing to them.
 - Changes to the photo are instant and never animated.
 - Switching tabs swaps the inspector instantly. The canvas takes 0.25 s to ease into the crop view.
-- Overlays and the badge fade in 0.15 s.
+- Overlays, the badge and the states of the welcome screen fade in 0.15 s.
+- The iris on the welcome screen takes 0.3 s each way.
 - Zooming with a key or double-click takes 0.2 s. Pinch follows the fingers directly.
-- With **Reduce Motion**, zoom and crop changes are instant and the focus frame does not pulse.
+- With **Reduce Motion**, zoom and crop changes are instant, the focus frame does not pulse and the iris does not move.
 
 ## 14. Accessibility
 

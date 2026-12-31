@@ -55,7 +55,7 @@ private struct FileCommands: View {
                 Button(url.lastPathComponent) { PhotoOpener.open([url], from: editor, openWindow) }
             }
             Divider()
-            Button("Clear Menu") { NSDocumentController.shared.clearRecentDocuments(nil) }.disabled(recent.isEmpty)
+            Button("Clear Menu") { RecentPhotos.clear() }.disabled(recent.isEmpty)
         }
     }
 }

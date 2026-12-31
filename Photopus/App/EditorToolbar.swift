@@ -13,29 +13,29 @@ struct EditorToolbar: CustomizableToolbarContent {
             }
             .pickerStyle(.segmented)
             .disabled(editor.photo == nil)
-        }
+        }.hidden(editor.photo == nil)
         ToolbarItem(id: "original", placement: .primaryAction) {
             Toggle("Show Original", systemImage: "square.split.2x1", isOn: $editor.showsOriginal)
                 .help("Show Original (hold M)")
                 .disabled(editor.photo == nil)
-        }
+        }.hidden(editor.photo == nil)
         ToolbarItem(id: "view", placement: .primaryAction) {
             Menu("View Options", systemImage: "eye") { ViewToggles(editor: editor) }
                 .help("View Options")
                 .disabled(editor.photo == nil)
-        }
+        }.hidden(editor.photo == nil)
         ToolbarSpacer(.fixed, placement: .primaryAction)
         ToolbarItem(id: "export", placement: .primaryAction) {
             Button("Export…", systemImage: "square.and.arrow.up") { editor.showsExport = true }
                 .help("Export")
                 .disabled(editor.photo == nil || editor.isExporting)
-        }
+        }.hidden(editor.photo == nil)
         ToolbarSpacer(.fixed, placement: .primaryAction)
         ToolbarItem(id: "inspector", placement: .primaryAction) {
             Button("Inspector", systemImage: "sidebar.trailing") { showsInspector.toggle() }
                 .help(showsInspector ? "Hide Inspector" : "Show Inspector")
                 .disabled(editor.photo == nil)
-        }
+        }.hidden(editor.photo == nil)
         extras
     }
 
