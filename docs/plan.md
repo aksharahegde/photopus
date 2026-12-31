@@ -335,23 +335,25 @@ For Release timings add `-configuration Release ENABLE_TESTABILITY=YES ENABLE_HA
 
 **Goal:** complete the PRD's effects.
 
+**Detailed plan:** [phases/phase-7.md](phases/phase-7.md)
+
 **Crop**
-- [ ] All aspect ratios and orientation flip, corner and edge handles, thirds grid.
-- [ ] Straighten to ±45°, automatically keeping the crop inside the photo.
-- [ ] Show the full image while the crop tool is open and restore the previous zoom afterwards.
+- [x] All aspect ratios and orientation flip, corner and edge handles, thirds grid.
+- [x] Straighten to ±45°, automatically keeping the crop inside the photo.
+- [x] Show the full image while the crop tool is open and restore the previous zoom afterwards.
 
 **Vignette**
-- [ ] Custom kernel: darken, lighten, radius, softness, centre offset, measured from the cropped frame.
+- [x] Custom kernel: darken, lighten, radius, softness, centre offset, measured from the cropped frame.
 
 **Black & White**
-- [ ] Channel mixer, contrast curve, tint and split tone.
-- [ ] The five presets, stored as plain settings the user can adjust further.
+- [x] Channel mixer, contrast curve, tint and split tone.
+- [x] The five presets, stored as plain settings the user can adjust further.
 
 **Tests**
-- [ ] Crop never includes empty corners at any angle.
-- [ ] The vignette stays centred after cropping.
-- [ ] Lightening keeps values within a sensible limit.
-- [ ] Masks stay aligned with the photo after crop and rotation.
+- [x] Crop never includes empty corners at any angle.
+- [x] The vignette stays centred after cropping.
+- [x] Lightening keeps values within a sensible limit.
+- [x] Masks stay aligned with the photo after crop and rotation.
 
 **Done when**
 - Every effect in PRD §3 works together on one photo, and the match test covers all of them.
@@ -433,4 +435,4 @@ None at the moment.
 
 ## Next step
 
-Write the detailed plan for Phase 7 (crop, vignette, black and white). Still open: your checks by eye, listed in the phase 3, 4, 5 and [6](phases/phase-6.md) documents.
+Write the detailed plan for Phase 8 (export and file handling). Still open: your checks by eye, listed in the phase 3, 4, 5, 6 and [7](phases/phase-7.md) documents.

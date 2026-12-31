@@ -94,16 +94,20 @@ struct MaskHandles: View {
 
     var body: some View {
         GeometryReader { geometry in
-            if let photo = editor.photo, !editor.showsOriginal {
-                let map = CanvasMap(photo: photo.size, viewport: editor.viewport, view: geometry.size, backing: displayScale), blur = editor.state.lensBlur
+            if let map = editor.map(view: geometry.size, backing: displayScale), !editor.showsOriginal || editor.showsWholePhoto {
+                let blur = editor.state.lensBlur
                 Group {
-                    if editor.tab == .effects {
-                        if blur.enabled, blur.mode != .auto {
+                    if editor.showsWholePhoto {
+                        CropFrame(editor: editor, map: map)
+                    } else if editor.tab == .effects {
+                        if editor.showsVignettePoint {
+                            VignettePoint(editor: editor, map: map)
+                        } else if blur.enabled, blur.mode != .auto {
                             shape(\.blurShape, inner: 1 - blur.falloff / 100, map)
                         } else if editor.canFocus {
                             FocusFrame(editor: editor, map: map)
                         }
-                    } else if let id = editor.selectedID {
+                    } else if editor.tab == .adjust, let id = editor.selectedID {
                         shape(\.[edit: id].mask, inner: nil, map)
                     }
                 }
@@ -187,24 +191,24 @@ private struct HandleLines: View {
     }
 }
 
-private struct HandlePoint: View {
-    let editor: Editor
-    let path: WritableKeyPath<EditDocumentState, Mask>
-    let isBlur: Bool
-    let handle: Mask.Handle
+/// Something on the canvas that can be dragged, and moved with the arrow keys and VoiceOver.
+struct CanvasHandle<Content: View>: View {
+    let label: String
+    var size = CGSize(width: 24, height: 24)
     let position: CGPoint
-    let map: CanvasMap
+    /// False where the outline would be in the way after a drag. The keyboard can still reach it.
+    var focusesOnDrag = true
+    let drag: (DragGesture.Value) -> Void
+    /// In points with y down. A finished change.
+    let nudge: (CGFloat, CGFloat) -> Void
+    let end: () -> Void
+    @ViewBuilder let content: (_ isActive: Bool) -> Content
     @FocusState private var isFocused: Bool
     @State private var isDragging = false
 
     var body: some View {
-        Circle()
-            .fill(.white)
-            .overlay { if isFocused || isDragging { Circle().fill(Color.accentColor).padding(3) } }
-            .overlay { if handle == .rotation { Image(systemName: "arrow.clockwise").font(.system(size: 8, weight: .bold)).foregroundStyle(.black) } }
-            .frame(width: 12, height: 12)
-            .shadow(color: .black.opacity(0.6), radius: 1.5)
-            .frame(width: 24, height: 24)
+        content(isFocused || isDragging)
+            .frame(width: size.width, height: size.height)
             .contentShape(Rectangle())
             .focusable()
             .focusEffectDisabled()
@@ -219,21 +223,52 @@ private struct HandlePoint: View {
                 }
                 return .handled
             }
-            .gesture(DragGesture(minimumDistance: 0, coordinateSpace: .named("canvas")).onChanged { drag in
+            .gesture(DragGesture(minimumDistance: 0, coordinateSpace: .named("canvas")).onChanged { value in
                 isDragging = true
-                isFocused = true
+                if focusesOnDrag { isFocused = true }
                 // A plain click must not move anything.
-                if drag.translation != .zero { move(to: drag.location) }
+                if value.translation != .zero { drag(value) }
             }.onEnded { _ in
                 isDragging = false
-                editor.commit(name)
+                end()
             })
+            .accessibilityElement()
             .accessibilityLabel(label)
             .accessibilityAction(named: "Move Left") { nudge(-10, 0) }
             .accessibilityAction(named: "Move Right") { nudge(10, 0) }
             .accessibilityAction(named: "Move Up") { nudge(0, -10) }
             .accessibilityAction(named: "Move Down") { nudge(0, 10) }
             .position(position)
+    }
+}
+
+/// The round point on gradients and the vignette.
+struct HandleDot: View {
+    let isActive: Bool
+    var symbol: String?
+
+    var body: some View {
+        Circle()
+            .fill(.white)
+            .overlay { if isActive { Circle().fill(Color.accentColor).padding(3) } }
+            .overlay { if let symbol { Image(systemName: symbol).font(.system(size: 8, weight: .bold)).foregroundStyle(.black) } }
+            .frame(width: 12, height: 12)
+            .shadow(color: .black.opacity(0.6), radius: 1.5)
+    }
+}
+
+private struct HandlePoint: View {
+    let editor: Editor
+    let path: WritableKeyPath<EditDocumentState, Mask>
+    let isBlur: Bool
+    let handle: Mask.Handle
+    let position: CGPoint
+    let map: CanvasMap
+
+    var body: some View {
+        CanvasHandle(label: label, position: position, drag: { move(to: $0.location) }, nudge: nudge, end: { editor.commit(name) }) {
+            HandleDot(isActive: $0, symbol: handle == .rotation ? "arrow.clockwise" : nil)
+        }
     }
 
     private func move(to p: CGPoint) {
@@ -267,4 +302,18 @@ private struct HandlePoint: View {
         case .bottom: "Bottom Edge"
         }
     }
+}
+
+private struct VignettePoint: View {
+    let editor: Editor
+    let map: CanvasMap
+
+    var body: some View {
+        let position = editor.vignetteCenter(map)
+        CanvasHandle(label: "Vignette Centre", position: position, drag: { editor.moveVignette(to: $0.location, map) },
+                     nudge: { editor.moveVignette(to: position + CGPoint(x: $0, y: $1), map); end() }, end: end) { HandleDot(isActive: $0) }
+            .simultaneousGesture(TapGesture(count: 2).onEnded { editor.resetAfterDoubleClick("Move Vignette") { $0.vignette.centerOffset = .zero } })
+    }
+
+    private func end() { editor.commit("Move Vignette") }
 }

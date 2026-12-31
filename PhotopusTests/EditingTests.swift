@@ -224,10 +224,10 @@ struct EditingTests {
 }
 
 /// A Mac window ignores the first click while inactive. Accepting it avoids taking over the screen.
-private final class ActiveWindow: NSWindow {
+final class ActiveWindow: NSWindow {
     override var isKeyWindow: Bool { true }
 }
 
-private final class EagerView: NSHostingView<AnyView> {
+final class EagerView: NSHostingView<AnyView> {
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 }

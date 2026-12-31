@@ -11,50 +11,61 @@ struct AdjustmentSlider: View {
     var standard = 0.0
     /// Feather shows the mask while it changes.
     var showsMask = false
+    /// Shown after the number.
+    var symbol = ""
+    /// For a value that other values depend on.
+    var write: ((inout EditDocumentState, Double) -> Void)?
+    /// The undo step's name, when it is not `name`.
+    var step: String?
     let editor: Editor
 
     private var current: Double { editor.state[keyPath: value] }
-    private var step: Double { decimals == 0 ? 1 : 0.05 }
+    private var stepName: String { step ?? name }
+    private var stepSize: Double { [1, 0.1, 0.05][min(decimals, 2)] }
+
+    private func put(_ new: Double, _ state: inout EditDocumentState) {
+        if let write { write(&state, new) } else { state[keyPath: value] = new }
+    }
 
     var body: some View {
         VStack(spacing: 2) {
             HStack {
                 Text(name).onTapGesture(count: 2, perform: doubleClicked)
                 Spacer()
-                NumberField(value: current, range: range, decimals: decimals, standard: standard) { new in
-                    editor.change(name) { $0[keyPath: value] = new }
+                NumberField(value: current, range: range, decimals: decimals, standard: standard, symbol: symbol) { new in
+                    editor.change(stepName) { put(new, &$0) }
                 }
             }
             .font(.callout)
             Slider(value: .init(get: { current }, set: { set($0) }), in: range, neutralValue: range.contains(0) ? 0 : range.lowerBound) {
                 Text(name)
             } onEditingChanged: { dragging in
-                if !dragging { editor.commit(name) }
+                if !dragging { editor.commit(stepName) }
             }
             .labelsHidden()
             .controlSize(.small)
             .simultaneousGesture(TapGesture(count: 2).onEnded(doubleClicked))
             .onKeyPress(keys: [.leftArrow, .rightArrow, .upArrow, .downArrow]) { press in
                 let up = press.key == .rightArrow || press.key == .upArrow
-                let amount = step * (press.modifiers.contains(.shift) ? 10 : 1) * (up ? 1 : -1)
-                editor.change(name) { $0[keyPath: value] = NumberField.rounded(current + amount, decimals, range) }
+                let amount = stepSize * (press.modifiers.contains(.shift) ? 10 : 1) * (up ? 1 : -1)
+                editor.change(stepName) { put(NumberField.rounded(current + amount, decimals, range), &$0) }
                 return .handled
             }
             .accessibilityLabel(name)
             .accessibilityValue(spoken)
         }
         .contextMenu {
-            Button("Reset \(name)") { editor.change("Reset \(name)") { $0[keyPath: value] = standard } }.disabled(current == standard)
+            Button("Reset \(name)") { editor.change("Reset \(name)") { put(standard, &$0) } }.disabled(current == standard)
         }
     }
 
     private func set(_ new: Double) {
         if showsMask { editor.showMaskWhileDragging() }
-        editor.update { $0[keyPath: value] = NumberField.rounded(new, decimals, range) }
+        editor.update { put(NumberField.rounded(new, decimals, range), &$0) }
     }
 
     private func doubleClicked() {
-        editor.resetAfterDoubleClick(name) { $0[keyPath: value] = standard }
+        editor.resetAfterDoubleClick(stepName) { put(standard, &$0) }
     }
 
     private var spoken: String {
@@ -70,6 +81,7 @@ struct NumberField: View {
     let range: ClosedRange<Double>
     var decimals = 0
     var standard = 0.0
+    var symbol = ""
     let apply: (Double) -> Void
 
     @State private var text: String?
@@ -88,7 +100,7 @@ struct NumberField: View {
                 .onExitCommand { text = nil }
                 .onChange(of: isFocused) { if !isFocused { finish() } }
         } else {
-            Button(Self.format(value, decimals, signed: range.lowerBound < 0)) { text = Self.format(value, decimals, signed: false) }
+            Button(Self.format(value, decimals, signed: range.lowerBound < 0) + symbol) { text = Self.format(value, decimals, signed: false) }
                 .buttonStyle(.plain)
                 .monospacedDigit()
                 .foregroundStyle(value == standard ? .secondary : .primary)
@@ -109,7 +121,7 @@ struct NumberField: View {
 
     static func parse(_ text: String, _ decimals: Int, _ range: ClosedRange<Double>) -> Double? {
         let plain = text.trimmingCharacters(in: .whitespaces)
-            .replacingOccurrences(of: "\u{2212}", with: "-").replacingOccurrences(of: ",", with: ".")
+            .replacingOccurrences(of: "\u{2212}", with: "-").replacingOccurrences(of: ",", with: ".").replacingOccurrences(of: "°", with: "")
         guard let number = Double(plain), number.isFinite else { return nil }
         return rounded(number, decimals, range)
     }

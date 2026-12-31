@@ -19,13 +19,15 @@ struct CanvasView: NSViewRepresentable {
         view.photo = editor.photo
         view.state = editor.visibleState
         view.isDragging = editor.isDragging
-        let selected = editor.tab == .effects ? LensBlur.step : editor.selectedID
+        // For the other tabs, everything before lens blur is kept while dragging.
+        let selected = editor.tab == .adjust ? editor.selectedID : LensBlur.step
         if view.selected != selected { view.endFade() }
         view.selected = selected
         view.showsDepth = editor.showsDepth && editor.tab == .effects && editor.state.lensBlur.enabled && editor.state.lensBlur.mode == .auto && !editor.showsOriginal
         view.isPainting = editor.painting != nil
         view.showsMask = (editor.showsMask || editor.isAdjustingMask) && !editor.showsOriginal
-        _ = (editor.viewport, editor.subject, editor.depth) // drawing depends on these too
+        view.isWhole = editor.showsWholePhoto
+        _ = (editor.viewport, editor.subject, editor.depth, editor.cropProgress, editor.state.crop) // drawing depends on these too
         view.previewsSDR = editor.previewsSDR
         view.showsHDROverlay = editor.showsHDROverlay && editor.isHDR
         view.updateBrush()
@@ -43,6 +45,8 @@ final class CanvasMetalView: MTKView, MTKViewDelegate {
     var selected: UUID?
     var showsMask = false
     var showsDepth = false
+    /// The Crop tab: the whole photo, turned.
+    var isWhole = false
     /// The mask shows while painting, then fades.
     var isPainting = false { didSet { if oldValue, !isPainting { fadeMask() } } }
     private var fade = 0.0
@@ -115,6 +119,13 @@ final class CanvasMetalView: MTKView, MTKViewDelegate {
             updateBrush() // Option erases
             return false
         }
+        if event.type == .keyDown, event.window === window, let editor, editor.tab == .crop, !(window?.firstResponder is NSText), event.modifierFlags.isDisjoint(with: [.command, .option, .control]) {
+            switch event.keyCode {
+            case 36, 76: editor.finishCrop(); return true // Return, Enter
+            case 53: editor.cancelCrop(); return true // Esc
+            default: break
+            }
+        }
         if event.type == .keyDown, event.window === window, let editor, editor.isBrushSelected, !(window?.firstResponder is NSText),
            event.modifierFlags.isDisjoint(with: [.command, .option, .control]), let key = event.charactersIgnoringModifiers, key == "[" || key == "]" {
             editor.brush.resize(up: key == "]")
@@ -156,9 +167,9 @@ final class CanvasMetalView: MTKView, MTKViewDelegate {
         let image = Self.compose(photo, state, viewport: viewport, canvas: canvas, margin: margin,
                                  headroom: previewsSDR ? 1 : headroom, stripes: stripes,
                                  selected: selected, maskOpacity: showsMask || isPainting ? 1 : fade,
-                                 isDragging: isDragging || isPainting || fade > 0, showsDepth: showsDepth)
+                                 isDragging: isDragging || isPainting || fade > 0, showsDepth: showsDepth, whole: isWhole ? map : nil)
         photo?.brush.releaseUnused()
-        if let photo, !Self.needsFull(photo, viewport.frame(photo: photo.size, canvas: canvas, margin: margin)) { photo.releaseFull() }
+        if let photo, isWhole || !Self.needsFull(photo, viewport.scale(photo: shown, canvas: canvas, margin: margin)) { photo.releaseFull() }
 
         do {
             try Self.encode(image, size: canvas, into: buffer) { drawable.texture }
@@ -181,19 +192,28 @@ final class CanvasMetalView: MTKView, MTKViewDelegate {
     /// `selected` is the edit being worked on, nil for Global, or `LensBlur.step`. Core Image renders only the part that lands inside `canvas`.
     static func compose(_ photo: Photo?, _ state: EditDocumentState, viewport: Viewport,
                         canvas: CGSize, margin: CGFloat, headroom: Double,
-                        stripes: CGFloat? = nil, selected: UUID? = nil, maskOpacity: Double = 0, isDragging: Bool = false, showsDepth: Bool = false) -> CIImage {
+                        stripes: CGFloat? = nil, selected: UUID? = nil, maskOpacity: Double = 0, isDragging: Bool = false, showsDepth: Bool = false, whole: CanvasMap? = nil) -> CIImage {
         let bounds = CGRect(origin: .zero, size: canvas)
         let backdrop = CIImage(color: background).cropped(to: bounds)
         guard let photo else { return backdrop }
 
-        let frame = viewport.frame(photo: photo.size, canvas: canvas, margin: margin)
-        let size = renderSize(photo, state, frame, selected: selected, isDragging: isDragging), cacheBefore = isDragging ? selected : nil
-        func place(_ image: CIImage) -> CIImage {
-            let sampled = frame.width / photo.size.width >= 2 ? image.samplingNearest() : image
-            return sampled.transformed(by: CGAffineTransform(translationX: frame.minX, y: frame.minY)
-                .scaledBy(x: frame.width / image.extent.width, y: frame.height / image.extent.height))
+        let shown = state.crop.pixels(in: photo.size).size
+        var frame = viewport.frame(photo: shown, canvas: canvas, margin: margin), turn = 0.0
+        if let whole {
+            // In points with y down. Canvas pixels have y up.
+            let k = margin / Viewport.marginPoints
+            frame = CGRect(x: whole.frame.minX * k, y: canvas.height - whole.frame.maxY * k, width: whole.frame.width * k, height: whole.frame.height * k)
+            turn = whole.turn * .pi / 180
         }
-        if showsDepth, let depth = photo.depth.view { return place(depth).composited(over: backdrop).cropped(to: bounds) }
+        let scale = frame.width / shown.width
+        let size = renderSize(photo, state, scale, selected: selected, isDragging: isDragging), cacheBefore = isDragging ? selected : nil
+        func place(_ image: CIImage) -> CIImage {
+            let sampled = scale >= 2 ? image.samplingNearest() : image
+            var placed = CGAffineTransform(translationX: frame.minX, y: frame.minY).scaledBy(x: frame.width / image.extent.width, y: frame.height / image.extent.height)
+            if turn != 0 { placed = placed.concatenating(.init(translationX: -frame.midX, y: -frame.midY)).concatenating(.init(rotationAngle: turn)).concatenating(.init(translationX: frame.midX, y: frame.midY)) }
+            return sampled.transformed(by: placed)
+        }
+        if showsDepth, let depth = photo.depth.view { return place(Cut(state.crop, photo: photo.size, extent: depth.extent)(depth)).composited(over: backdrop).cropped(to: bounds) }
         var image = place(Renderer.shared.finished(photo, state, size: size, headroom: headroom, cacheBefore: cacheBefore, isDragging: isDragging))
         if let stripes {
             let graded = place(Renderer.shared.graded(photo, state, size: size, cacheBefore: cacheBefore, isDragging: isDragging))
@@ -202,14 +222,14 @@ final class CanvasMetalView: MTKView, MTKViewDelegate {
         // At the size being drawn, because a full-size mask is slow to make.
         let area = CGRect(origin: .zero, size: size == .full ? photo.size : photo.proxy(for: state).image.extent.size)
         if maskOpacity > 0, let edit = state.localEdits.first(where: { $0.id == selected }), let mask = photo.mask(edit.mask, in: area, isLive: isDragging) {
-            image = Kernels.maskOverlay(place(mask), overlayColor(.systemRed, opacity: 0.5 * maskOpacity)).composited(over: image)
+            image = Kernels.maskOverlay(place(Cut(state.crop, photo: photo.size, extent: area)(mask)), overlayColor(.systemRed, opacity: 0.5 * maskOpacity)).composited(over: image)
         }
         return image.composited(over: backdrop).cropped(to: bounds)
     }
 
     /// The largest size that keeps a drag smooth. Everything is redrawn in full when the drag ends.
-    static func renderSize(_ photo: Photo, _ state: EditDocumentState, _ frame: CGRect, selected: UUID?, isDragging: Bool) -> Photo.RenderSize {
-        let needsFull = needsFull(photo, frame)
+    static func renderSize(_ photo: Photo, _ state: EditDocumentState, _ scale: CGFloat, selected: UUID?, isDragging: Bool) -> Photo.RenderSize {
+        let needsFull = needsFull(photo, scale)
         guard isDragging else { return needsFull ? .full : .preview }
         // Clarity and sharpening take about 3.5 ms each at preview size, and everything else very little.
         func slow(_ a: LayerAdjustment) -> Int { (a.clarity != 0 ? 1 : 0) + (a.sharpening != 0 ? 1 : 0) }
@@ -224,8 +244,10 @@ final class CanvasMetalView: MTKView, MTKViewDelegate {
     }
 
     /// Past the preview image's own resolution, the full-size photo is needed.
-    private static func needsFull(_ photo: Photo, _ frame: CGRect) -> Bool {
-        max(frame.width, frame.height) > Photo.proxyLongEdge && max(photo.size.width, photo.size.height) > Photo.proxyLongEdge
+    /// `scale` is screen pixels per photo pixel.
+    private static func needsFull(_ photo: Photo, _ scale: CGFloat) -> Bool {
+        let long = max(photo.size.width, photo.size.height)
+        return long * scale > Photo.proxyLongEdge + 0.5 && long > Photo.proxyLongEdge
     }
 
     private static let stripeColor = overlayColor(.systemYellow, opacity: 1)
@@ -238,6 +260,11 @@ final class CanvasMetalView: MTKView, MTKViewDelegate {
 
     // MARK: Zoom and pan
 
+    /// The size of what is visible, after cropping.
+    private var shown: CGSize { photo.map { state.crop.pixels(in: $0.size).size } ?? .zero }
+    /// The Crop tab always fits.
+    private var canZoom: Bool { photo != nil && !isWhole }
+
     override var acceptsFirstResponder: Bool { true }
 
     private func anchor(_ event: NSEvent) -> CGPoint {
@@ -246,21 +273,21 @@ final class CanvasMetalView: MTKView, MTKViewDelegate {
     }
 
     override func magnify(with event: NSEvent) {
-        guard let photo else { return }
+        guard canZoom else { return }
         zoomAnimation?.cancel()
-        let current = viewport.scale(photo: photo.size, canvas: drawableSize, margin: margin)
-        viewport.zoom(to: current * (1 + event.magnification), anchor: anchor(event), photo: photo.size, canvas: drawableSize, margin: margin)
+        let current = viewport.scale(photo: shown, canvas: drawableSize, margin: margin)
+        viewport.zoom(to: current * (1 + event.magnification), anchor: anchor(event), photo: shown, canvas: drawableSize, margin: margin)
     }
 
     override func scrollWheel(with event: NSEvent) {
-        guard let photo else { return }
+        guard canZoom else { return }
         zoomAnimation?.cancel()
         viewport.pan(by: CGSize(width: event.scrollingDeltaX * backing, height: -event.scrollingDeltaY * backing),
-                     photo: photo.size, canvas: drawableSize)
+                     photo: shown, canvas: drawableSize)
     }
 
     override func mouseDragged(with event: NSEvent) {
-        guard let photo else { return }
+        guard canZoom else { return }
         movePointer(event)
         if editor?.painting != nil {
             map.map { editor?.extendStroke(to: point(event), $0) }
@@ -270,7 +297,7 @@ final class CanvasMetalView: MTKView, MTKViewDelegate {
         if isClick, editor?.canFocus == true, hypot(event.locationInWindow.x - pressed.x, event.locationInWindow.y - pressed.y) < 3 { return }
         isClick = false
         zoomAnimation?.cancel()
-        viewport.pan(by: CGSize(width: event.deltaX * backing, height: -event.deltaY * backing), photo: photo.size, canvas: drawableSize)
+        viewport.pan(by: CGSize(width: event.deltaX * backing, height: -event.deltaY * backing), photo: shown, canvas: drawableSize)
     }
 
     override func mouseDown(with event: NSEvent) {
@@ -305,19 +332,19 @@ final class CanvasMetalView: MTKView, MTKViewDelegate {
     func zoomToFit() { animateZoom(to: 0) }
 
     func zoom(by factor: CGFloat) {
-        guard let photo else { return }
-        animateZoom(to: viewport.scale(photo: photo.size, canvas: drawableSize, margin: margin) * factor)
+        guard canZoom else { return }
+        animateZoom(to: viewport.scale(photo: shown, canvas: drawableSize, margin: margin) * factor)
     }
 
     /// Eases over 0.2 seconds. Anything below the fit size ends at Fit.
     func animateZoom(to target: CGFloat, at point: CGPoint? = nil) {
-        guard let photo else { return }
+        guard canZoom else { return }
         zoomAnimation?.cancel()
         let canvas = drawableSize, margin = margin, start = viewport
         var end = start
-        end.zoom(to: target, anchor: point ?? CGPoint(x: canvas.width / 2, y: canvas.height / 2), photo: photo.size, canvas: canvas, margin: margin)
+        end.zoom(to: target, anchor: point ?? CGPoint(x: canvas.width / 2, y: canvas.height / 2), photo: shown, canvas: canvas, margin: margin)
         guard !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else { viewport = end; return }
-        let from = start.scale(photo: photo.size, canvas: canvas, margin: margin), to = end.scale(photo: photo.size, canvas: canvas, margin: margin)
+        let from = start.scale(photo: shown, canvas: canvas, margin: margin), to = end.scale(photo: shown, canvas: canvas, margin: margin)
         let began = ContinuousClock.now
         zoomAnimation = Task { [weak self] in
             while !Task.isCancelled {
@@ -332,7 +359,7 @@ final class CanvasMetalView: MTKView, MTKViewDelegate {
 
     // MARK: Brush
 
-    private var map: CanvasMap? { photo.map { CanvasMap(photo: $0.size, viewport: viewport, view: bounds.size, backing: backing) } }
+    private var map: CanvasMap? { editor?.map(view: bounds.size, backing: backing) }
 
     /// In points with y down, as `CanvasMap` expects.
     private func point(_ event: NSEvent) -> CGPoint {

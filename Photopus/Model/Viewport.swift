@@ -1,6 +1,7 @@
 import CoreGraphics
 
 /// Where the photo sits on the canvas. All lengths are in screen pixels, with y pointing up.
+/// `photo` is always the size of what is visible, so after cropping.
 struct Viewport: Equatable {
     static let marginPoints: CGFloat = 24
 
@@ -21,8 +22,10 @@ struct Viewport: Equatable {
     func frame(photo: CGSize, canvas: CGSize, margin: CGFloat) -> CGRect {
         let s = scale(photo: photo, canvas: canvas, margin: margin)
         let c = zoom == nil ? CGPoint(x: 0.5, y: 0.5) : center
-        return CGRect(x: canvas.width / 2 - c.x * photo.width * s, y: canvas.height / 2 - c.y * photo.height * s,
-                      width: photo.width * s, height: photo.height * s)
+        var origin = CGPoint(x: canvas.width / 2 - c.x * photo.width * s, y: canvas.height / 2 - c.y * photo.height * s)
+        // At 100%, photo pixels land exactly on screen pixels. Half a pixel off would blur everything.
+        if zoom == 1 { origin = CGPoint(x: origin.x.rounded(), y: origin.y.rounded()) }
+        return CGRect(origin: origin, size: CGSize(width: photo.width * s, height: photo.height * s))
     }
 
     /// Zooms while keeping the photo point under `anchor` still.

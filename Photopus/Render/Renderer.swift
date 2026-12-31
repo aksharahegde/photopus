@@ -55,16 +55,33 @@ final class Renderer: Sendable {
 
     /// The finished image for a given headroom: 1.0 for SDR, the screen's for the canvas, nil for all the photo has.
     func finished(_ photo: Photo, _ state: EditDocumentState, size: Photo.RenderSize, headroom: Double?, cacheBefore: UUID? = nil, isDragging: Bool = false) -> CIImage {
-        let image = graded(photo, state, size: size, cacheBefore: cacheBefore, isDragging: isDragging)
-        let peak = RenderGraph.spread(RenderGraph.peak(state, source: photo.proxy(for: state).peak, isDecodedRAW: photo.isRAW, extent: image.extent) { photo.mask($0, in: $1, isLive: cacheBefore != nil) }, by: state.lensBlur)
+        let image = blurred(photo, state, size: size, cacheBefore: cacheBefore, isDragging: isDragging), cut = Cut(state.crop, photo: photo.size, extent: image.extent)
+        // The same steps for the picture and for how bright each part of it can be.
+        var peak = RenderGraph.spread(RenderGraph.peak(state, source: photo.proxy(for: state).peak, isDecodedRAW: photo.isRAW, extent: image.extent) { photo.mask($0, in: $1, isLive: cacheBefore != nil) }, by: state.lensBlur)
+        peak = RenderGraph.monochrome(peak, state.monochrome)
+        peak.map = peak.map.map(cut.turned)
+        let done = finish(image, state, cut)
+        peak = RenderGraph.vignette(peak, state.vignette, cut.visible, extent: done.extent)
         let target = state.dynamicRange == .hdr ? min(headroom ?? peak.highest, peak.highest) : 1
-        return RenderGraph.output(image, target: target, peak: peak)
+        return cut.trimmed(RenderGraph.output(done, target: target, peak: peak))
     }
 
     /// Every edit applied, before the roll-off, so highlights can still be above 1.0.
     /// `cacheBefore` names the edit being dragged, or `LensBlur.step`. Everything below it is drawn once and kept.
     /// `isDragging` saves time on the blur.
     func graded(_ photo: Photo, _ state: EditDocumentState, size: Photo.RenderSize, cacheBefore: UUID? = nil, isDragging: Bool = false) -> CIImage {
+        let image = blurred(photo, state, size: size, cacheBefore: cacheBefore, isDragging: isDragging), cut = Cut(state.crop, photo: photo.size, extent: image.extent)
+        return cut.trimmed(finish(image, state, cut))
+    }
+
+    /// Not trimmed yet: moving a crop by part of a pixel here and scaling it later would soften it twice.
+    private func finish(_ image: CIImage, _ state: EditDocumentState, _ cut: Cut) -> CIImage {
+        RenderGraph.vignette(cut.turned(RenderGraph.monochrome(image, state.monochrome)), state.vignette, cut.visible)
+    }
+
+    /// Everything up to and including lens blur. Always the whole photo.
+    private func blurred(_ photo: Photo, _ state: EditDocumentState, size: Photo.RenderSize, cacheBefore: UUID?, isDragging: Bool) -> CIImage {
+        let state = state.withoutFinish
         let image = sharp(photo, state, size: size, cacheBefore: cacheBefore), blur = state.lensBlur
         guard blur.isActive, let amounts = photo.blurAmounts(blur, in: image.extent) else { return image }
         let layers = photo.blurLayers(state, samples: isDragging ? 48 : 192) {
@@ -109,7 +126,9 @@ final class Renderer: Sendable {
         defer { try? FileManager.default.removeItem(at: folder) }
         let temporary = folder.appending(path: url.lastPathComponent)
         // Core Image would copy the photo's metadata, including where it was taken. Phase 8 makes this a choice.
-        let image = finished(photo, state, size: .full, headroom: 1).settingProperties([:])
+        var image = finished(photo, state, size: .full, headroom: 1).settingProperties([:])
+        // Smooth changes over a clear sky would show as rings with only 256 levels.
+        if state.lensBlur.enabled || state.vignette.isActive { image = Kernels.dither(image) }
         try export.writeJPEGRepresentation(of: image, to: temporary,
                                            colorSpace: Self.displayP3, options: options)
         _ = try FileManager.default.replaceItemAt(url, withItemAt: temporary)

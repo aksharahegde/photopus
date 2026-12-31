@@ -16,7 +16,14 @@ final class Editor {
 
     private(set) var url: URL?
     private(set) var photo: Photo?
-    private(set) var state = EditDocumentState()
+    private(set) var state = EditDocumentState() {
+        didSet {
+            // A different crop, such as after undo, has a different Fit.
+            if tab != .crop, state.crop != oldValue.crop { viewport = Viewport() }
+            // One set of points at a time: the ones that belong to what was changed last.
+            if state.vignette != oldValue.vignette { showsVignettePoint = state.vignette.enabled } else if state.lensBlur != oldValue.lensBlur { showsVignettePoint = false }
+        }
+    }
     private(set) var isLoading = false
     /// Edits from a newer version of the app are never changed.
     private(set) var isLocked = false
@@ -42,8 +49,22 @@ final class Editor {
     /// The mask shows by itself while it is being changed.
     private(set) var isAdjustingMask = false
 
-    enum Tab { case adjust, effects }
-    var tab = Tab.adjust { didSet { findDepth() } }
+    enum Tab { case adjust, effects, crop }
+    var tab = Tab.adjust {
+        didSet {
+            findDepth()
+            tabChanged(from: oldValue)
+        }
+    }
+    /// 1 in the Crop tab, 0 elsewhere, and in between while easing from one to the other.
+    var cropProgress = 0.0
+    /// Shows the fine grid instead of the thirds.
+    var isTurning = false
+    var showsVignettePoint = false
+    @ObservationIgnored var cropAnimation: Task<Void, Never>?
+    @ObservationIgnored var cropWhenOpened = Crop()
+    @ObservationIgnored var cropPlaced: Crop?
+    @ObservationIgnored var tabBeforeCrop = Tab.adjust
     enum Depth { case unknown, finding, missing, found }
     var depth = Depth.unknown
     /// Shows the depth map instead of the photo.
@@ -71,15 +92,17 @@ final class Editor {
 
     /// What the canvas draws.
     var visibleState: EditDocumentState {
-        guard showsOriginal else {
-            guard let painting else { return state }
-            var painted = state
-            painted[edit: painting.edit].mask.add(painting.stroke)
-            return painted
+        var shown = state
+        if showsOriginal {
+            // The crop stays, so the picture does not jump.
+            shown = untouched
+            (shown.dynamicRange, shown.crop) = (state.dynamicRange, state.crop)
+        } else if let painting {
+            shown[edit: painting.edit].mask.add(painting.stroke)
         }
-        var original = untouched
-        original.dynamicRange = state.dynamicRange
-        return original
+        // The Crop tab shows the whole photo. The canvas turns it, and a vignette belongs to the finished frame.
+        if showsWholePhoto { (shown.crop, shown.vignette) = (Crop(), Vignette()) }
+        return shown
     }
 
     // MARK: Opening
@@ -106,7 +129,9 @@ final class Editor {
 
             switch found {
             case .nothing: break
-            case .edits(let saved): state = saved
+            case .edits(let saved):
+                state = saved
+                state.crop = saved.crop.checked(in: photo.size)
             case .otherPhoto(let saved):
                 notice = Notice(title: "These edits were made for a different version of this photo.",
                                 text: "Applying them may give unexpected results.", choice: .otherPhoto(saved))
@@ -136,6 +161,7 @@ final class Editor {
     func applyAnyway(_ saved: EditDocumentState) {
         state = saved
         state.source = untouched.source
+        state.crop = saved.crop.checked(in: photo?.size ?? .zero)
         save()
         findDepth()
     }
@@ -179,7 +205,9 @@ final class Editor {
             change(name, body)
             return
         }
-        body(&state)
+        var new = state // see `update`
+        body(&new)
+        state = new
         undoSteps[undoSteps.count - 1].after = state
         if last.before == state { undoSteps.removeLast() }
         save()

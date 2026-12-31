@@ -14,7 +14,7 @@ enum RenderGraph {
                       mask: MaskSource = { $0.gradient(in: $1) }) -> CIImage {
         let a = global(state, isDecodedRAW)
         return apply(state.localEdits, to: adjust(source, a, guide: guide), guide: guide.map { adjust($0, a) }, mask: mask)
-        // `Renderer.graded` adds lens blur. Still to come, in PRD §6 order: black & white, crop, vignette (Phase 7).
+        // `Renderer` adds lens blur, black & white, crop and vignette, in PRD §6 order.
     }
 
     private static func global(_ state: EditDocumentState, _ isDecodedRAW: Bool) -> LayerAdjustment {

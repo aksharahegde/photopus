@@ -22,7 +22,11 @@ struct EditorWindow: View {
             .frame(minWidth: 500, minHeight: 500)
             .inspector(isPresented: .init(get: { showsInspector && editor.photo != nil }, set: { if editor.photo != nil { showsInspector = $0 } })) {
                 Group {
-                    if editor.tab == .adjust { InspectorView(editor: editor) } else { EffectsView(editor: editor) }
+                    switch editor.tab {
+                    case .adjust: InspectorView(editor: editor)
+                    case .effects: EffectsView(editor: editor)
+                    case .crop: CropInspector(editor: editor)
+                    }
                 }
                 .inspectorColumnWidth(min: 270, ideal: 300, max: 360)
             }

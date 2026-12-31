@@ -14,9 +14,9 @@ struct CanvasMap: Equatable {
     }
 
     /// `view` is in points and `backing` is how many pixels each has. The viewport itself counts in pixels.
-    init(photo: CGSize, viewport: Viewport, view: CGSize, backing: CGFloat) {
-        let f = viewport.frame(photo: photo, canvas: CGSize(width: view.width * backing, height: view.height * backing), margin: Viewport.marginPoints * backing)
-        self.init(photo: photo, frame: CGRect(x: f.minX / backing, y: view.height - f.maxY / backing, width: f.width / backing, height: f.height / backing))
+    init(photo: CGSize, viewport: Viewport, view: CGSize, backing: CGFloat, crop: Crop = Crop()) {
+        let f = viewport.frame(photo: crop.pixels(in: photo).size, canvas: CGSize(width: view.width * backing, height: view.height * backing), margin: Viewport.marginPoints * backing)
+        self.init(photo: photo, frame: CGRect(x: f.minX / backing, y: view.height - f.maxY / backing, width: f.width / backing, height: f.height / backing), crop: crop)
     }
 
     /// The photo turns around its centre, then the crop is cut out of it.

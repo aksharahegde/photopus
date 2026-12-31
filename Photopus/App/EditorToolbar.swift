@@ -9,6 +9,7 @@ struct EditorToolbar: CustomizableToolbarContent {
             Picker("Tool", selection: $editor.tab) {
                 Text("Adjust").tag(Editor.Tab.adjust)
                 Text("Effects").tag(Editor.Tab.effects)
+                Text("Crop").tag(Editor.Tab.crop)
             }
             .pickerStyle(.segmented)
             .disabled(editor.photo == nil)

@@ -101,12 +101,12 @@ The **Global** grade and every **local edit** use the same adjustment stack:
 
 * **Presets:** Clean Mono, High-Contrast Noir, Tonal/Neutral, Silver/Film, and Warm/Sepia.
 * **Controls:** Red/Green/Blue channel mix weights (linear luminance contributions), Contrast curve intensity, and optional subtle tint/split-tone hue and strength.
-* **Implementation:** Custom `CIColorMatrix` in linear space for channel mixing, followed by our own tone curve (`CIToneCurve` with `extrapolate` enabled). `CIPhotoEffectMono`, `CIPhotoEffectNoir`, and `CIPhotoEffectTonal` are visual references only, because they clip highlights by default.
+* **Implementation:** Custom `CIColorMatrix` in linear space for channel mixing, followed by the same contrast curve and colour grading as the other adjustments, which keep values above white. `CIPhotoEffectMono`, `CIPhotoEffectNoir`, and `CIPhotoEffectTonal` are visual references only, because they clip highlights by default.
 
 ### 3.7 History, Comparison & File Management
 
 * **Undo / Redo:** Snapshot-based state stack (`EditDocumentState`) supporting unlimited lightweight undo/redo with standard `Cmd+Z` / `Cmd+Shift+Z` shortcuts. Record one step per completed slider drag or brush stroke. Selecting an edit or switching panels is not an undo step.
-* **Before / After Comparison:** Press-and-hold `M` or `Space` (or use the toolbar button) to temporarily bypass the edit graph and view the unedited original.
+* **Before / After Comparison:** Press-and-hold `M` or `Space` (or use the toolbar button) to temporarily bypass the edit graph and view the unedited original. It keeps the crop, so the picture does not jump.
 * **Reset:** Reset individual slider (double-click slider or label), reset selected local edit, or reset entire photo.
 * **Sidecar Persistence:** Save and load non-destructive edit state, including brush strokes, as a JSON sidecar alongside or linked to the source image so work can be resumed. Include a schema version and a fingerprint of the source file so edits are never applied to the wrong photo, and do not rely on an absolute file path.
 * **Export Dialog:** Format selector (JPEG, HEIF, PNG, 16-bit TIFF), quality slider, color space option (Display P3 / sRGB), HDR toggle, and optional max-dimension resize.

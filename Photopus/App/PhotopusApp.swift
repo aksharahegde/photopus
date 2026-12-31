@@ -107,6 +107,7 @@ private struct ImageCommands: View {
     var body: some View {
         Toggle("Adjust", isOn: tab(.adjust)).keyboardShortcut("a", modifiers: []).disabled(editor?.photo == nil)
         Toggle("Effects", isOn: tab(.effects)).keyboardShortcut("e", modifiers: []).disabled(editor?.photo == nil)
+        Toggle("Crop", isOn: tab(.crop)).keyboardShortcut("c", modifiers: []).disabled(editor?.photo == nil)
         Divider()
         Menu("Add Edit") { AddEditItems(editor: editor, hasShortcut: true) }.disabled(editor?.canEdit != true)
         Button("Reset Selected Edit") { editor?.resetEdit(editor?.selectedID) }

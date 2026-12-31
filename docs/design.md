@@ -352,6 +352,8 @@ Changing a slider after choosing a style shows the style as "Custom". The previe
 
 The saved file calls these `intensity` and `falloff`. The labels follow Photos.
 
+Only one set of points shows at a time: using a Vignette control shows its centre, and using a Lens Blur control brings back the focus points.
+
 ### 9.8 Crop tab
 
 | Control | Component |
@@ -363,7 +365,9 @@ The saved file calls these `intensity` and `falloff`. The labels follow Photos.
 
 The selected ratio shows a trailing `checkmark`. The preview's radio buttons are only a stand-in.
 
-Choosing 16:9 or 9:16 also sets the matching orientation. `Return` or switching tabs keeps the crop. `Esc` restores the crop from when the tab was opened.
+Choosing 16:9 or 9:16 also sets the matching orientation. `Return` or switching tabs keeps the crop. `Esc` restores the crop from when the tab was opened, which can be undone.
+
+The tab always fits the photo to the window, without zooming, and hides the vignette.
 
 ---
 

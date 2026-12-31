@@ -48,9 +48,58 @@ struct EffectsView: View {
             }
             .controlSize(.small)
             .font(.callout)
+            Section { monochrome }
+                .controlSize(.small)
+                .font(.callout)
+            Section { vignette }
+                .controlSize(.small)
+                .font(.callout)
         }
         .formStyle(.grouped)
         .disabled(!editor.canEdit)
+    }
+}
+
+private extension EffectsView {
+    @ViewBuilder var monochrome: some View {
+        let mono = editor.state.monochrome, style = mono.style
+        Toggle("Black & White", isOn: .init(get: { mono.enabled }, set: { editor.turnMonochrome(on: $0) }))
+        if mono.enabled {
+            Picker("Style", selection: .init(get: { mono.shown }, set: { editor.chooseStyle($0) })) {
+                Text("Clean").tag(Monochrome.Preset.clean)
+                Text("Noir").tag(Monochrome.Preset.noir)
+                Text("Tonal").tag(Monochrome.Preset.tonal)
+                Text("Silver").tag(Monochrome.Preset.silver)
+                Text("Sepia").tag(Monochrome.Preset.sepia)
+                if mono.shown == .custom {
+                    Divider()
+                    Text("Custom").tag(Monochrome.Preset.custom)
+                }
+            }
+            VStack(spacing: 10) {
+                AdjustmentSlider(name: "Red", value: \.monochrome.redPercent, range: -100...200, standard: style.redPercent, editor: editor)
+                AdjustmentSlider(name: "Green", value: \.monochrome.greenPercent, range: -100...200, standard: style.greenPercent, editor: editor)
+                AdjustmentSlider(name: "Blue", value: \.monochrome.bluePercent, range: -100...200, standard: style.bluePercent, editor: editor)
+                AdjustmentSlider(name: "Contrast", value: \.monochrome.contrast, standard: style.contrast, editor: editor)
+            }
+            VStack(spacing: 10) {
+                AdjustmentSlider(name: "Tint", value: \.monochrome.tintIntensity, range: 0...100, standard: style.tintIntensity, editor: editor)
+                AdjustmentSlider(name: "Tint Hue", value: \.monochrome.hueDegrees, range: 0...360, unit: "degrees", standard: style.hueDegrees, symbol: "°", editor: editor)
+                    .disabled(mono.tintIntensity == 0)
+            }
+        }
+    }
+
+    @ViewBuilder var vignette: some View {
+        let isOn = editor.state.vignette.enabled
+        Toggle("Vignette", isOn: .init(get: { isOn }, set: { editor.turnVignette(on: $0) }))
+        if isOn {
+            VStack(spacing: 10) {
+                AdjustmentSlider(name: "Strength", value: \.vignette.intensity, editor: editor)
+                AdjustmentSlider(name: "Radius", value: \.vignette.radius, range: 0...100, standard: 50, editor: editor)
+                AdjustmentSlider(name: "Softness", value: \.vignette.falloff, range: 0...100, standard: 50, editor: editor)
+            }
+        }
     }
 }
 
