@@ -35,8 +35,9 @@ final class Renderer: Sendable {
     }
 
     /// Renders now, so later edits do not repeat the decoding and scaling.
-    /// Skip the wait only for a step whose result goes straight into another bake.
-    func bake(_ image: CIImage, format: MTLPixelFormat = .rgba16Float, waits: Bool = true) -> CIImage {
+    /// Skip the wait only for a step whose result goes straight into another bake that is not `precise`.
+    /// `precise` works in 32-bit, on the export context's own queue. `SubjectMask.refine` needs it.
+    func bake(_ image: CIImage, format: MTLPixelFormat = .rgba16Float, waits: Bool = true, precise: Bool = false) -> CIImage {
         let extent = image.extent.integral
         // The largest texture Metal allows. Wider panoramas stay undecoded: slower, but they work.
         guard max(extent.width, extent.height) <= 16384 else { return image }
@@ -47,7 +48,7 @@ final class Renderer: Sendable {
         // Wait for the GPU: the export context uses another queue and could otherwise read a half-drawn texture.
         let destination = CIRenderDestination(mtlTexture: texture, commandBuffer: nil)
         destination.colorSpace = Self.workingSpace
-        guard let task = try? (Self.isBackground ? background : preview).startTask(toRender: image, from: extent, to: destination, at: .zero),
+        guard let task = try? (precise ? export : Self.isBackground ? background : preview).startTask(toRender: image, from: extent, to: destination, at: .zero),
               !waits || (try? task.waitUntilCompleted()) != nil else { return image }
         return CIImage(mtlTexture: texture, options: [.colorSpace: Self.workingSpace]) ?? image
     }
@@ -102,7 +103,7 @@ final class Renderer: Sendable {
         let state = state.withoutFinish
         var image = sharp(photo, state, size: size, cacheBefore: cacheBefore)
         let blur = state.lensBlur
-        guard blur.isActive, let amounts = photo.blurAmounts(blur, in: image.extent) else { return image }
+        guard blur.isActive, let amounts = photo.blurAmounts(blur, in: image.extent, isDragging: isDragging) else { return image }
         // Needed twice below: to blur, and for the parts that stay sharp.
         if isDragging, size != .full { image = bake(image, waits: false) }
         let layers = photo.blurLayers(state, samples: isDragging ? 48 : 192) {

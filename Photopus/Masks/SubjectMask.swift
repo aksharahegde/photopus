@@ -44,7 +44,7 @@ final class SubjectMask: Sendable {
         guard let picture = Renderer.shared.export.createCGImage(guide, from: guide.extent, format: .RGBA8, colorSpace: CGColorSpace(name: CGColorSpace.sRGB)!),
               let result = try? await ImageRequestHandler(picture).perform(GenerateForegroundInstanceMaskRequest()), !result.allInstances.isEmpty,
               var all = Self.version(result, result.allInstances) else { return false }
-        all.preview = Renderer.shared.bake(Self.refine(all.small, guide: guide), format: .r16Float)
+        all.preview = Renderer.shared.bake(Self.refine(all.small, guide: guide), format: .r16Float, precise: true)
         let single = result.allInstances.count > 1 ? result.allInstances.compactMap { Self.version(result, [$0]) } : []
         found.withLock { $0 = Found(all: all, single: single, focus: Self.middle(of: all)) }
         return true
@@ -86,7 +86,7 @@ final class SubjectMask: Sendable {
         guard let mask = found.withLock({ instance < 0 ? $0?.all : $0?.single[instance] }) else { return nil }
         if let ready = fullSize ? mask.full : mask.preview { return ready }
         // Not inside the lock: the canvas asks `isFound` meanwhile.
-        let new = Renderer.shared.bake(Self.refine(mask.small, guide: photo.plain(fullSize: fullSize)), format: .r16Float)
+        let new = Renderer.shared.bake(Self.refine(mask.small, guide: photo.plain(fullSize: fullSize)), format: .r16Float, precise: true)
         let part: WritableKeyPath<Version, CIImage?> = fullSize ? \.full : \.preview
         return found.withLock { found in
             if instance < 0 { found?.all[keyPath: part] = new } else { found?.single[instance][keyPath: part] = new }
@@ -104,6 +104,7 @@ final class SubjectMask: Sendable {
     /// Moves the mask's edge onto the photo's. Clamping between a shrunk and a grown copy keeps
     /// solid areas solid. Values were chosen by testing: see docs/research.md, "Subject masks".
     /// `lock` is how far the edge may move, in pixels of the small mask. Lens blur uses this for depth too.
+    /// Bake the result with `precise`: in 16-bit, `CIGuidedFilter` leaves squares in smooth skies and water.
     static func refine(_ small: CIImage, guide: CIImage, lock: Double = 6, soften: Double = 1) -> CIImage {
         let extent = guide.extent
         func enlarge(_ image: CIImage) -> CIImage {

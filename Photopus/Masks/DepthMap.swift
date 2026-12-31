@@ -88,7 +88,7 @@ final class DepthMap: Sendable {
         guard let found else { return nil }
         return picture.withLock { picture in
             if let picture { return picture }
-            let new = Renderer.shared.bake(Kernels.depthView(SubjectMask.refine(found.small, guide: found.guide, lock: 3, soften: 0.7)))
+            let new = Renderer.shared.bake(Kernels.depthView(SubjectMask.refine(found.small, guide: found.guide, lock: 3, soften: 0.7)), precise: true)
             picture = new
             return new
         }

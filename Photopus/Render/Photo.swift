@@ -61,7 +61,7 @@ final class Photo: Sendable {
     let brush = BrushMasks()
     let depth = DepthMap()
     /// Only the latest: moving the focus makes new ones.
-    let blurCache = Mutex<(BlurKey, BlurAmounts)?>(nil)
+    let blurCache = Mutex<(BlurKey, isPrecise: Bool, BlurAmounts)?>(nil)
     let layersCache = Mutex<(LayersKey, BlurLayers)?>(nil)
 
     enum RenderSize {

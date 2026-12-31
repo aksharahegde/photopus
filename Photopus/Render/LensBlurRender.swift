@@ -55,21 +55,22 @@ extension Photo {
 
     struct BlurKey: Equatable { var focus: CGPoint, falloff: Double, subject: Int? }
 
-    func blurAmounts(_ blur: LensBlur, in extent: CGRect) -> BlurAmounts? {
+    /// `isDragging` saves 3 ms with less exact edges, which are replaced when the drag ends.
+    func blurAmounts(_ blur: LensBlur, in extent: CGRect, isDragging: Bool = false) -> BlurAmounts? {
         guard blur.mode == .auto else { return blur.shapeAmounts(in: extent) }
         guard let depth = depth.found else { return nil }
         let subject = subject.instance(at: blur.focusPoint), key = BlurKey(focus: blur.focusPoint, falloff: blur.falloff, subject: subject)
         var amounts = blurCache.withLock { cached in
-            if let (old, amounts) = cached, old == key { return amounts }
-            let new = Self.amounts(depth, blur, subject: subject.flatMap { self.subject.small($0) })
-            cached = (key, new)
+            if let (old, isPrecise, amounts) = cached, old == key, isPrecise || isDragging { return amounts }
+            let new = Self.amounts(depth, blur, subject: subject.flatMap { self.subject.small($0) }, precise: !isDragging)
+            cached = (key, !isDragging, new)
             return new
         }
         amounts.subject = subject.flatMap { self.subject.image(for: self, instance: $0, fullSize: max(extent.width, extent.height) > Self.proxyLongEdge) }
         return amounts
     }
 
-    private static func amounts(_ found: DepthMap.Found, _ blur: LensBlur, subject: CIImage?) -> BlurAmounts {
+    private static func amounts(_ found: DepthMap.Found, _ blur: LensBlur, subject: CIImage?, precise: Bool) -> BlurAmounts {
         let focus = found.depth(at: blur.focusPoint), zone: Float = 0.06, falloff = Float(0.05 + 0.8 * blur.falloff / 100)
         var depth = found.small
         let extent = depth.extent
@@ -85,7 +86,8 @@ extension Photo {
         let both = Renderer.shared.bake(Kernels.blurAmounts(depth, focus, zone, falloff), waits: false)
         let closed = morph(morph(Kernels.blurTotal(both), "CIMorphologyMaximum", 3), "CIMorphologyMinimum", 3)
         func finish(_ image: CIImage) -> CIImage {
-            Renderer.shared.bake(SubjectMask.refine(Renderer.shared.bake(image, format: .r16Float, waits: false), guide: found.guide, lock: 3, soften: 0.7), format: .r16Float)
+            // A precise bake uses another queue, so what it reads has to be finished.
+            Renderer.shared.bake(SubjectMask.refine(Renderer.shared.bake(image, format: .r16Float, waits: precise), guide: found.guide, lock: 3, soften: 0.7), format: .r16Float, precise: precise)
         }
         return BlurAmounts(near: focus + zone < 1 ? finish(both) : nil, far: finish(Kernels.blurFarClosed(both, closed)))
     }
