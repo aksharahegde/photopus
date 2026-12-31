@@ -537,6 +537,18 @@ For Release timings add `-configuration Release ENABLE_TESTABILITY=YES ENABLE_HA
 
 ---
 
+## Phase 21: Auto learns your taste in its local edits
+
+**Goal:** Taste covers Auto's Subject, Background, Sky, Water and Land edits, not just the whole-photo sliders.
+
+**Detailed plan:** [phases/phase-21.md](phases/phase-21.md)
+
+- [x] Each sample keeps how far you moved each of Auto's local edits; old Taste files still open.
+- [x] The next Auto nudges its edit of the same name, shrunk by how many similar photos had it.
+- [x] Simulated taste on the test photos: the portrait's background gets +0.15 of +0.3, landscape skies +3 of +6; nothing crosses over.
+
+---
+
 ## Risks
 
 | Risk | Phase | Early sign | Fallback |

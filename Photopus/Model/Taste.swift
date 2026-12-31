@@ -9,6 +9,8 @@ struct Taste: Codable, Equatable, Sendable {
         var photo: String
         var features: [Double]
         var offset: LayerAdjustment
+        /// The same for each of Auto's local edits you kept, by its mask's name. Nil in files from before Phase 21.
+        var local: [String: LayerAdjustment]?
     }
     var samples: [Sample] = []
 
@@ -54,6 +56,8 @@ struct Taste: Codable, Equatable, Sendable {
         /// The nudge Auto added, and the unshrunk mean it came from.
         var nudge: Estimate
         var generation: Int
+        /// What Auto sets on a fresh photo in each local edit `key` names.
+        var autoEdits: [String: LayerAdjustment] = [:]
     }
 
     struct Estimate: Sendable, Equatable {
@@ -61,6 +65,45 @@ struct Taste: Codable, Equatable, Sendable {
         var nudge = LayerAdjustment()
         /// What the similar photos say, before shrinking.
         var mean = LayerAdjustment()
+        /// The same for Auto's local edits, by `key`.
+        var localNudge: [String: LayerAdjustment] = [:], localMean: [String: LayerAdjustment] = [:]
+    }
+
+    /// Auto's local edits that mean the same on every photo. A Face edit's place is the photo's own.
+    /// Fixed names, not the titles shown, which may change.
+    static func key(_ edit: LocalEdit) -> String? {
+        guard edit.isAuto == true else { return nil }
+        return switch edit.mask {
+        case .subject: "subject"
+        case .background: "background"
+        case .sky: "sky"
+        case .water: "water"
+        case .land: "land"
+        default: nil
+        }
+    }
+
+    /// Auto's local edits as a fresh Auto makes them, by `key`.
+    static func autoEdits(_ s: EditDocumentState) -> [String: LayerAdjustment] {
+        Dictionary(s.localEdits.compactMap { e in key(e).map { ($0, e.adjustments) } }) { a, _ in a }
+    }
+
+    /// How far you moved each of Auto's local edits that is still Auto's and on. Opacity scales what it does, so it
+    /// scales what is learned; a deleted, hidden (or faded to nothing) or reshaped edit (no longer Auto's) says nothing.
+    /// Nil when there is nothing, to keep the file small.
+    static func localOffsets(kept: [LocalEdit], base: Base) -> [String: LayerAdjustment]? {
+        var offsets: [String: LayerAdjustment] = [:]
+        for edit in kept where edit.isEnabled && edit.opacity >= 0.05 {
+            // Only the first, as Auto only rewrites the first.
+            guard let key = key(edit), offsets[key] == nil, let auto = base.autoEdits[key] else { continue }
+            var o = LayerAdjustment()
+            for (slider, _) in sliders {
+                let nudge = base.nudge.localNudge[key]?[keyPath: slider] ?? 0, mean = base.nudge.localMean[key]?[keyPath: slider] ?? 0
+                o[keyPath: slider] = edit.adjustments[keyPath: slider] * edit.opacity - auto[keyPath: slider] - nudge + mean
+            }
+            offsets[key] = o
+        }
+        return offsets.isEmpty ? nil : offsets
     }
 
     /// How far you ended up from Auto, on the sliders that were free before it. Keeping a nudge as it is
@@ -82,13 +125,24 @@ struct Taste: Codable, Equatable, Sendable {
             .filter { $0.distance < 1 }.sorted { $0.distance < $1.distance }.prefix(Self.neighbours)
         var e = Estimate()
         guard !near.isEmpty else { return e }
-        let weights = near.map { 1 / (1 + $0.distance) }, total = weights.reduce(0, +), n = Double(near.count), shrink = n / (n + Self.doubt)
-        for (slider, limit) in Self.sliders {
-            let mean = zip(near, weights).reduce(0) { $0 + $1.0.sample.offset[keyPath: slider] * $1.1 } / total
-            guard mean.isFinite else { continue }
-            let step = slider == \LayerAdjustment.exposure ? 100.0 : 10
-            func limited(_ v: Double) -> Double { (min(max(v, -limit), limit) * step).rounded() / step }
-            (e.mean[keyPath: slider], e.nudge[keyPath: slider]) = (limited(mean), limited(mean * shrink))
+        let weights = near.map { 1 / (1 + $0.distance) }
+        /// Shrunk by how many photos say something about it, so a local edit few photos had moves less.
+        func average(_ offsets: [(LayerAdjustment, Double)]) -> (nudge: LayerAdjustment, mean: LayerAdjustment) {
+            var r = (nudge: LayerAdjustment(), mean: LayerAdjustment())
+            let total = offsets.reduce(0) { $0 + $1.1 }, n = Double(offsets.count), shrink = n / (n + Self.doubt)
+            for (slider, limit) in Self.sliders {
+                let mean = offsets.reduce(0) { $0 + $1.0[keyPath: slider] * $1.1 } / total
+                guard mean.isFinite else { continue }
+                let step = slider == \LayerAdjustment.exposure ? 100.0 : 10
+                func limited(_ v: Double) -> Double { (min(max(v, -limit), limit) * step).rounded() / step }
+                (r.mean[keyPath: slider], r.nudge[keyPath: slider]) = (limited(mean), limited(mean * shrink))
+            }
+            return r
+        }
+        (e.nudge, e.mean) = average(zip(near, weights).map { ($0.sample.offset, $1) })
+        for key in Set(near.flatMap { $0.sample.local?.keys.map { $0 } ?? [] }) {
+            let offsets = zip(near, weights).compactMap { n, w in n.sample.local?[key].map { ($0, w) } }
+            (e.localNudge[key], e.localMean[key]) = average(offsets)
         }
         return e
     }
