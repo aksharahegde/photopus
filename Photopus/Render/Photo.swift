@@ -6,10 +6,35 @@ import UniformTypeIdentifiers
 enum PhotoError: Error, Equatable {
     case unsupported
     case damaged
+    case tooLarge
+
+    var text: String {
+        switch self {
+        case .unsupported: "Photopus doesn’t support this file type."
+        case .tooLarge: "Photopus can open photos of up to 500 megapixels."
+        case .damaged: "The file may be damaged or missing."
+        }
+    }
 }
 
 /// An opened photo. The original file is only ever read.
 final class Photo: Sendable {
+    /// Checked before decoding: a file of 400 KB can claim billions of pixels and use up all memory.
+    static let mostPixels: CGFloat = 500_000_000
+    private static let mostBytes = 4_000_000_000
+
+    /// What people keep photos in. macOS reads many more formats, some of them old and rarely looked after,
+    /// and a damaged or malicious file could use any of them, whatever its name says.
+    private static let formats: Set<String> = {
+        let known: Set = ["public.jpeg", "public.png", "public.tiff", "com.compuserve.gif", "com.microsoft.bmp", "org.webmproject.webp", "public.heic", "public.heics", "public.heif",
+                          "public.avci", "public.avif", "public.avis", "public.jpeg-2000", "public.jpeg-xl", "public.mpo-image", "com.adobe.photoshop-image", "com.ilm.openexr-image"]
+        let readable = CGImageSourceCopyTypeIdentifiers() as? [String] ?? []
+        let allowed = readable.filter { known.contains($0) || UTType($0)?.conforms(to: .rawImage) == true }
+        // For the whole app, once.
+        CGImageSourceSetAllowableTypes(allowed as CFArray)
+        return Set(allowed)
+    }()
+
     /// Long edge of the preview image. Zooming in further switches to the full-size source.
     static let proxyLongEdge: CGFloat = 2560
 
@@ -102,10 +127,12 @@ final class Photo: Sendable {
     private let fullBaked = Mutex<(Version, CIImage)?>(nil)
 
     init(url: URL) throws {
-        guard let type = UTType(filenameExtension: url.pathExtension), type.conforms(to: .image) else {
+        guard let type = UTType(filenameExtension: url.pathExtension), type.conforms(to: .image),
+              Self.formats.contains(type.identifier) || type.conforms(to: .rawImage) else {
             throw PhotoError.unsupported
         }
-        do { data = try Data(contentsOf: url) } catch { throw PhotoError.damaged }
+        guard let data = Data(contentsOfRegularFile: url, atMost: Self.mostBytes) else { throw PhotoError.damaged }
+        self.data = data
         isRAW = type.conforms(to: .rawImage)
 
         if isRAW {
@@ -113,13 +140,17 @@ final class Photo: Sendable {
                 throw PhotoError.unsupported
             }
             size = image.extent.size
+            guard size.width * size.height <= Self.mostPixels else { throw PhotoError.tooLarge }
             isHDR = false
             nonisolated(unsafe) let opened = RAW(filter: raw, temperature: Double(raw.neutralTemperature), tint: Double(raw.neutralTint))
             self.raw = Mutex(opened)
             headroom = 16 // RAW files do not say; the measured value is used.
         } else {
             guard let source = CGImageSourceCreateWithData(data as CFData, nil), CGImageSourceGetCount(source) > 0,
-                  CGImageSourceCreateImageAtIndex(source, 0, nil) != nil,
+                  let header = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
+                  let width = header[kCGImagePropertyPixelWidth] as? Double, let height = header[kCGImagePropertyPixelHeight] as? Double else { throw PhotoError.damaged }
+            guard width * height <= Self.mostPixels else { throw PhotoError.tooLarge }
+            guard CGImageSourceCreateImageAtIndex(source, 0, nil) != nil,
                   let image = CIImage(data: data, options: [.applyOrientationProperty: true, .expandToHDR: true]), !image.extent.isEmpty, !image.extent.isInfinite else {
                 throw PhotoError.damaged
             }

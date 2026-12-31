@@ -222,8 +222,9 @@ struct ExportEditorTests {
         let place = try Place(Fixtures.hdr), editor = await place.open(), url = place.folder.appending(path: "out.jpg")
         try Data("old".utf8).write(to: url)
         editor.showsExport = true
-        let running = Task { await editor.export(to: url) }
-        while !editor.isExporting { await Task.yield() }
+        // Starts at once, so the export cannot be finished before it is cancelled.
+        let running = Task.immediate { await editor.export(to: url) }
+        #expect(editor.isExporting)
         #expect(Editor.exports.count >= 1)
         editor.cancelExport()
         #expect(!editor.isExporting && !editor.showsExport)

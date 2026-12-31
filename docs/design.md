@@ -482,6 +482,7 @@ Use an alert only when the user must make a choice or something failed. Say what
 | Situation | Title | Text | Buttons |
 |---|---|---|---|
 | Unsupported file | "IMG_2041.xyz" can't be opened. | Photopus doesn't support this file type. | OK |
+| Photo too large | "IMG_2041.jpg" can't be opened. | Photopus can open photos of up to 500 megapixels. | OK |
 | Damaged file | "IMG_2041.jpg" can't be opened. | The file may be damaged. | OK |
 | Edits belong to a different photo | These edits were made for a different version of this photo. | Applying them may give unexpected results. | Start Fresh (default), Apply Anyway |
 | Edits from a newer app | These edits were made with a newer version of Photopus. | Update Photopus to change them. Your edits have not been changed. | OK |

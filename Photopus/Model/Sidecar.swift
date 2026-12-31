@@ -18,6 +18,9 @@ struct Sidecar: Sendable {
     /// One queue for the whole app, so saves finish in order and quitting can wait for them.
     private static let queue = DispatchQueue(label: "Photopus.sidecar", qos: .utility)
 
+    /// 300 brush strokes take about 1 MB.
+    static let mostBytes = 50_000_000
+
     let fingerprint: String
     let photo: URL
     let beside: URL
@@ -51,11 +54,12 @@ struct Sidecar: Sendable {
     func load() -> Found {
         struct Version: Decodable { var schemaVersion: Int }
         guard let current else { return .nothing }
-        guard let data = try? Data(contentsOf: current),
+        // A link to a device or pipe would never end.
+        guard let data = Data(contentsOfRegularFile: current, atMost: Self.mostBytes),
               let version = try? JSONDecoder().decode(Version.self, from: data) else { return .damaged }
         guard version.schemaVersion <= EditDocumentState.currentSchemaVersion else { return .newer }
-        guard let state = try? JSONDecoder().decode(EditDocumentState.self, from: data) else { return .damaged }
-        return state.source?.fingerprint == fingerprint ? .edits(state) : .otherPhoto(state)
+        guard let state = try? JSONDecoder().decode(EditDocumentState.self, from: data), state.localEdits.count <= EditDocumentState.mostEdits else { return .damaged }
+        return state.source?.fingerprint == fingerprint ? .edits(state.checked) : .otherPhoto(state.checked)
     }
 
     /// Saves in the background. `failed` runs only if neither place can be written.
@@ -92,4 +96,13 @@ struct Sidecar: Sendable {
     }
 
     static func waitForSaves() { queue.sync {} }
+}
+
+extension Data {
+    /// Nil unless this is a normal file of a sensible size.
+    init?(contentsOfRegularFile url: URL, atMost bytes: Int) {
+        guard let values = try? url.resolvingSymlinksInPath().resourceValues(forKeys: [.isRegularFileKey, .fileSizeKey]),
+              values.isRegularFile == true, let size = values.fileSize, size <= bytes, let data = try? Data(contentsOf: url) else { return nil }
+        self = data
+    }
 }

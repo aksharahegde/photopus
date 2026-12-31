@@ -160,7 +160,7 @@ final class Editor {
         } catch {
             self.url = nil
             notice = Notice(title: "“\(url.lastPathComponent)” can’t be opened.",
-                            text: error as? PhotoError == .unsupported ? "Photopus doesn’t support this file type." : "The file may be damaged or missing.")
+                            text: ((error as? PhotoError) ?? .damaged).text)
         }
     }
 

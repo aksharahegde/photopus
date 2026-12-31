@@ -122,3 +122,79 @@ struct Crop: Codable, Equatable, Sendable {
     var rotationDegrees = 0.0
     var aspectRatioPreset: String?
 }
+
+// MARK: Values from files
+
+/// An edits file can come from someone else, along with a photo. Extreme numbers could crash the app or freeze the
+/// graphics chip, so everything is brought back to what the app itself can make. `Crop.checked` does the crop.
+extension EditDocumentState {
+    /// Far more than anyone needs. Beyond this, drawing would fail.
+    static let mostEdits = 1000
+
+    var checked: EditDocumentState {
+        var s = self, ids = Set<UUID>()
+        s.globalAdjustments = globalAdjustments.checked
+        s.localEdits = localEdits.map { edit in
+            var e = edit
+            if !ids.insert(e.id).inserted { e.id = UUID() }
+            e.name = String(e.name.prefix(1000))
+            (e.opacity, e.mask, e.adjustments) = (e.opacity.limited(0...1), e.mask.checked, e.adjustments.checked)
+            return e
+        }
+        s.lensBlur.intensity = lensBlur.intensity.limited(0...100)
+        s.lensBlur.falloff = lensBlur.falloff.limited(0...100)
+        s.lensBlur.highlightBoost = lensBlur.highlightBoost.limited(0...100)
+        s.lensBlur.focusPoint = lensBlur.focusPoint.checked
+        s.lensBlur.manualGeometry = lensBlur.manualGeometry?.checked
+        for weight in [\Monochrome.redWeight, \.greenWeight, \.blueWeight] { s.monochrome[keyPath: weight] = monochrome[keyPath: weight].limited(-1...2) }
+        s.monochrome.contrast = monochrome.contrast.limited(-100...100)
+        s.monochrome.tintHue = monochrome.tintHue.limited(0...1)
+        s.monochrome.tintIntensity = monochrome.tintIntensity.limited(0...100)
+        s.vignette.intensity = vignette.intensity.limited(-100...100)
+        s.vignette.radius = vignette.radius.limited(0...100)
+        s.vignette.falloff = vignette.falloff.limited(0...100)
+        s.vignette.centerOffset = vignette.centerOffset.checked
+        return s
+    }
+}
+
+private extension BinaryFloatingPoint {
+    func limited(_ range: ClosedRange<Self>) -> Self { isFinite ? min(max(self, range.lowerBound), range.upperBound) : range.lowerBound }
+}
+
+private extension CGPoint {
+    /// Points may lie outside the photo, but not absurdly far.
+    var checked: CGPoint { CGPoint(x: x.limited(-100...100), y: y.limited(-100...100)) }
+}
+
+private extension LayerAdjustment {
+    var checked: LayerAdjustment {
+        var a = self
+        a.exposure = exposure.limited(-5...5)
+        a.sharpening = sharpening.limited(0...100)
+        for value in [\Self.contrast, \.highlights, \.shadows, \.whites, \.blacks, \.temperature, \.tint, \.saturation, \.vibrance, \.clarity] {
+            a[keyPath: value] = self[keyPath: value].limited(-100...100)
+        }
+        for wheel in [\Self.shadowGrade, \.midtoneGrade, \.highlightGrade] {
+            let g = self[keyPath: wheel]
+            a[keyPath: wheel] = ToneGrade(hue: g.hue.limited(0...1), saturation: g.saturation.limited(0...1), luminance: g.luminance.limited(-100...100))
+        }
+        return a
+    }
+}
+
+private extension Mask {
+    var checked: Mask {
+        switch self {
+        case .subject, .background: self
+        case .brush(let strokes):
+            .brush(strokes: strokes.map {
+                BrushStroke(points: $0.points.map(\.checked), size: $0.size.limited(0...100), hardness: $0.hardness.limited(0...1), opacity: $0.opacity.limited(0...1), mode: $0.mode)
+            })
+        case .linearGradient(let start, let end, let feather): .linearGradient(start: start.checked, end: end.checked, feather: feather.limited(0...1))
+        case .radialGradient(let center, let radii, let rotation, let feather, let inverted):
+            .radialGradient(center: center.checked, radii: CGSize(width: radii.width.limited(0...100), height: radii.height.limited(0...100)),
+                            rotation: rotation.limited(-1e6...1e6), feather: feather.limited(0...1), inverted: inverted)
+        }
+    }
+}

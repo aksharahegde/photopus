@@ -31,7 +31,9 @@ extension Crop {
         guard [r.minX, r.minY, r.width, r.height, rotationDegrees].allSatisfy(\.isFinite), r.width > 0, r.height > 0, abs(rotationDegrees) <= 45,
               rect(in: photo).width >= 1, rect(in: photo).height >= 1,
               Self.contains(rect(in: photo), rotationDegrees, photo, tolerance: 1) else { return Crop() }
-        return self
+        var crop = self
+        if let preset = aspectRatioPreset { crop.aspectRatioPreset = Self.ratio(preset, photo).map { (0.001...1000).contains($0) } == true ? preset : nil }
+        return crop
     }
 
     /// 64 pixels, or the short side of a smaller photo.
