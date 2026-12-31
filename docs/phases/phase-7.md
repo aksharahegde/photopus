@@ -46,7 +46,7 @@ This is the working checklist. [plan.md](../plan.md) keeps the summary, [design.
 ### Step 1. Crop in the render graph
 - [x] Turn, then cut, after black & white and before vignette, as in PRD §6.
 - [x] Bicubic resampling when turned. No resampling at all when only cropped.
-- [ ] Changed, see Results: turn and canvas zoom happen in one step, so the picture is only resampled once.
+- [x] Changed, see Results: turn and canvas zoom happen in one step, so the picture is only resampled once.
 - [x] Repeat the photo's edge before turning, so no half-transparent pixels appear at the border.
 - [x] Round the final size to whole pixels, in one place, for canvas and export.
 - [x] A broken crop in a saved file (empty, outside the photo, not a number) becomes the whole photo, not a crash.

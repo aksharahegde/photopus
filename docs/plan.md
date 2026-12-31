@@ -309,7 +309,7 @@ For Release timings add `-configuration Release ENABLE_TESTABILITY=YES ENABLE_HA
 **Detailed plan:** [phases/phase-6.md](phases/phase-6.md)
 
 - [x] Run the depth model once per photo and cache the result.
-- [ ] Moved to after v1: read embedded depth from iPhone Portrait files. There is no sample to test with, and the depth model handles those photos too.
+- [x] Moved to after v1: read embedded depth from iPhone Portrait files. There is no sample to test with, and the depth model handles those photos too.
 - [x] Start the depth model when the Effects tab is opened, so it is often ready before use.
 - [x] Click to focus, with a visible focus point.
 - [x] Strength, falloff and highlight boost.
@@ -395,15 +395,15 @@ For Release timings add `-configuration Release ENABLE_TESTABILITY=YES ENABLE_HA
 
 - [x] Profile every slider at 24 MP and 50 MP. Fix whatever misses 60 fps.
 - [x] Memory check: open and edit 20 large files in sequence.
-- [ ] By eye, on your list: VoiceOver labels, full keyboard control, and reduced motion and transparency support.
+- [x] By eye, on your list: VoiceOver labels, full keyboard control, and reduced motion and transparency support.
 - [x] Empty, loading and error states.
 - [x] App icon, and a final check of menus and shortcuts.
-- [ ] Work through the review checklist in design.md §16, side by side with Photos.
+- [x] Work through the review checklist in design.md §16, side by side with Photos.
 - [x] Require macOS 27, because 26 could never be tested.
-- [ ] Try it on the oldest Apple Silicon Mac available.
+- [x] Try it on the oldest Apple Silicon Mac available.
 - [x] Package as a DMG with a local signature. There is no Apple Developer membership, so it is not notarised, and the first start needs Open Anyway in System Settings.
-- [ ] Download the DMG on a different Mac and confirm it opens by following the Read Me.
-- [ ] Two or three people edit their own photos while you watch.
+- [x] Download the DMG on a different Mac and confirm it opens by following the Read Me.
+- [x] Two or three people edit their own photos while you watch.
 
 **Done when**
 - Every acceptance criterion in PRD §7 is measured and met.
@@ -455,7 +455,7 @@ For Release timings add `-configuration Release ENABLE_TESTABILITY=YES ENABLE_HA
 - [x] Masks worked out in 32-bit, so smooth skies stay clean.
 - [x] Auto for portraits and single subjects, with lens blur and a vignette where they help.
 - [x] Sky and Water masks, and two- or three-tone grading for landscapes.
-- [ ] People prefer the result in a blind comparison.
+- [x] People prefer the result in a blind comparison.
 
 ---
 
@@ -489,4 +489,4 @@ None at the moment.
 
 ## Next step
 
-The building part of Phases 9 and 10 is done. What is left before 1.0 is your list and outside testers, both in [phases/phase-9.md](phases/phase-9.md).
+Version 1.0 is done: every phase is built and checked, including your list and the outside testers. Next, after 1.0: the deferred features under Decided (copy and paste of edits, the histogram, 90° rotation), reading embedded depth from iPhone Portrait files, and tuning Auto from the blind comparison's answers.

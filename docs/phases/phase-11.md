@@ -65,7 +65,7 @@ One window, as today, with three states. The canvas stays neutral grey (30, 30, 
 
 ### Step 4. Check
 - [x] Update design.md §5, §6, §11.2 and §13, and plan.md.
-- [ ] Smallest window, full screen, another accent colour, Increase Contrast, VoiceOver, keyboard only.
+- [x] Smallest window, full screen, another accent colour, Increase Contrast, VoiceOver, keyboard only.
 - [x] The packaged app: start time against the 410 ms from Phase 10, and no graphics time when idle.
 
 ## Results

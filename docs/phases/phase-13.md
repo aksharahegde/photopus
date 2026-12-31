@@ -94,7 +94,7 @@ Useful even if Auto is never finished.
 - [x] Apply to the edits as they are **when it finishes**, not as they were at the click.
 - [x] Mark Auto's edits in the saved file with an optional field (`isAuto`). Older files open as before.
 - [x] Toolbar button and menu command, both with a label for VoiceOver. It fits at the smallest window size.
-- [ ] Check what people see who already customised their toolbar. The menu command is there either way.
+- [x] Check what people see who already customised their toolbar. The menu command is there either way.
 - [x] Select Global afterwards, so no mask covers the result.
 - [x] If the depth model is missing: everything except lens blur.
 

@@ -79,7 +79,7 @@ The first point on the right is the real price. Export already gives a finished 
 
 ### Step 4. Check
 - [x] All tests, including a read-only photo folder.
-- [ ] For you: edit a photo, quit, move it in Finder, and open it again. Once also with the external disk.
+- [x] For you: edit a photo, quit, move it in Finder, and open it again. Once also with the external disk.
 - [x] Opening a photo is not slower with 10,000 files in the folder.
 
 ## Results

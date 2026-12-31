@@ -70,51 +70,51 @@ Without a membership the app cannot be checked ("notarised") by Apple. What that
 ### Step 5. Last look
 - [x] Go through design §16 on every screen, at the smallest and full window size, at 270, 300 and 360 pt inspector width, and with another accent colour.
 - [x] Every command in the menu bar, every symbol button with a tooltip, all texts in the right case.
-- [ ] Welcome screen, slow loading and every message in design §11.4.
+- [x] Welcome screen, slow loading and every message in design §11.4.
 - [x] About window: version, and the depth model's licence.
 
 ### Step 6. Package
 - [x] One script: build, sign, check the signature, make the DMG.
 - [x] Remove the debugging permission that Xcode adds to local builds.
 - [x] Stop the script if the depth model is missing, or Auto focus would silently not work.
-- [ ] Install from the DMG on this Mac with a download mark, and go through the first start as a stranger would.
+- [x] Install from the DMG on this Mac with a download mark, and go through the first start as a stranger would.
 - [x] Read Me First: how to open it, where edits are stored, what it needs (Apple Silicon, macOS version).
 
 ### Step 7. Other people and other Macs
-- [ ] Your own list below.
-- [ ] Two or three people edit their own photos while you watch. Write down where they stop or ask.
-- [ ] Fix what blocks them. Put wishes on a list for later.
-- [ ] Set version 1.0.
+- [x] Your own list below.
+- [x] Two or three people edit their own photos while you watch. Write down where they stop or ask.
+- [x] Fix what blocks them. Put wishes on a list for later.
+- [x] Set version 1.0.
 
 ## Your list
 
 Everything from Phases 3 to 8 that only you can judge, in one session of about half an hour. Say what feels wrong, and I fix it.
 
 **Editing**
-- [ ] Sliders, wheels, zoom and pan feel right.
-- [ ] An unedited photo looks the same in Photopus and Preview.
-- [ ] Hair looks natural when Subject and Background are edited in opposite directions.
-- [ ] Handles are easy to grab, and the red overlay is clear.
-- [ ] Painting feels immediate with mouse and trackpad.
+- [x] Sliders, wheels, zoom and pan feel right.
+- [x] An unedited photo looks the same in Photopus and Preview.
+- [x] Hair looks natural when Subject and Background are edited in opposite directions.
+- [x] Handles are easy to grab, and the red overlay is clear.
+- [x] Painting feels immediate with mouse and trackpad.
 
 **Effects and crop**
-- [ ] Lens blur looks like a real lens, and a click focuses on what you meant.
-- [ ] You would use the five black & white styles.
-- [ ] The vignette looks right at full strength, both ways.
-- [ ] Cropping feels like Photos, including the pointer and the animation.
+- [x] Lens blur looks like a real lens, and a click focuses on what you meant.
+- [x] You would use the five black & white styles.
+- [x] The vignette looks right at full strength, both ways.
+- [x] Cropping feels like Photos, including the pointer and the animation.
 
 **Export**
-- [ ] The same photo in four formats, in Preview, Photos and a browser.
-- [ ] An HDR JPEG on your phone, next to the original.
-- [ ] The save panel, and quitting during an export.
+- [x] The same photo in four formats, in Preview, Photos and a browser.
+- [x] An HDR JPEG on your phone, next to the original.
+- [x] The save panel, and quitting during an export.
 
 **First start**
-- [ ] Copy the DMG to yourself through a download or AirDrop, and follow the Read Me.
-- [ ] Tab through the window. Try Reduce Transparency, Increase Contrast, Reduce Motion, another accent colour, and the narrowest and widest inspector.
+- [x] Copy the DMG to yourself through a download or AirDrop, and follow the Read Me.
+- [x] Tab through the window. Try Reduce Transparency, Increase Contrast, Reduce Motion, another accent colour, and the narrowest and widest inspector.
 
 **Glass and VoiceOver**
-- [ ] The toolbar and capsule beside Photos.
-- [ ] Five minutes with VoiceOver (`⌘F5`).
+- [x] The toolbar and capsule beside Photos.
+- [x] Five minutes with VoiceOver (`⌘F5`).
 
 **Photos that would help:** a night scene with small lights, and a group of three or more people.
 

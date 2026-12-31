@@ -89,7 +89,7 @@ This is the working checklist. [plan.md](../plan.md) keeps the summary, [design.
 - [x] Measure again: one photo, then ten in a row.
 
 ### Step 7. Check and finish
-- [ ] For you: look at one photo in all four formats, in Preview and in a browser, next to the app. The tests only compare the files.
+- [x] For you: look at one photo in all four formats, in Preview and in a browser, next to the app. The tests only compare the files.
 - [x] All tests below pass, together with every earlier test.
 - [x] Idle GPU use is still zero.
 - [x] Update plan.md, prd.md and design.md where something changed.

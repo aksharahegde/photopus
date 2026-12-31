@@ -65,7 +65,7 @@ Each of these could change the design, so they come before any interface work.
 ### Step 8. Check and finish
 - [x] All tests below pass, together with every Phase 2 test.
 - [x] Speed on a 50 MP photo, and idle GPU use.
-- [ ] Go through design §16 for everything built in this phase, beside Photos. Needs your eyes: glass, toolbar and accent colours cannot be captured here.
+- [x] Go through design §16 for everything built in this phase, beside Photos. Needs your eyes: glass, toolbar and accent colours cannot be captured here.
 - [x] Update plan.md, research.md and design.md with results and changes.
 
 ## Tests
