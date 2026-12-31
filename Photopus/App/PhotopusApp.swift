@@ -125,6 +125,9 @@ private struct ImageCommands: View {
         Divider()
         Button("Auto") { editor?.auto() }.disabled(editor?.canAuto != true)
         Button("Auto Crop") { editor?.autoCrop() }.disabled(editor?.canAutoCrop != true)
+        @Bindable var taste = Taste.Memory.shared
+        Toggle("Auto Learns From My Edits", isOn: $taste.isOn)
+        Button("Forget What Auto Learned") { Taste.Memory.shared.forgetAll() }.disabled(Taste.Memory.shared.taste.samples.isEmpty)
         Menu("Add Edit") { AddEditItems(editor: editor, hasShortcut: true) }.disabled(editor?.canEdit != true)
         Button("Reset Selected Edit") { editor?.resetEdit(editor?.selectedID) }
             .disabled(editor?.canEdit != true || editor?.tab != .adjust || editor?.outline.changed(editor?.selectedID).isEmpty != false)

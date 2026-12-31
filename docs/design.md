@@ -539,6 +539,8 @@ Single-letter keys follow Photos where it has one. They are ignored while typing
 | | Crop | `C` | same |
 | | Auto | | same |
 | | Auto Crop | | Crop tab only |
+| | Auto Learns From My Edits | | A tick; on by default, for every window |
+| | Forget What Auto Learned | | Dimmed when there's nothing to forget |
 | | Add Edit ▸ | `B` for Brush | |
 | | Reset Selected Edit | | |
 | | Revert to Original | | same name |

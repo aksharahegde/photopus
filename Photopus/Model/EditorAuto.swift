@@ -22,11 +22,18 @@ extension Editor {
     func applyAuto(_ facts: AutoFacts) {
         guard canEdit, let photo else { return }
         var new = AutoEdit.plan(facts, for: state)
+        // Your taste, from photos like this one, on the sliders nobody had set.
+        let before = state.globalAdjustments, estimate = taste.estimate(for: facts, photo: state.source?.fingerprint ?? "")
+        for (slider, _) in Taste.sliders where Taste.isFree(slider, before: before) {
+            new.globalAdjustments[keyPath: slider] += estimate.nudge[keyPath: slider]
+        }
         // Only a photo nobody has cropped or turned is straightened. A crop of yours stays as it is. Not while the Crop tab
         // is open either, where Cancel would take back the turn and leave the rest.
         if let level = facts.level, new.crop == Crop(), tab != .crop { new.crop = AutoFrame.whole(photo.size, turnedBy: level) }
         guard new != state else { return showNothingToDo() }
-        change("Auto") { $0 = new }
+        // Measured against what Auto does by itself on a fresh photo, so taste doesn't count twice.
+        let base = Taste.Base(facts: facts, auto: AutoEdit.plan(facts, for: EditDocumentState()).globalAdjustments, before: before, nudge: estimate, generation: taste.generation)
+        change("Auto", learningFrom: base) { $0 = new }
         // So the whole result shows, without a mask or handles over it.
         (selection, showsOriginal) = (nil, false)
         findDepth()
