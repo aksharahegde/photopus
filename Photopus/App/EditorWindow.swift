@@ -14,6 +14,7 @@ struct EditorWindow: View {
     var body: some View {
         CanvasView(editor: editor)
             .accessibilityLabel(editor.photo == nil ? "Empty canvas" : "Photo")
+            .overlay { MaskHandles(editor: editor) }
             .overlay { if editor.photo == nil, !editor.isLoading { welcome } }
             .overlay { if isSlow { ProgressView() } }
             .overlay { if isDropTarget { Rectangle().strokeBorder(Color.accentColor, lineWidth: 3) } }

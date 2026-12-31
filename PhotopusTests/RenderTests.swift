@@ -68,7 +68,7 @@ struct OutputTests {
 
     @Test func rollOffLeavesAnUneditedSDRPhotoUntouched() {
         for v in [0.01, 0.18, 0.5, 0.8, 1.0] {
-            let out = RenderGraph.output(Fixtures.color(v, v / 2, v / 3).cropped(to: rect), target: 1, peak: 1).pixels()
+            let out = RenderGraph.output(Fixtures.color(v, v / 2, v / 3).cropped(to: rect), target: 1, peak: .init(highest: 1)).pixels()
             #expect(abs(out[0] - Float(v)) < 0.001 && abs(out[2] - Float(v / 3)) < 0.001)
         }
     }
@@ -77,7 +77,7 @@ struct OutputTests {
     func rollOffKeepsMidtonesAndStaysInRange(_ target: Double, _ peak: Double) {
         var last: Float = 0
         for v in stride(from: 0.02, through: peak * 1.5, by: 0.05) {
-            let out = RenderGraph.output(Fixtures.color(v, v, v).cropped(to: rect), target: target, peak: peak).pixels()[0]
+            let out = RenderGraph.output(Fixtures.color(v, v, v).cropped(to: rect), target: target, peak: .init(highest: peak)).pixels()[0]
             if v <= target / 2 { #expect(abs(out - Float(v)) < 0.001) }
             #expect(out >= last - 0.0005 && out <= Float(target))
             last = out
@@ -87,7 +87,7 @@ struct OutputTests {
     @Test func badPixelsNeverReachTheOutput() {
         let bad = Fixtures.color(0.2, 0.2, 0.2).cropped(to: rect).applyingFilter("CIColorMatrix", parameters: [
             "inputRVector": CIVector(x: -5, y: 0, z: 0, w: 0), "inputGVector": CIVector(x: 0, y: 1e30, z: 0, w: 0)])
-        let out = RenderGraph.output(bad, target: 1, peak: 2).pixels()
+        let out = RenderGraph.output(bad, target: 1, peak: .init(highest: 2)).pixels()
         #expect(out.allSatisfy { $0.isFinite && $0 >= 0 && $0 <= 1 })
     }
 }
@@ -118,14 +118,14 @@ struct PhotoTests {
     func previewMatchesExport(_ url: URL) throws {
         let photo = try Photo(url: url), s = state(photo, .strong)
         let small = photo.size.width > photo.size.height ? CGSize(width: 240, height: 160) : CGSize(width: 160, height: 240)
-        let preview = Renderer.shared.finished(photo, s, fullSize: false, headroom: 1).pixels(fit: small)
-        let export = Renderer.shared.finished(photo, s, fullSize: true, headroom: 1).pixels(fit: small)
+        let drawn = Renderer.shared.finished(photo, s, size: .preview, headroom: 1), preview = drawn.pixels(fit: small)
+        let export = Renderer.shared.finished(photo, s, size: .full, headroom: 1).shrunk(to: drawn.extent).pixels(fit: small)
         // Compared as the eye sees it, not as linear light.
         let errors = zip(preview, export).map { abs(pow(max($0, 0), 1 / 2.2) - pow(max($1, 0), 1 / 2.2)) }.sorted()
         let mean = errors.reduce(0, +) / Float(errors.count), p99 = errors[errors.count * 99 / 100]
         print("match \(url.lastPathComponent): mean \(mean), 99% \(p99)")
-        #expect(mean < 0.01)
-        #expect(p99 < 0.04)
+        #expect(mean < 0.005)
+        #expect(p99 < 0.025)
     }
 
     @Test(arguments: sample)
@@ -136,7 +136,7 @@ struct PhotoTests {
         for headroom in [1.0, 2.5] {
             var s = state(photo, hard)
             s.dynamicRange = .hdr
-            let values = Renderer.shared.finished(photo, s, fullSize: false, headroom: headroom).pixels()
+            let values = Renderer.shared.finished(photo, s, size: .preview, headroom: headroom).pixels()
             let inRange = values.allSatisfy { $0.isFinite && $0 >= 0 && $0 <= Float(headroom) + 0.002 }
             #expect(inRange)
         }
@@ -173,8 +173,8 @@ struct PhotoTests {
         let tiff = Fixtures.folder.appending(path: "graded.tiff"), jpeg = Fixtures.folder.appending(path: "graded.jpg")
         try Renderer.shared.exportTIFF(photo, s, to: tiff)
         try Renderer.shared.exportJPEG(photo, s, to: jpeg)
-        let sdr = Renderer.shared.finished(photo, s, fullSize: true, headroom: 1).pixels(fit: size)
-        let hdr = Renderer.shared.finished(photo, s, fullSize: true, headroom: nil).pixels(fit: size)
+        let sdr = Renderer.shared.finished(photo, s, size: .full, headroom: 1).pixels(fit: size)
+        let hdr = Renderer.shared.finished(photo, s, size: .full, headroom: nil).pixels(fit: size)
         for (name, file, expected) in [("tiff", CIImage(contentsOf: tiff), sdr), ("jpeg", CIImage(contentsOf: jpeg), sdr),
                                        ("hdr jpeg", CIImage(contentsOf: jpeg, options: [.expandToHDR: true]), hdr)] {
             let difference = largestDifference(try #require(file).pixels(fit: size), expected)

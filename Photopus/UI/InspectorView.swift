@@ -3,21 +3,52 @@ import SwiftUI
 struct InspectorView: View {
     let editor: Editor
 
+    @AppStorage("section.edits") private var edits = true
+    @AppStorage("section.mask") private var maskOptions = true
     @AppStorage("section.light") private var light = true
     @AppStorage("section.color") private var color = true
     @AppStorage("section.grading") private var grading = false
     @AppStorage("section.detail") private var detail = false
 
     var body: some View {
+        let selected = editor.selectedID
         Form {
+            Section(isExpanded: $edits) {
+                EditList(editor: editor)
+            } header: {
+                HStack {
+                    Text("Edits")
+                    Spacer()
+                    Menu("Add Edit", systemImage: "plus") { AddEditItems(editor: editor) }
+                        .labelStyle(.iconOnly)
+                        .menuStyle(.borderlessButton)
+                        .menuIndicator(.hidden)
+                        .fixedSize()
+                        .help("Add Edit")
+                }
+            }
+            if let selected, let mask = editor.selectedEdit?.mask, !mask.handles.isEmpty {
+                Section("Mask", isExpanded: $maskOptions) {
+                    VStack(spacing: 10) {
+                        AdjustmentSlider(name: "Feather", value: \.[edit: selected].featherPercent, range: 0...100, standard: 50, showsMask: true, editor: editor)
+                        if case .radialGradient = mask {
+                            Toggle("Invert", isOn: .init(get: { editor.state[edit: selected].isInverted }, set: { new in
+                                editor.change("Invert") { $0[edit: selected].isInverted = new }
+                            }))
+                            .font(.callout)
+                            .controlSize(.small)
+                        }
+                    }
+                }
+            }
             section("Light", $light, [\.exposure, \.contrast, \.highlights, \.shadows, \.whites, \.blacks]) {
-                AdjustmentSlider(name: "Exposure", value: \.globalAdjustments.exposure, range: -5...5, decimals: 2, unit: "stops", editor: editor)
+                AdjustmentSlider(name: "Exposure", value: \.[adjustments: selected].exposure, range: -5...5, decimals: 2, unit: "stops", editor: editor)
                 slider("Contrast", \.contrast)
                 slider("Highlights", \.highlights)
                 slider("Shadows", \.shadows)
                 slider("Whites", \.whites)
                 slider("Blacks", \.blacks)
-                if editor.canBeHDR { DynamicRangePicker(editor: editor) }
+                if editor.canBeHDR, selected == nil { DynamicRangePicker(editor: editor) }
             }
             section("Color", $color, [\.temperature, \.tint, \.saturation, \.vibrance]) {
                 slider("Temperature", \.temperature)
@@ -42,22 +73,23 @@ struct InspectorView: View {
     }
 
     private func slider(_ name: String, _ value: WritableKeyPath<LayerAdjustment, Double>, _ range: ClosedRange<Double> = -100...100) -> some View {
-        let global: WritableKeyPath<EditDocumentState, LayerAdjustment> = \.globalAdjustments
-        return AdjustmentSlider(name: name, value: global.appending(path: value), range: range, editor: editor)
+        let edit: WritableKeyPath<EditDocumentState, LayerAdjustment> = \.[adjustments: editor.selectedID]
+        return AdjustmentSlider(name: name, value: edit.appending(path: value), range: range, editor: editor)
     }
 
     private func wheels(_ diameter: CGFloat) -> some View {
-        HStack(spacing: 14) {
-            WheelColumn(name: "Shadows", grade: \.globalAdjustments.shadowGrade, diameter: diameter, editor: editor)
-            WheelColumn(name: "Midtones", grade: \.globalAdjustments.midtoneGrade, diameter: diameter, editor: editor)
-            WheelColumn(name: "Highlights", grade: \.globalAdjustments.highlightGrade, diameter: diameter, editor: editor)
+        let selected = editor.selectedID
+        return HStack(spacing: 14) {
+            WheelColumn(name: "Shadows", grade: \.[adjustments: selected].shadowGrade, diameter: diameter, editor: editor)
+            WheelColumn(name: "Midtones", grade: \.[adjustments: selected].midtoneGrade, diameter: diameter, editor: editor)
+            WheelColumn(name: "Highlights", grade: \.[adjustments: selected].highlightGrade, diameter: diameter, editor: editor)
         }
     }
 
     /// `parts` are the settings the section owns, so its reset button knows what to look at and what to clear.
     private func section(_ title: String, _ isOpen: Binding<Bool>, _ parts: [PartialKeyPath<LayerAdjustment>],
                          @ViewBuilder content: () -> some View) -> some View {
-        let isChanged = editor.state.globalAdjustments.differs(in: parts)
+        let selected = editor.selectedID, isChanged = editor.state[adjustments: selected].differs(in: parts)
         return Section(isExpanded: isOpen) {
             VStack(spacing: 10, content: content)
         } header: {
@@ -66,7 +98,7 @@ struct InspectorView: View {
                 Spacer()
                 if isChanged {
                     Button("Reset \(title)", systemImage: "arrow.uturn.backward") {
-                        editor.change("Reset \(title)") { $0.globalAdjustments.reset(parts) }
+                        editor.change("Reset \(title)") { $0[adjustments: selected].reset(parts) }
                     }
                     .labelStyle(.iconOnly)
                     .buttonStyle(.borderless)

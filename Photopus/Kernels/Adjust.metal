@@ -69,7 +69,7 @@ static float toneCurve(float l, float ev, float contrast, float hi, float sh, fl
 
 // Fits brightness up to `peak` into `target`. Below half of target nothing changes, and when
 // peak equals target the curve is a straight line, so an unedited SDR photo is untouched.
-[[stitchable]] float4 rollOff(coreimage::sample_t s, float target, float peak) {
+static float4 fit(float4 s, float target, float peak) {
     float3 c = select(s.rgb, float3(0), isnan(s.rgb) || isinf(s.rgb));
     c = max(c, 0.0);
     float m = max(c.r, max(c.g, c.b)), knee = target * 0.5;
@@ -80,6 +80,17 @@ static float toneCurve(float l, float ev, float contrast, float hi, float sh, fl
         c *= target / m;
     }
     return float4(min(c, target), s.a);
+}
+
+[[stitchable]] float4 rollOff(coreimage::sample_t s, float target, float peak) { return fit(s, target, peak); }
+
+// The same, when local edits make some areas brighter than others.
+[[stitchable]] float4 rollOffMasked(coreimage::sample_t s, coreimage::sample_t peak, float target) { return fit(s, target, peak.r); }
+
+// How a local edit changes the brightest value possible at each pixel. `gain` comes from the highlight wheel.
+[[stitchable]] float4 raisePeak(coreimage::sample_t peak, coreimage::sample_t mask, float opacity, float ev, float contrast, float hi, float sh, float wh, float bl, float gain) {
+    float after = kGrey * exp2(toneCurve(stops(peak.r), ev, contrast, hi, sh, wh, bl)) * gain;
+    return float4(float3(mix(peak.r, max(after, 1.0), clamp(mask.r, 0.0, 1.0) * opacity)), 1);
 }
 
 // Marks HDR areas with diagonal stripes. `period` is in screen pixels.

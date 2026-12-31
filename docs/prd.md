@@ -70,7 +70,7 @@ The **Global** grade and every **local edit** use the same adjustment stack:
 * **Color:** Temperature, Tint, Saturation, Vibrance.
 * **3-Way Tonal Grading:** Independent hue/saturation/luminance adjustments for **Shadows**, **Midtones**, and **Highlights** (implemented via a fused Core Image Metal kernel or `CIColorPolynomial` for smooth, artifact-free transitions in linear space).
 * **Detail:** Clarity / Local Contrast and Sharpening.
-* **Blending:** Each local edit composites over the running image using `CIBlendWithMask`, scaled by its opacity.
+* **Blending:** Each local edit composites over the running image using a small custom blend kernel, scaled by its opacity.
 * **RAW Files:** Apply global exposure, temperature, and tint in `CIRAWFilter` at decode time rather than afterwards.
 
 ### 3.3 Lens Blur (Auto + Manual)
@@ -184,7 +184,7 @@ The render engine must construct the lazy `CIImage` graph in this exact determin
 
 1. **Source Decode:** Load image or RAW (`CIRAWFilter`) into linear extended Display P3.
 2. **Global Grade:** Apply `globalAdjustments` to the entire frame.
-3. **Local Edits:** For each enabled entry in `localEdits`, in list order, apply its `LayerAdjustment` to the running image and composite via `CIBlendWithMask`.
+3. **Local Edits:** For each enabled entry in `localEdits`, in list order, apply its `LayerAdjustment` to the running image and composite through its mask.
 4. **Lens Blur:** Apply variable bokeh/depth blur using cached depth map or manual radial/linear mask.
 5. **Monochrome:** Apply weighted R/G/B channel mixer and optional toning curve if enabled.
 6. **Geometry / Crop:** Apply rotation straighten transform and crop to `cropRect`.

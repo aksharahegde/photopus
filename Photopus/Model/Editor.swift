@@ -32,11 +32,22 @@ final class Editor {
     var showsHDROverlay = false
     var previewsSDR = false
     var screenShowsHDR = false
+    var showsMask = false
+    var viewport = Viewport()
+    /// Read `selectedID` instead: this one can name an edit that undo has removed.
+    var selection: UUID?
+    /// The mask shows by itself while it is being changed.
+    private(set) var isAdjustingMask = false
+
+    enum Subject { case finding, missing, found }
+    private(set) var subject = Subject.finding
 
     @ObservationIgnored weak var canvas: CanvasMetalView?
     @ObservationIgnored private var sidecar: Sidecar?
     @ObservationIgnored private var untouched = EditDocumentState()
-    @ObservationIgnored private var beforeChange: EditDocumentState? { didSet { if beforeChange == nil, isDragging { isDragging = false } } }
+    @ObservationIgnored private var beforeChange: EditDocumentState? {
+        didSet { if beforeChange == nil, isDragging { (isDragging, isAdjustingMask) = (false, false) } }
+    }
     @ObservationIgnored private var lastCommit = ContinuousClock.now
 
     var canEdit: Bool { photo != nil && !isLoading && !isLocked }
@@ -90,6 +101,7 @@ final class Editor {
                                 text: "The file may be damaged. A copy has been kept, and you can start again from the original photo.")
             }
             NSDocumentController.shared.noteNewRecentDocumentURL(url)
+            Task { subject = await photo.subject.find(in: photo) ? .found : .missing }
         } catch {
             self.url = nil
             notice = Notice(title: "“\(url.lastPathComponent)” can’t be opened.",
@@ -113,8 +125,13 @@ final class Editor {
     func update(_ body: (inout EditDocumentState) -> Void) {
         guard canEdit else { return }
         if beforeChange == nil { beforeChange = state; isDragging = true }
-        body(&state)
+        // On a copy, so `body` may also read the editor.
+        var new = state
+        body(&new)
+        state = new
     }
+
+    func showMaskWhileDragging() { if canEdit { isAdjustingMask = true } }
 
     /// Ends a drag as one undo step.
     func commit(_ name: String) {
@@ -184,6 +201,8 @@ final class Editor {
         let state = state
         do {
             try await Task.detached(priority: .userInitiated) {
+                // Without this, exporting right after opening would miss the subject.
+                if state.localEdits.contains(where: \.mask.needsSubject) { _ = await photo.subject.find(in: photo) }
                 try Renderer.shared.exportJPEG(photo, state, to: target, original: url)
             }.value
         } catch {

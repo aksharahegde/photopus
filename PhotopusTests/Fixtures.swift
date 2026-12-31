@@ -85,6 +85,13 @@ extension CIImage {
         return out
     }
 
+    /// Shrinks an export the way `Photo` shrinks the preview, so a comparison shows differences in the edits
+    /// and not in the scaling.
+    func shrunk(to preview: CGRect) -> CIImage {
+        guard extent.width > preview.width else { return self }
+        return clampedToExtent().applyingFilter("CILanczosScaleTransform", parameters: [kCIInputScaleKey: preview.width / extent.width]).cropped(to: preview)
+    }
+
     /// The colour at a point given as fractions of the image, y up.
     func pixel(_ x: Double, _ y: Double) -> [Float] {
         cropped(to: CGRect(x: (extent.minX + extent.width * x).rounded(), y: (extent.minY + extent.height * y).rounded(), width: 1, height: 1)).pixels()

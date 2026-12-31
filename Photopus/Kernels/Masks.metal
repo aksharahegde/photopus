@@ -1,0 +1,28 @@
+#include <CoreImage/CoreImage.h>
+using namespace metal;
+
+// Masks are 0...1 in red. Coordinates are pixels with y pointing up.
+
+// `axis` is the direction across the gradient divided by the length of its soft part.
+[[stitchable]] float4 linearMask(float2 middle, float2 axis, coreimage::destination dest) {
+    float t = dot(dest.coord() - middle, axis);
+    return float4(float3(1 - smoothstep(-0.5, 0.5, t)), 1);
+}
+
+[[stitchable]] float4 radialMask(float2 center, float2 radii, float2 turn, float inner, float inverted, coreimage::destination dest) {
+    float2 d = dest.coord() - center;
+    float2 p = float2(d.x * turn.x + d.y * turn.y, d.y * turn.x - d.x * turn.y) / radii;
+    float m = 1 - smoothstep(inner, 1.0, length(p));
+    return float4(float3(mix(m, 1 - m, inverted)), 1);
+}
+
+[[stitchable]] float4 invertMask(coreimage::sample_t m) { return float4(float3(1 - m.r), 1); }
+
+// A plain mix, so values above 1.0 and below 0 survive.
+[[stitchable]] float4 blendEdit(coreimage::sample_t before, coreimage::sample_t after, coreimage::sample_t mask, float opacity) {
+    return mix(before, after, clamp(mask.r, 0.0, 1.0) * opacity);
+}
+
+[[stitchable]] float4 maskOverlay(coreimage::sample_t mask, float4 color) {
+    return color * clamp(mask.r, 0.0, 1.0);
+}

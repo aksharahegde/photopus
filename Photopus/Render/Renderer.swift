@@ -28,12 +28,12 @@ final class Renderer: Sendable {
     }
 
     /// Renders now, so later edits do not repeat the decoding and scaling.
-    func bake(_ image: CIImage) -> CIImage {
+    func bake(_ image: CIImage, format: MTLPixelFormat = .rgba16Float) -> CIImage {
         let extent = image.extent.integral
         // The largest texture Metal allows. Wider panoramas stay undecoded: slower, but they work.
         guard max(extent.width, extent.height) <= 16384 else { return image }
         let descriptor = MTLTextureDescriptor.texture2DDescriptor(
-            pixelFormat: .rgba16Float, width: Int(extent.width), height: Int(extent.height), mipmapped: false)
+            pixelFormat: format, width: Int(extent.width), height: Int(extent.height), mipmapped: false)
         descriptor.usage = [.shaderRead, .shaderWrite]
         guard extent.width >= 1, let texture = device.makeTexture(descriptor: descriptor) else { return image }
         // Wait for the GPU: the export context uses another queue and could otherwise read a half-drawn texture.
@@ -53,28 +53,31 @@ final class Renderer: Sendable {
     }
 
     /// The finished image for a given headroom: 1.0 for SDR, the screen's for the canvas, nil for all the photo has.
-    func finished(_ photo: Photo, _ state: EditDocumentState, fullSize: Bool, headroom: Double?) -> CIImage {
-        let peak = Self.peak(state, source: photo.proxy(for: state).peak, isDecodedRAW: photo.isRAW)
-        let target = state.dynamicRange == .hdr ? min(headroom ?? peak, peak) : 1
-        return RenderGraph.output(graded(photo, state, fullSize: fullSize), target: target, peak: peak)
+    func finished(_ photo: Photo, _ state: EditDocumentState, size: Photo.RenderSize, headroom: Double?, cacheBefore: UUID? = nil) -> CIImage {
+        let image = graded(photo, state, size: size, cacheBefore: cacheBefore)
+        let peak = RenderGraph.peak(state, source: photo.proxy(for: state).peak, isDecodedRAW: photo.isRAW, extent: image.extent) { photo.mask($0, in: $1) }
+        let target = state.dynamicRange == .hdr ? min(headroom ?? peak.highest, peak.highest) : 1
+        return RenderGraph.output(image, target: target, peak: peak)
     }
 
     /// Every edit applied, before the roll-off, so highlights can still be above 1.0.
-    func graded(_ photo: Photo, _ state: EditDocumentState, fullSize: Bool) -> CIImage {
-        RenderGraph.build(state, source: fullSize ? photo.full(for: state) : photo.proxy(for: state).image, isDecodedRAW: photo.isRAW)
-    }
-
-    /// Predicts the brightest value after grading, so the roll-off grows smoothly with the edit.
-    static func peak(_ state: EditDocumentState, source: Double, isDecodedRAW: Bool) -> Double {
-        var a = state.globalAdjustments
-        if isDecodedRAW { a.exposure = 0 }
-        return max(1, ToneCurve(a)(source) * exp2(a.highlightGrade.luminance / 100))
+    /// `cacheBefore` names the edit being dragged. Everything below it is drawn once and kept.
+    func graded(_ photo: Photo, _ state: EditDocumentState, size: Photo.RenderSize, cacheBefore: UUID? = nil) -> CIImage {
+        func build(_ state: EditDocumentState) -> CIImage {
+            RenderGraph.build(state, source: photo.source(for: state, size: size), guide: size == .full ? photo.proxy(for: state).image : nil,
+                              isDecodedRAW: photo.isRAW, mask: photo.mask)
+        }
+        guard size != .full, let index = state.localEdits.firstIndex(where: { $0.id == cacheBefore }) else { return build(state) }
+        var below = state
+        below.localEdits = Array(state.localEdits[..<index])
+        let start = photo.cached(below, size) { bake(build(below)) }
+        return RenderGraph.apply(state.localEdits[index...], to: start, mask: photo.mask)
     }
 
     // MARK: Export (basic versions; Phase 8 adds options)
 
     func exportTIFF(_ photo: Photo, _ state: EditDocumentState, to url: URL) throws {
-        try export.writeTIFFRepresentation(of: finished(photo, state, fullSize: true, headroom: 1), to: url,
+        try export.writeTIFFRepresentation(of: finished(photo, state, size: .full, headroom: 1), to: url,
                                            format: .RGBA16, colorSpace: Self.displayP3)
     }
 
@@ -85,13 +88,13 @@ final class Renderer: Sendable {
         if let a = identity(url), let b = original.flatMap(identity), a.isEqual(b) { throw ExportError.wouldReplaceOriginal }
 
         var options: [CIImageRepresentationOption: Any] = [.init(rawValue: kCGImageDestinationLossyCompressionQuality as String): 0.95]
-        if state.dynamicRange == .hdr { options[.hdrImage] = finished(photo, state, fullSize: true, headroom: nil).settingProperties([:]) }
+        if state.dynamicRange == .hdr { options[.hdrImage] = finished(photo, state, size: .full, headroom: nil).settingProperties([:]) }
         // Write beside the target first, so a failed export never leaves a broken file.
         let folder = try FileManager.default.url(for: .itemReplacementDirectory, in: .userDomainMask, appropriateFor: url, create: true)
         defer { try? FileManager.default.removeItem(at: folder) }
         let temporary = folder.appending(path: url.lastPathComponent)
         // Core Image would copy the photo's metadata, including where it was taken. Phase 8 makes this a choice.
-        let image = finished(photo, state, fullSize: true, headroom: 1).settingProperties([:])
+        let image = finished(photo, state, size: .full, headroom: 1).settingProperties([:])
         try export.writeJPEGRepresentation(of: image, to: temporary,
                                            colorSpace: Self.displayP3, options: options)
         _ = try FileManager.default.replaceItemAt(url, withItemAt: temporary)

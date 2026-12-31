@@ -11,7 +11,7 @@ struct EditorToolbar: CustomizableToolbarContent {
                 .disabled(editor.photo == nil)
         }
         ToolbarItem(id: "view", placement: .primaryAction) {
-            Menu("View Options", systemImage: "eye") { HDRViewToggles(editor: editor) }
+            Menu("View Options", systemImage: "eye") { ViewToggles(editor: editor) }
                 .help("View Options")
                 .disabled(editor.photo == nil)
         }
@@ -50,10 +50,11 @@ struct EditorToolbar: CustomizableToolbarContent {
 }
 
 /// Shared by the toolbar menu and the View menu.
-struct HDRViewToggles: View {
+struct ViewToggles: View {
     @Bindable var editor: Editor
 
     var body: some View {
+        Toggle("Show Mask", isOn: $editor.showsMask).disabled(editor.selectedID == nil)
         Toggle("Show HDR Overlay", isOn: $editor.showsHDROverlay).disabled(!editor.isHDR)
         Toggle("Preview in SDR", isOn: $editor.previewsSDR).disabled(!editor.isHDR)
     }

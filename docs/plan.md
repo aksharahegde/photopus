@@ -246,23 +246,26 @@ For Release timings add `-configuration Release ENABLE_TESTABILITY=YES ENABLE_HA
 
 **Goal:** the edit list, with every mask type except brush.
 
-- [ ] Edit list: Global pinned first, then local edits, with an Add menu.
-- [ ] Select, rename, duplicate, reorder, turn on/off, opacity, delete.
-- [ ] The Adjust tab's sections follow the selected edit.
-- [ ] Subject mask generated in the background on open, with a small spinner. Uses the Phase 1 method.
-- [ ] Background mask as the inverse.
-- [ ] Clear message when no subject is found; other mask types stay available.
-- [ ] Linear and radial gradients with canvas handles.
-- [ ] One shared conversion between canvas and source-image coordinates, ready for crop and rotation.
-- [ ] Mask overlay: a toggle, plus automatic display while dragging handles.
-- [ ] Cache the image before the selected edit (`insertingTiledIntermediate()`) if measurement shows it helps.
+**Detailed plan:** [phases/phase-4.md](phases/phase-4.md)
+
+- [x] Edit list: Global pinned first, then local edits, with an Add menu.
+- [x] Select, rename, duplicate, reorder, turn on/off, opacity, delete.
+- [x] The Adjust tab's sections follow the selected edit.
+- [x] Subject mask generated in the background on open, with a small spinner. Uses the Phase 1 method.
+- [x] Background mask as the inverse.
+- [x] Clear message when no subject is found; other mask types stay available.
+- [x] Linear and radial gradients with canvas handles.
+- [x] One shared conversion between canvas and source-image coordinates, ready for crop and rotation.
+- [x] Mask overlay: a toggle, plus automatic display while dragging handles.
+- [x] Keep the image before the selected edit in memory. Measured: it cuts four heavy edits from 35 ms to 7 ms when dragging the last one.
+- [x] Make the roll-off's brightest value follow the masks, so brightening one area never dims highlights elsewhere.
 
 **Tests**
-- [ ] Changing one edit does not affect pixels outside its mask.
-- [ ] Turning an edit off gives exactly the result of deleting it.
-- [ ] Reordering changes output only where masks overlap.
-- [ ] Coordinate conversion returns to the start point through rotation, crop and zoom.
-- [ ] The preview/export match test now includes four local edits.
+- [x] Changing one edit does not affect pixels outside its mask.
+- [x] Turning an edit off gives exactly the result of deleting it.
+- [x] Reordering changes output only where masks overlap.
+- [x] Coordinate conversion returns to the start point through rotation, crop and zoom.
+- [x] The preview/export match test now includes four local edits.
 
 **Done when**
 - The sunset portrait example works: different settings for several areas in one photo.
@@ -424,4 +427,4 @@ None at the moment.
 
 ## Next step
 
-Your check of Phase 3 by eye, listed in [phases/phase-3.md](phases/phase-3.md). Then a detailed plan for Phase 4.
+A detailed plan for Phase 5 (brush). Still open: your checks by eye, listed in [phases/phase-3.md](phases/phase-3.md) and [phases/phase-4.md](phases/phase-4.md).

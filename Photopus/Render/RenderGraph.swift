@@ -2,27 +2,77 @@ import CoreImage
 
 /// Turns an edit into an image. Preview, export and tests all call `build`, which keeps them matching.
 enum RenderGraph {
+    /// Draws a mask over the given area. Nil means the edit has nothing to act on, such as a photo without a subject.
+    typealias MaskSource = (Mask, CGRect) -> CIImage?
+
     /// `source` is always the whole photo, at any size. Every radius is relative to its long edge,
     /// so a small preview and a full-size export get the same look.
     /// `isDecodedRAW` means exposure and white balance were already applied by the RAW decoder.
-    static func build(_ state: EditDocumentState, source: CIImage, isDecodedRAW: Bool = false) -> CIImage {
-        var global = state.globalAdjustments
-        if isDecodedRAW { (global.exposure, global.temperature, global.tint) = (0, 0, 0) }
+    /// `guide` is the same photo at preview size. Clarity needs to see the whole photo, and reading that from
+    /// the guide means a full-size render only touches the part being drawn.
+    static func build(_ state: EditDocumentState, source: CIImage, guide: CIImage? = nil, isDecodedRAW: Bool = false,
+                      mask: MaskSource = { $0.gradient(in: $1) }) -> CIImage {
+        let a = global(state, isDecodedRAW)
+        return apply(state.localEdits, to: adjust(source, a, guide: guide), guide: guide.map { adjust($0, a) }, mask: mask)
+        // Stages still to come, in PRD §6 order: lens blur (Phase 6), black & white, crop, vignette (7).
+    }
 
-        let image = adjust(source, global)
-        // Stages still to come, in PRD §6 order:
-        // local edits (Phase 4), lens blur (6), black & white, crop, vignette (7).
+    private static func global(_ state: EditDocumentState, _ isDecodedRAW: Bool) -> LayerAdjustment {
+        var a = state.globalAdjustments
+        if isDecodedRAW { (a.exposure, a.temperature, a.tint) = (0, 0, 0) }
+        return a
+    }
+
+    /// Local edits stack in list order.
+    static func apply(_ edits: some Sequence<LocalEdit>, to image: CIImage, guide: CIImage? = nil, mask: MaskSource) -> CIImage {
+        func one(_ edit: LocalEdit, _ image: CIImage, _ guide: CIImage?) -> CIImage {
+            let edited = adjust(image, edit.adjustments, guide: guide)
+            guard edited !== image, let area = mask(edit.mask, image.extent) else { return image }
+            return Kernels.blendEdit(image, edited, area, Float(edit.opacity))
+        }
+        var (image, guide) = (image, guide)
+        for edit in edits where edit.isEnabled && edit.opacity > 0 {
+            image = one(edit, image, guide)
+            guide = guide.map { one(edit, $0, nil) }
+        }
         return image
     }
 
-    /// The last step for canvas and export. `target` is 1.0 for SDR, or the headroom to fill for HDR.
-    static func output(_ image: CIImage, target: Double, peak: Double) -> CIImage {
-        let target = Float(max(target, 1))
-        // The source's headroom label would otherwise stick, and exporters would tone-map again.
-        return Kernels.rollOff(image, target, Float(max(peak, 1))).settingContentHeadroom(target)
+    /// The brightest value possible after grading, so the roll-off grows smoothly with the edit.
+    struct Peak {
+        /// The highest value anywhere.
+        var highest: Double
+        /// Per pixel, only when local edits make areas differ. One value for the whole photo would let
+        /// a brighter face dim the sky.
+        var map: CIImage?
     }
 
-    static func adjust(_ input: CIImage, _ a: LayerAdjustment) -> CIImage {
+    static func peak(_ state: EditDocumentState, source: Double, isDecodedRAW: Bool = false, extent: CGRect,
+                     mask: MaskSource = { $0.gradient(in: $1) }) -> Peak {
+        func raised(_ peak: Double, _ a: LayerAdjustment) -> Double { max(1, ToneCurve(a)(peak) * exp2(a.highlightGrade.luminance / 100)) }
+        var result = Peak(highest: raised(source, global(state, isDecodedRAW)))
+        for edit in state.localEdits where edit.isEnabled && edit.opacity > 0 {
+            let a = edit.adjustments, t = ToneCurve(a), after = raised(result.highest, a)
+            let isNeutral = t == ToneCurve(LayerAdjustment()) && a.highlightGrade.luminance == 0
+            // Without a map every pixel has the same value, so an edit that keeps it needs no map either.
+            guard !isNeutral, result.map != nil || after != result.highest, let area = mask(edit.mask, extent) else { continue }
+            let before = result.map ?? CIImage(color: CIColor(red: result.highest, green: 0, blue: 0, colorSpace: Renderer.workingSpace)!).cropped(to: extent)
+            result.map = Kernels.raisePeak(before, area, Float(edit.opacity), Float(t.exposure), Float(t.contrast), Float(t.highlights),
+                                           Float(t.shadows), Float(t.whites), Float(t.blacks), Float(exp2(a.highlightGrade.luminance / 100)))
+            result.highest = max(result.highest, after)
+        }
+        return result
+    }
+
+    /// The last step for canvas and export. `target` is 1.0 for SDR, or the headroom to fill for HDR.
+    static func output(_ image: CIImage, target: Double, peak: Peak) -> CIImage {
+        let target = Float(max(target, 1))
+        let fitted = peak.map.map { Kernels.rollOffMasked(image, $0, target) } ?? Kernels.rollOff(image, target, Float(max(peak.highest, 1)))
+        // The source's headroom label would otherwise stick, and exporters would tone-map again.
+        return fitted.settingContentHeadroom(target)
+    }
+
+    static func adjust(_ input: CIImage, _ a: LayerAdjustment, guide: CIImage? = nil) -> CIImage {
         let extent = input.extent
         let longEdge = max(extent.width, extent.height)
         var image = input
@@ -48,7 +98,10 @@ enum RenderGraph {
             image = Kernels.grade(image, a.shadowGrade.vector, a.midtoneGrade.vector, a.highlightGrade.vector)
         }
         if a.clarity != 0 {
-            image = clarity(image.insertingIntermediate(), amount: a.clarity / 100, longEdge: longEdge)
+            // The guide needs the same changes up to this point.
+            var before = a
+            (before.clarity, before.sharpening) = (0, 0)
+            image = clarity(image.insertingIntermediate(), base: guide.map { adjust($0, before) }, amount: a.clarity / 100)
         }
         if a.sharpening != 0 {
             let radius = longEdge * 0.0005, reach = ceil(radius * 1.5) + 1
@@ -59,14 +112,14 @@ enum RenderGraph {
     }
 
     /// Boosts texture while leaving strong edges alone, so there are no halos.
-    private static func clarity(_ image: CIImage, amount: Double, longEdge: CGFloat) -> CIImage {
-        // The base is always worked out at the same small size, whatever the render size.
-        let scale = min(1, 640 / longEdge)
-        let small = image.transformed(by: .init(scaleX: scale, y: scale), highQualityDownsample: true)
+    private static func clarity(_ image: CIImage, base: CIImage?, amount: Double) -> CIImage {
+        // Always worked out at the same small size, whatever the render size.
+        let base = base ?? image, scale = min(1, 640 / max(base.extent.width, base.extent.height))
+        let small = base.transformed(by: .init(scaleX: scale, y: scale), highQualityDownsample: true)
         let mean = blurred(Kernels.logMoments(small))
         let coefficients = blurred(Kernels.guidedCoefficients(mean, Float(0.25)))
         let full = coefficients.clampedToExtent()
-            .transformed(by: .init(scaleX: 1 / scale, y: 1 / scale)).cropped(to: image.extent)
+            .transformed(by: .init(scaleX: image.extent.width / small.extent.width, y: image.extent.height / small.extent.height)).cropped(to: image.extent)
         return Kernels.clarity(image, full, Float(amount > 0 ? amount : amount * 0.7))
     }
 

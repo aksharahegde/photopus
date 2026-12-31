@@ -7,6 +7,10 @@ struct AdjustmentSlider: View {
     var range = -100.0...100.0
     var decimals = 0
     var unit = ""
+    /// What a reset returns to.
+    var standard = 0.0
+    /// Feather shows the mask while it changes.
+    var showsMask = false
     let editor: Editor
 
     private var current: Double { editor.state[keyPath: value] }
@@ -17,12 +21,12 @@ struct AdjustmentSlider: View {
             HStack {
                 Text(name).onTapGesture(count: 2, perform: doubleClicked)
                 Spacer()
-                NumberField(value: current, range: range, decimals: decimals) { new in
+                NumberField(value: current, range: range, decimals: decimals, standard: standard) { new in
                     editor.change(name) { $0[keyPath: value] = new }
                 }
             }
             .font(.callout)
-            Slider(value: .init(get: { current }, set: { set($0) }), in: range, neutralValue: 0) {
+            Slider(value: .init(get: { current }, set: { set($0) }), in: range, neutralValue: range.contains(0) ? 0 : range.lowerBound) {
                 Text(name)
             } onEditingChanged: { dragging in
                 if !dragging { editor.commit(name) }
@@ -40,14 +44,17 @@ struct AdjustmentSlider: View {
             .accessibilityValue(spoken)
         }
         .contextMenu {
-            Button("Reset \(name)") { editor.change("Reset \(name)") { $0[keyPath: value] = 0 } }.disabled(current == 0)
+            Button("Reset \(name)") { editor.change("Reset \(name)") { $0[keyPath: value] = standard } }.disabled(current == standard)
         }
     }
 
-    private func set(_ new: Double) { editor.update { $0[keyPath: value] = NumberField.rounded(new, decimals, range) } }
+    private func set(_ new: Double) {
+        if showsMask { editor.showMaskWhileDragging() }
+        editor.update { $0[keyPath: value] = NumberField.rounded(new, decimals, range) }
+    }
 
     private func doubleClicked() {
-        editor.resetAfterDoubleClick(name) { $0[keyPath: value] = 0 }
+        editor.resetAfterDoubleClick(name) { $0[keyPath: value] = standard }
     }
 
     private var spoken: String {
@@ -62,6 +69,7 @@ struct NumberField: View {
     let value: Double
     let range: ClosedRange<Double>
     var decimals = 0
+    var standard = 0.0
     let apply: (Double) -> Void
 
     @State private var text: String?
@@ -83,7 +91,7 @@ struct NumberField: View {
             Button(Self.format(value, decimals, signed: range.lowerBound < 0)) { text = Self.format(value, decimals, signed: false) }
                 .buttonStyle(.plain)
                 .monospacedDigit()
-                .foregroundStyle(value == 0 ? .secondary : .primary)
+                .foregroundStyle(value == standard ? .secondary : .primary)
                 .accessibilityHidden(true)
         }
     }

@@ -27,6 +27,18 @@ final class Photo: Sendable {
     private struct Version: Equatable { var range: DynamicRange, exposure, temperature, tint: Double }
     private struct Cached { var proxy: CIImage, peak: Double }
     private let cache = Mutex<[(Version, Cached)]>([])
+    /// What is below the edit being dragged. See `Renderer.graded`.
+    private struct Below { var state: EditDocumentState, size: RenderSize, hasSubject: Bool, image: CIImage }
+    private let below = Mutex<Below?>(nil)
+    private let half = Mutex<(Version, CIImage)?>(nil)
+    let subject = SubjectMask()
+
+    enum RenderSize {
+        /// Half the preview's size, for drags that would otherwise stutter.
+        case draft
+        case preview, full
+    }
+
     private let fullBaked = Mutex<(Version, CIImage)?>(nil)
 
     init(url: URL) throws {
@@ -80,7 +92,51 @@ final class Photo: Sendable {
     }
 
     /// Frees the memory `full` holds.
-    func releaseFull() { fullBaked.withLock { $0 = nil } }
+    func releaseFull() {
+        fullBaked.withLock { $0 = nil }
+        subject.releaseFull()
+    }
+
+    func source(for state: EditDocumentState, size: RenderSize) -> CIImage {
+        switch size {
+        case .full: return full(for: state)
+        case .preview: return proxy(for: state).image
+        case .draft:
+            let wanted = version(for: state), preview = proxy(for: state).image
+            return half.withLock { cached in
+                if let (version, image) = cached, version == wanted { return image }
+                let image = Renderer.shared.bake(preview.transformed(by: .init(scaleX: 0.5, y: 0.5), highQualityDownsample: true))
+                cached = (wanted, image)
+                return image
+            }
+        }
+    }
+
+    /// The unedited SDR photo. Masks are always made from this.
+    func plain(fullSize: Bool) -> CIImage {
+        decode(Version(range: .sdr, exposure: 0, temperature: 0, tint: 0), scale: fullSize ? 1 : min(1, Self.proxyLongEdge / max(size.width, size.height)))
+    }
+
+    /// A mask stretched over `extent`. Nil when there is no subject, or it has not been found yet.
+    func mask(_ mask: Mask, in extent: CGRect) -> CIImage? {
+        switch mask {
+        case .linearGradient, .radialGradient: return mask.gradient(in: extent)
+        case .brush: return nil // Phase 5
+        case .subject, .background:
+            guard let image = subject.image(for: self, fullSize: max(extent.width, extent.height) > Self.proxyLongEdge) else { return nil }
+            let area = image.transformed(by: .init(scaleX: extent.width / image.extent.width, y: extent.height / image.extent.height))
+                .clampedToExtent().cropped(to: extent)
+            return mask == .background ? Kernels.invertMask(area) : area
+        }
+    }
+
+    func cached(_ state: EditDocumentState, _ size: RenderSize, make: () -> CIImage) -> CIImage {
+        let hasSubject = subject.isFound
+        if let hit = below.withLock({ $0 }), hit.size == size, hit.hasSubject == hasSubject, hit.state == state { return hit.image }
+        let image = make()
+        below.withLock { $0 = Below(state: state, size: size, hasSubject: hasSubject, image: image) }
+        return image
+    }
 
     /// The preview-size photo, already rendered into memory, and its brightest value.
     func proxy(for state: EditDocumentState) -> (image: CIImage, peak: Double) {

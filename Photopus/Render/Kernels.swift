@@ -19,6 +19,13 @@ enum Kernels {
     static let guidedCoefficients = load("guidedCoefficients")
     static let clarity = load("clarity")
     static let rollOff = load("rollOff")
+    static let rollOffMasked = load("rollOffMasked")
+    static let raisePeak = load("raisePeak")
+    static let linearMask = load("linearMask")
+    static let radialMask = load("radialMask")
+    static let invertMask = load("invertMask")
+    static let blendEdit = load("blendEdit")
+    static let maskOverlay = load("maskOverlay")
     static let hdrStripes = load("hdrStripes")
     static let sharpen: CIKernel = {
         do { return try CIKernel(functionName: "sharpen", fromMetalLibraryData: library) }

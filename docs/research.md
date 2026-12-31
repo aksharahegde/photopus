@@ -363,6 +363,7 @@ Phase 2 measurements, every adjustment at a strong value.
 | HDR JPEG (generated) | 8.0 ms | 7.5 ms | 0.0009 / 0.017 |
 | Nikon RAW | 7.1 ms | 8.0 ms | 0.0040 / 0.032 |
 
+- The last column was measured with a flawed method that exaggerated it. Corrected in Phase 4: means of 0.0001 to 0.0025, 99% at 0.0007 to 0.020.
 - Times are medians for a 2560×1600 canvas in Release, including building and encoding. Without clarity it is about 5 ms, without sharpening about 4 ms.
 - Our one-pass sharpening kernel replaced `CIUnsharpMask`, and a plain downsample replaced the blur before clarity. Together they cut about 4 ms.
 - RAW at 100% took 48 ms while it was decoded every frame. The decoded photo now stays in memory: 8 bytes per pixel, about 100 MB at 12 MP. Changing exposure or white balance on a RAW file still decodes again.

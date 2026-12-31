@@ -62,7 +62,8 @@ struct LocalEdit: Codable, Equatable, Identifiable, Sendable {
     var adjustments = LayerAdjustment()
 }
 
-/// All geometry is normalized to the uncropped source image.
+/// All geometry is relative to the uncropped photo: points from its bottom left as fractions of width and height,
+/// radii as fractions of the long edge, rotation in degrees anticlockwise, feather 0...1.
 enum Mask: Codable, Equatable, Sendable {
     case subject
     case background

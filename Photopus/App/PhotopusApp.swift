@@ -13,6 +13,7 @@ struct PhotopusApp: App {
         .commands {
             CommandGroup(replacing: .newItem) { FileCommands() }
             CommandGroup(replacing: .undoRedo) { UndoCommands() }
+            CommandGroup(after: .pasteboard) { EditCommands() }
             CommandGroup(replacing: .importExport) { ExportCommand() }
             CommandGroup(before: .toolbar) { ViewCommands() }
             CommandMenu("Image") { ImageCommands() }
@@ -42,6 +43,29 @@ private struct FileCommands: View {
             Divider()
             Button("Clear Menu") { NSDocumentController.shared.clearRecentDocuments(nil) }.disabled(recent.isEmpty)
         }
+    }
+}
+
+struct EditCommands: View {
+    @FocusedValue(\.editor) private var editor
+
+    var body: some View {
+        Divider()
+        Button("Duplicate Edit") { if let id = editor?.selectedID { editor?.duplicateEdit(id) } }
+            .keyboardShortcut("d")
+            .disabled(editor?.selectedID == nil)
+        Button("Delete Edit") {
+            if !Self.deleteInText(NSApp.keyWindow?.firstResponder), let id = editor?.selectedID { editor?.deleteEdit(id) }
+        }
+        .keyboardShortcut(.delete, modifiers: [])
+        .disabled(editor?.selectedID == nil)
+    }
+
+    /// While a name or number is being typed, Delete belongs to the text.
+    static func deleteInText(_ responder: NSResponder?) -> Bool {
+        guard let text = responder as? NSText else { return false }
+        text.doCommand(by: #selector(NSResponder.deleteBackward))
+        return true
     }
 }
 
@@ -81,6 +105,16 @@ private struct ImageCommands: View {
     @FocusedValue(\.editor) private var editor
 
     var body: some View {
+        Menu("Add Edit") { AddEditItems(editor: editor) }.disabled(editor?.canEdit != true)
+        Button("Reset Selected Edit") { editor?.resetEdit(editor?.selectedID) }
+            .disabled(editor?.canEdit != true || editor?.state[adjustments: editor?.selectedID] == LayerAdjustment())
+        Button("Move Edit Up") { if let id = editor?.selectedID { editor?.moveEdit(id, by: -1) } }
+            .keyboardShortcut(.upArrow, modifiers: [.command, .option])
+            .disabled(editor?.selectedID == nil || editor?.selectedID == editor?.state.localEdits.first?.id)
+        Button("Move Edit Down") { if let id = editor?.selectedID { editor?.moveEdit(id, by: 1) } }
+            .keyboardShortcut(.downArrow, modifiers: [.command, .option])
+            .disabled(editor?.selectedID == nil || editor?.selectedID == editor?.state.localEdits.last?.id)
+        Divider()
         Button("Revert to Original") { editor?.askToRevert() }
             .disabled(editor?.canEdit != true || editor?.isEdited != true)
     }
@@ -92,6 +126,7 @@ private struct ViewCommands: View {
     var body: some View {
         Group {
             Toggle("Show Original", isOn: bind(\.showsOriginal))
+            Toggle("Show Mask", isOn: bind(\.showsMask)).keyboardShortcut("o", modifiers: []).disabled(editor?.selectedID == nil)
             Toggle("Show HDR Overlay", isOn: bind(\.showsHDROverlay)).keyboardShortcut("h", modifiers: []).disabled(editor?.isHDR != true)
             Toggle("Preview in SDR", isOn: bind(\.previewsSDR)).disabled(editor?.isHDR != true)
             Divider()

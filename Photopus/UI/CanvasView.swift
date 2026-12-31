@@ -14,12 +14,14 @@ struct CanvasView: NSViewRepresentable {
 
     func updateNSView(_ view: CanvasMetalView, context: Context) {
         if view.photo !== editor.photo {
-            view.viewport = Viewport()
             view.window?.makeFirstResponder(view)
         }
         view.photo = editor.photo
         view.state = editor.visibleState
         view.isDragging = editor.isDragging
+        view.selected = editor.selectedID
+        view.showsMask = (editor.showsMask || editor.isAdjustingMask) && !editor.showsOriginal
+        _ = (editor.viewport, editor.subject) // drawing depends on these too
         view.previewsSDR = editor.previewsSDR
         view.showsHDROverlay = editor.showsHDROverlay && editor.isHDR
         view.needsDisplay = true
@@ -33,10 +35,15 @@ final class CanvasMetalView: MTKView, MTKViewDelegate {
     var previewsSDR = false
     var isDragging = false
     var showsHDROverlay = false
+    var selected: UUID?
+    var showsMask = false
     weak var editor: Editor?
     private var keyMonitor: Any?
     private var zoomAnimation: Task<Void, Never>?
-    var viewport = Viewport() { didSet { if viewport != oldValue { needsDisplay = true } } }
+    var viewport: Viewport {
+        get { editor?.viewport ?? Viewport() }
+        set { if newValue != viewport { editor?.viewport = newValue; needsDisplay = true } }
+    }
 
     /// The one hard-coded colour in the app: see docs/design.md §4.
     private static let background = CIColor(red: 30 / 255, green: 30 / 255, blue: 30 / 255,
@@ -109,7 +116,8 @@ final class CanvasMetalView: MTKView, MTKViewDelegate {
         let headroom = window?.screen?.maximumExtendedDynamicRangeColorComponentValue ?? 1
         let stripes = showsHDROverlay ? 6 * backing : nil
         let image = Self.compose(photo, state, viewport: viewport, canvas: canvas, margin: margin,
-                                 headroom: previewsSDR ? 1 : headroom, stripes: stripes, isDragging: isDragging)
+                                 headroom: previewsSDR ? 1 : headroom, stripes: stripes,
+                                 selected: selected, showsMask: showsMask, isDragging: isDragging)
         if let photo, !Self.needsFull(photo, viewport.frame(photo: photo.size, canvas: canvas, margin: margin)) { photo.releaseFull() }
 
         do {
@@ -130,28 +138,45 @@ final class CanvasMetalView: MTKView, MTKViewDelegate {
     }
 
     /// Everything the canvas shows. `stripes` is the HDR overlay's spacing in pixels, or nil for no overlay.
-    /// Core Image renders only the part that lands inside `canvas`.
+    /// `selected` is the edit being worked on, or nil for Global. Core Image renders only the part that lands inside `canvas`.
     static func compose(_ photo: Photo?, _ state: EditDocumentState, viewport: Viewport,
                         canvas: CGSize, margin: CGFloat, headroom: Double,
-                        stripes: CGFloat? = nil, isDragging: Bool = false) -> CIImage {
+                        stripes: CGFloat? = nil, selected: UUID? = nil, showsMask: Bool = false, isDragging: Bool = false) -> CIImage {
         let bounds = CGRect(origin: .zero, size: canvas)
         let backdrop = CIImage(color: background).cropped(to: bounds)
         guard let photo else { return backdrop }
 
         let frame = viewport.frame(photo: photo.size, canvas: canvas, margin: margin)
-        // Some RAW sliders decode the file again. That is too slow at full size, so a drag shows the preview image.
-        let needsFull = needsFull(photo, frame) && !(isDragging && !photo.hasFull(for: state))
+        let size = renderSize(photo, state, frame, selected: selected, isDragging: isDragging), cacheBefore = isDragging ? selected : nil
         func place(_ image: CIImage) -> CIImage {
             let sampled = frame.width / photo.size.width >= 2 ? image.samplingNearest() : image
             return sampled.transformed(by: CGAffineTransform(translationX: frame.minX, y: frame.minY)
                 .scaledBy(x: frame.width / image.extent.width, y: frame.height / image.extent.height))
         }
-        var image = place(Renderer.shared.finished(photo, state, fullSize: needsFull, headroom: headroom))
+        var image = place(Renderer.shared.finished(photo, state, size: size, headroom: headroom, cacheBefore: cacheBefore))
         if let stripes {
-            let graded = place(Renderer.shared.graded(photo, state, fullSize: needsFull))
+            let graded = place(Renderer.shared.graded(photo, state, size: size, cacheBefore: cacheBefore))
             image = Kernels.hdrStripes(graded, stripeColor, Float(stripes)).composited(over: image)
         }
+        if showsMask, let selected, let mask = photo.mask(state[edit: selected].mask, in: CGRect(origin: .zero, size: photo.size)) {
+            image = Kernels.maskOverlay(place(mask), maskColor).composited(over: image)
+        }
         return image.composited(over: backdrop).cropped(to: bounds)
+    }
+
+    /// The largest size that keeps a drag smooth. Everything is redrawn in full when the drag ends.
+    static func renderSize(_ photo: Photo, _ state: EditDocumentState, _ frame: CGRect, selected: UUID?, isDragging: Bool) -> Photo.RenderSize {
+        let needsFull = needsFull(photo, frame)
+        guard isDragging else { return needsFull ? .full : .preview }
+        // Clarity and sharpening take about 3.5 ms each at preview size, and everything else very little.
+        func slow(_ a: LayerAdjustment) -> Int { (a.clarity != 0 ? 1 : 0) + (a.sharpening != 0 ? 1 : 0) }
+        func slow(_ edits: some Sequence<LocalEdit>) -> Int { edits.reduce(0) { $0 + ($1.isEnabled && $1.opacity > 0 ? slow($1.adjustments) : 0) } }
+        let all = slow(state.globalAdjustments) + slow(state.localEdits)
+        // Some RAW sliders also decode the file again, which is too slow at full size.
+        if needsFull, all <= 2, photo.hasFull(for: state) { return .full }
+        // What is below the edit being dragged is kept in memory.
+        let index = state.localEdits.firstIndex { $0.id == selected }
+        return index.map { slow(state.localEdits[$0...]) } ?? all > 3 ? .draft : .preview
     }
 
     /// Past the preview image's own resolution, the full-size photo is needed.
@@ -159,10 +184,14 @@ final class CanvasMetalView: MTKView, MTKViewDelegate {
         max(frame.width, frame.height) > Photo.proxyLongEdge && max(photo.size.width, photo.size.height) > Photo.proxyLongEdge
     }
 
-    private static let stripeColor: CIVector = {
-        let c = NSColor.systemYellow.usingColorSpace(NSColorSpace(cgColorSpace: Renderer.workingSpace)!)!
-        return CIVector(x: c.redComponent, y: c.greenComponent, z: c.blueComponent, w: 1)
-    }()
+    private static let stripeColor = overlayColor(.systemYellow, opacity: 1)
+    private static let maskColor = overlayColor(.systemRed, opacity: 0.5)
+
+    /// Premultiplied, as Core Image expects.
+    private static func overlayColor(_ color: NSColor, opacity: CGFloat) -> CIVector {
+        let c = color.usingColorSpace(NSColorSpace(cgColorSpace: Renderer.workingSpace)!)!
+        return CIVector(x: c.redComponent * opacity, y: c.greenComponent * opacity, z: c.blueComponent * opacity, w: opacity)
+    }
 
     // MARK: Zoom and pan
 
