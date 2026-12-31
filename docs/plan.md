@@ -58,7 +58,7 @@ One rule matters most: **the graph builder is a plain function.** It takes the e
 
 **You**
 - [x] Install Xcode. Done: Xcode 27.3, plus the separate Metal compiler download (`xcodebuild -downloadComponent MetalToolchain`).
-- [ ] Collect about 10 test photos (list below) and put them in `TestPhotos/`.
+- [x] Collect about 10 test photos (list below) and put them in `TestPhotos/`. 11 added. Still missing: a night scene with small lights, a group of three or more, a close-up of glass, a RAW file and a 50 MP photo.
 
 **Tasks**
 - [x] Create a git repository with a `.gitignore`. Keep test photos and the depth model out of git.
@@ -66,16 +66,17 @@ One rule matters most: **the graph builder is a plain function.** It takes the e
 - [x] Add one trivial Core Image kernel to prove the Metal build settings work. It is `[[stitchable]]`, linked with `-framework CoreImage`, so it needs no `.ci.metal` build rules and can share a library with ordinary Metal shaders.
 - [x] Add one passing test. It also checks that values above 1.0 survive the kernel.
 - [x] Leave the App Sandbox off and turn the hardened runtime on. The app is a direct download, so it needs notarisation but not sandboxing.
-- [ ] Inspect the test photos (see below) and record what the phone's files contain.
+- [x] Inspect the test photos and record what the phone's files contain. Results are in research.md under "Prototype results".
 
 **Test photos**
 
-These come from a Nothing Phone (4a) Pro. Copy the original files over USB or as files; messaging apps recompress photos and strip data. Things to find out from them, none confirmed yet:
+These come from a Nothing Phone (4a) Pro. Copy the original files over USB or as files; messaging apps recompress photos and strip data. What the first 11 files showed:
 
-- **Depth:** whether portrait-mode files carry any depth data. If they do, it will be in an Android format that needs its own parser, so the plan assumes they do not and uses the depth model for every photo.
-- **RAW:** whether the camera app saves DNG files, and whether `CIRAWFilter` opens them. Apple's supported camera list on this Mac has no Nothing entry, so do not count on it.
-- **HDR gain map:** whether JPEGs include one, and whether macOS reads it. macOS supports the ISO format. Google's Ultra HDR format also has its own `hdrgm` metadata, and files with only that are untested here.
-- **Size:** actual pixel dimensions. The main sensor is 50 MP, but phones often save smaller files by default.
+- **Depth:** the portrait-mode photo has a depth map and the unblurred original inside it (Google's `GDepth` and `GImage` format). ImageIO does not read them, so using them would need a small parser. Ordinary photos have no depth.
+- **HDR gain map:** all 11 have one, in Google's `hdrgm` format only. macOS reads it.
+- **Size:** 12 MP (4096 × 3072).
+- **RAW:** none supplied, so still unknown. Apple's supported camera list on this Mac has no Nothing entry.
+- **Location:** every file contains GPS data, so the export option to remove it matters.
 
 | Photo | Tests |
 |---|---|
@@ -110,22 +111,24 @@ Keep the last option. Without it, a failing test stalled for more than three min
 
 ### 1A. Mask edges
 
-- [ ] Run `GenerateForegroundInstanceMaskRequest` on every test photo. Record time and mask resolution.
-- [ ] Upsample each low-res mask four ways: plain scaling, `CIGuidedFilter`, `CIEdgePreserveUpsample`, and Vision's own scaled mask.
-- [ ] Save side-by-side crops of hair and glass at 100%.
-- [ ] Try a strong grade through each mask, such as exposure −2 on the background. Halos show up under strong edits.
-- [ ] Note what Vision returns when there is no clear subject.
+- [x] Run `GenerateForegroundInstanceMaskRequest` on every test photo. Record time and mask resolution.
+- [x] Upsample each low-res mask four ways: plain scaling, `CIGuidedFilter`, `CIEdgePreserveUpsample`, and Vision's own scaled mask.
+- [x] Save side-by-side crops of hair and glass at 100%.
+- [x] Try a strong grade through each mask, such as exposure −2 on the background. Halos show up under strong edits.
+- [x] Note what Vision returns when there is no clear subject.
 
 ### 1B. Lens blur
 
-- [ ] Convert or download the 16-bit Depth Anything V2 Small model. Record load time, run time and output range.
-- [ ] Confirm which direction its values run, near to far.
-- [ ] Upsample depth with the method chosen in 1A.
-- [ ] Build three versions:
+- [x] Convert or download the 16-bit Depth Anything V2 Small model. Record load time, run time and output range.
+- [x] Confirm which direction its values run, near to far.
+- [x] Upsample depth with the method chosen in 1A.
+- [x] Build three versions:
   1. `CIMaskedVariableBlur` alone, as the baseline.
   2. Fill the subject area from its surroundings, blur, then composite the sharp subject on top.
   3. A custom Metal gather kernel that ignores in-focus neighbours.
-- [ ] Time each on a 2560 px proxy and at full size.
+- [x] Time each on a 2560 px proxy.
+- [ ] Time the chosen method at full size.
+- [ ] Lock the refined depth map the same way as the masks. Near objects show specks along their edges.
 
 **Decide together:** I show the comparisons and you pick what looks right. Image quality is your call, not something a test can settle.
 
@@ -398,6 +401,7 @@ None at the moment.
 **Decided**
 
 - Direct download, not the Mac App Store.
+- Lens blur uses our own gather kernel at half size, together with the subject mask (option B in research.md).
 - The interface follows design.md: standard Apple controls, and Adjust, Effects and Crop tabs.
 - HDR is in v1: opening, editing, viewing and exporting.
 - The HDR overlay is in v1, built in Phase 3.
@@ -406,4 +410,4 @@ None at the moment.
 
 ## Next step
 
-Finish Phase 0: put the test photos in `TestPhotos/` so their contents can be checked. Everything else in Phase 0 is done. Then Phase 1.
+Finish the open 1B tasks, then Phase 2.

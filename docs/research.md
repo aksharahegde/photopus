@@ -309,6 +309,48 @@ This is less code than four parallel fields, the render step becomes a loop, and
 - U Point patent status.
 - What Nothing Phone (4a) Pro files contain: depth, DNG and HDR gain maps. Apple's list of 917 supported RAW cameras on this Mac has no Nothing entry. [Tested]
 
+## Prototype results
+
+Tested on 31 December 2026 on an M4 Mac mini with macOS 27.3.1 and 11 photos from a Nothing Phone (4a) Pro. The code is in `Prototypes/`.
+
+### Subject masks
+
+- Vision took about 20 to 30 ms per photo after the first run. Its mask is always 512 × 512.
+- It found a subject in 7 of 11 photos, including a flower, birds and a houseboat. In the other 4 it returned `nil`, so that is the "no subject" case.
+
+| Upsampling method | Result |
+|---|---|
+| Plain scaling | Jagged edges |
+| Vision's scaled mask | Smooth, but cuts straight through loose hair |
+| `CIEdgePreserveUpsample` | Same as Vision's |
+| `CIGuidedFilter`, epsilon 0.0001 | Follows hair, but makes holes in solid areas |
+| **`CIGuidedFilter`, radius 4, epsilon 0.001, locked** | **Follows hair, with no damage to solid areas** |
+
+"Locked" means the result is clamped between a slightly shrunk and a slightly grown copy of Vision's mask (6 px at 512 px), so only the edge can change. It is needed: without it, one photo still had errors of up to 87% in solid areas. With it, none of the 8 masks tested had an error above 5%.
+
+### Depth model
+
+- Depth Anything V2 Small, 16-bit: 48 MB, 518 × 392 input, about 22 ms per run. Loading took about 50 ms, and 5.5 s in one run that was probably the first compile.
+- Larger values are nearer. Scale each result to its own minimum and maximum.
+- Portrait photos were stretched to the landscape input and still gave good depth.
+- It treats flat walls as flat, so a person close to a wall gets little background blur.
+
+### Lens blur
+
+Times are for the blur step alone on a 2560 px proxy.
+
+| Method | Time | Result |
+|---|---|---|
+| `CIMaskedVariableBlur` with depth only | 4 ms | Hair smears and the raised hand goes soft. Rejected. |
+| A: fill the subject area, then `CIMaskedVariableBlur` | 8 to 9 ms | Clean hair, but highlights blur into soft smudges |
+| B: own gather kernel, half size, 96 samples | 8 to 11 ms | Clean hair and round highlight discs, closest to the phone |
+| B with 48 samples | 6 to 8 ms | Timed only, not yet judged by eye |
+| B at full proxy size, 96 samples | 18 to 23 ms | No visible gain over half size |
+
+What made the difference in A and B was using the subject mask as well as depth: the whole subject stays sharp, and the background is blurred without any subject colour.
+
+**Open:** near objects that are out of focus have hard edges with small specks, such as the tree trunk in the boat photo.
+
 ## Sources
 
 **Google:** [Object Brush segmentation][gseg] · [Control points paper (2013)][nik] · [Ultra HDR image format][uhdr] · [App Store listing][app] · Help: [Stacks][stacks], [Getting started][start], [Save and export][save], [Tune Image][tune], [Details][details], [Selective][selective], [Lens Blur][lens], [Crop][crop], [Vignette][vignette], [Black & White][bw], [Noir][noir], [Histogram][histogram], [Zoom conflicts][zoom]
