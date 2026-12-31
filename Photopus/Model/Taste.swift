@@ -22,16 +22,20 @@ struct Taste: Codable, Equatable, Sendable {
         (\.temperature, 10), (\.tint, 10), (\.saturation, 15), (\.vibrance, 15), (\.clarity, 15),
     ]
 
-    /// A different kind of photo is 1 away by itself, which is too far to count. Within a kind, how bright it is counts most;
+    /// A different kind of photo, or a different scene (night, snow, food, a page), is 1 away by itself, which is too far to count. Within a kind, how bright it is counts most;
     /// the depth of the shadows and the mix of sky, water and land count half, because they say little about taste.
     static func features(_ f: AutoFacts) -> [Double] {
         let kinds: [AutoEdit.Kind] = [.portrait, .subject, .landscape, .other], kind = AutoEdit.kind(f)
+        let scenes = AutoEdit.scenes(f), sceneFlags: [AutoEdit.Scene] = [.night, .snow, .food, .document]
         let values = kinds.map { $0 == kind ? 0.5.squareRoot() : 0 } + [f.middle / 2, f.dark / 8, f.bright / 2, f.sky / 2, f.water / 2, f.nature / 2, f.hasPerson ? 0.5 : 0]
+            + sceneFlags.map { scenes.contains($0) ? 1 : 0 }
         return values.map { $0.isFinite ? min(max($0, -10), 10) : 0 }
     }
 
+    /// Samples kept before the scene flags were added are shorter: their missing flags count as no scene.
     static func distance(_ a: [Double], _ b: [Double]) -> Double {
-        a.count == b.count ? zip(a, b).reduce(0) { $0 + ($1.0 - $1.1) * ($1.0 - $1.1) }.squareRoot() : .infinity
+        let n = max(a.count, b.count), a = a + Array(repeating: 0, count: n - a.count), b = b + Array(repeating: 0, count: n - b.count)
+        return zip(a, b).reduce(0) { $0 + ($1.0 - $1.1) * ($1.0 - $1.1) }.squareRoot()
     }
 
     /// The learned difference between `kept` and Auto's own sliders, only for the sliders Auto learns.

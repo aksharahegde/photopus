@@ -8,6 +8,7 @@ extension AutoFacts {
         async let hasSubject = photo.subject.find(in: photo)
         async let hasDepth = photo.depth.find(in: photo)
         async let hasPerson = person(in: photo)
+        async let labels = labels(of: photo)
         async let hasAreas = photo.areas.find(in: photo)
         async let frameFacts = FrameFacts.look(at: photo, forCrop: false)
         let found = await (subject: hasSubject, depth: hasDepth, person: hasPerson, areas: hasAreas), faces = found.person.faces
@@ -16,7 +17,7 @@ extension AutoFacts {
         var facts = measure(photo, hasSubject: found.subject, depth: frame == nil ? depth : nil, faces: faces, in: frame ?? Crop())
         // The depth map has no turned version, and how far away the subject is does not change with the frame.
         if frame != nil, depth != nil { facts.subjectDepth = measure(photo, hasSubject: found.subject, depth: depth).subjectDepth }
-        (facts.hasPerson, facts.level) = (found.person.found, level)
+        (facts.hasPerson, facts.level, facts.labels) = (found.person.found, level, await labels)
         return facts
     }
 
@@ -35,6 +36,14 @@ extension AutoFacts {
         let handler = ImageRequestHandler(picture)
         if let faces = try? await handler.perform(DetectFaceRectanglesRequest()), !faces.isEmpty { return (true, faces.map(\.boundingBox.cgRect)) }
         return ((try? await handler.perform(DetectHumanRectanglesRequest()))?.isEmpty == false, [])
+    }
+
+    /// What Vision thinks the photo shows, only for the labels Auto has rules for.
+    private static func labels(of photo: Photo) async -> [String: Double] {
+        let image = small(photo, longEdge: 1024)
+        guard let picture = Renderer.shared.export.createCGImage(image, from: image.extent, format: .RGBA8, colorSpace: CGColorSpace(name: CGColorSpace.sRGB)!),
+              let found = try? await ImageRequestHandler(picture).perform(ClassifyImageRequest()) else { return [:] }
+        return Dictionary(found.filter { $0.confidence >= 0.05 && AutoEdit.Scene.labels.contains($0.identifier) }.map { ($0.identifier, Double($0.confidence)) }) { a, _ in a }
     }
 
     private static func measure(_ photo: Photo, hasSubject: Bool, depth: DepthMap.Found?, faces: [CGRect] = [], in frame: Crop = Crop()) -> AutoFacts {
