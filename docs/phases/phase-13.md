@@ -2,7 +2,7 @@
 
 **Goal:** one click looks at the photo and makes the edits it needs, as ordinary edits you can change, switch off or undo.
 
-In progress: Steps 1 and 2 are done. The research, tests and sources behind it are in [auto-edit-research.md](../auto-edit-research.md). [plan.md](../plan.md) keeps the summary.
+In progress: Steps 1 to 3 are built, and Step 3 is being judged. The research, tests and sources behind it are in [auto-edit-research.md](../auto-edit-research.md). [plan.md](../plan.md) keeps the summary.
 
 ## What you will see
 
@@ -80,6 +80,12 @@ Useful even if Auto is never finished.
 - The boats and the houseboat count as a subject and get a duller sky and water. They need the landscape rule from Step 4.
 - A dark RAW photo of an aurora is brightened gently, without losing the night.
 - Looking takes 0.2 to 0.7 s in a debug build. Not measured in a release build yet.
+
+**Portraits made stronger** (after Step 3, by eye on the three portraits, so still to be judged on more)
+- The background gets darker (−0.75) but keeps its colour (−4). Before, it lost colour instead and looked grey.
+- A small person now gets at least half of the treatment, not a quarter. The vignette is −28.
+- The person is always lifted a little (0.1 to 0.3). More than that left a pale rim around hair, and more vibrance took the texture out of a bright dress. Both only show at 100%, so check there when tuning.
+- Things that are not people keep the old values.
 
 ### Step 3. The button
 - [x] `Editor.auto()`: look in the background, then apply with one `change("Auto")`, so the menu says "Undo Auto".

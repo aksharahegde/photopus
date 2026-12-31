@@ -40,9 +40,12 @@ struct AutoRuleTests {
         #expect(s.lensBlur.enabled && s.lensBlur.focusPoint == person.focus && s.vignette.enabled)
         #expect(s.localEdits.allSatisfy { $0.adjustments.clarity == 0 })
         #expect(plan(with(person) { $0.hasPerson = false }).localEdits.last?.adjustments.clarity == 15)
-        // Lifted more in front of a bright background, and never darkened.
+        // Stronger than for a thing, but with more of the background's colour kept.
+        let thing = plan(with(person) { $0.hasPerson = false }), (mine, its) = (s.localEdits[0].adjustments, thing.localEdits[0].adjustments)
+        #expect(mine.exposure < its.exposure && mine.saturation > its.saturation && s.vignette.intensity < thing.vignette.intensity)
+        // Lifted more in front of a bright background, and always a little.
         func lift(_ light: Double) -> Double { plan(with(person) { $0.subjectLight = light }).localEdits[1].adjustments.exposure }
-        #expect(lift(-3) == 0.35 && lift(-0.2) > lift(0.2) && lift(2) == 0)
+        #expect(lift(-3) == 0.3 && lift(0) > lift(0.1) && lift(2) == 0.1)
     }
 
     @Test func blursOnlyWhereItHelps() {

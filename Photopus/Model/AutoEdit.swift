@@ -18,7 +18,7 @@ struct AutoFacts: Equatable, Sendable {
     var focus: CGPoint?
 }
 
-/// Auto's rules. The values are starting points from docs/auto-edit-research.md, section 5.3.
+/// Auto's rules. The values started from docs/auto-edit-research.md, section 5.3. Those for portraits were then made stronger by eye.
 enum AutoEdit {
     enum Kind { case portrait, subject, other }
 
@@ -35,7 +35,7 @@ enum AutoEdit {
         guard kind != .other else { return s }
 
         // Around a small subject the background is most of the picture, so it changes less.
-        let k = limited(f.subjectShare / 0.15, 0.25...1)
+        let isPortrait = kind == .portrait, k = limited(f.subjectShare / 0.15, (isPortrait ? 0.5 : 0.25)...1)
         func add(_ mask: Mask, _ adjustments: LayerAdjustment) {
             if let i = s.localEdits.firstIndex(where: { $0.mask == mask && $0.isAuto == true }) {
                 s.localEdits[i] = LocalEdit(id: s.localEdits[i].id, name: s.localEdits[i].name, mask: mask, adjustments: adjustments, isAuto: true)
@@ -43,16 +43,23 @@ enum AutoEdit {
                 s.localEdits.append(LocalEdit(name: mask.title, mask: mask, adjustments: adjustments, isAuto: true))
             }
         }
-        add(.background, LayerAdjustment(exposure: -0.35 * k, highlights: -20 * k, temperature: -6 * k, saturation: -12 * k,
-                                         shadowGrade: ToneGrade(hue: 0.53, saturation: 0.12 * k)))
-        // Lifted most when it is darker than what is around it. No clarity on people: it makes skin look rough.
-        add(.subject, LayerAdjustment(exposure: limited((0.5 - f.subjectLight) * 0.3, 0...0.35), shadows: 10, temperature: 4, vibrance: 6,
-                                      clarity: kind == .portrait ? 0 : 15))
+        if isPortrait {
+            // Less light rather than less colour: a background without colour looks grey, not calm.
+            add(.background, LayerAdjustment(exposure: -0.75 * k, highlights: -30 * k, temperature: -5 * k, saturation: -4 * k,
+                                             shadowGrade: ToneGrade(hue: 0.53, saturation: 0.14 * k)))
+            // Lifted most when darker than what is around it, but the further apart the two are, the more a pale rim shows around hair.
+            // Little vibrance, or bright clothes lose their texture. No clarity: it makes skin look rough.
+            add(.subject, LayerAdjustment(exposure: limited((0.5 - f.subjectLight) * 0.3, 0.1...0.3), contrast: 4, shadows: 10, temperature: 4, vibrance: 4))
+        } else {
+            add(.background, LayerAdjustment(exposure: -0.35 * k, highlights: -20 * k, temperature: -6 * k, saturation: -12 * k,
+                                             shadowGrade: ToneGrade(hue: 0.53, saturation: 0.12 * k)))
+            add(.subject, LayerAdjustment(exposure: limited((0.5 - f.subjectLight) * 0.3, 0...0.35), shadows: 10, temperature: 4, vibrance: 6, clarity: 15))
+        }
         // With several subjects it would keep only one of them sharp.
         if s.lensBlur == LensBlur(), let focus = f.focus, f.subjects == 1, f.subjectDepth > 0.2, f.backgroundDetail > 0.5 {
             (s.lensBlur.enabled, s.lensBlur.intensity, s.lensBlur.focusPoint) = (true, 30, focus)
         }
-        if s.vignette == Vignette() { (s.vignette.enabled, s.vignette.intensity) = (true, -12 * k) }
+        if s.vignette == Vignette() { (s.vignette.enabled, s.vignette.intensity) = (true, (isPortrait ? -28 : -12) * k) }
         return s
     }
 
