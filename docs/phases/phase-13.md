@@ -218,5 +218,5 @@ The page shows both versions in SDR at up to 1800 pixels, without the photo's ow
 Each has a default, so none of them holds up Step 1.
 
 1. **Download size.** Is up to 86 MB more acceptable for landscapes? *Default: yes, or the 8-bit version if it is good enough.*
-2. **Release.** Portraits first in one version and landscapes in the next, or both together? *Default: after 1.0, both together.*
+2. **Release.** Portraits first in one version and landscapes in the next, or both together? *Default: after 1.0, both together.* **Decided: both together in 0.10,** before the blind comparison. Its results go into a later version.
 3. **Test photos.** Can you collect the missing kinds listed above? *Default: I look for public domain photos.*

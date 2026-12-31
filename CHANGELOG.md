@@ -2,7 +2,7 @@
 
 What people using Photopus will notice. Before 1.0, anything may still change, but edits you have saved should keep opening.
 
-## Unreleased
+## 0.10 (1 January 2027)
 
 - Auto: one click looks at the photo and makes the edits it needs, such as light, separate edits for the subject and background or for sky, water and land, lens blur and a vignette. They are ordinary edits, so you can change them or undo them all at once.
 - Sky and Water masks, next to Subject and Background in Add Edit. Photos that use them need this version or later; Photopus 0.9 leaves their edits alone and says they are newer.
