@@ -1,0 +1,203 @@
+# Product Requirements Document (PRD): Precision Photo Editor for macOS
+
+## 1. Product Overview
+
+A lightweight, high-throughput, non-destructive photo editor for macOS built natively on Apple Silicon. It replicates the fast, intuitive local-editing workflow of mobile apps like Snapseed—specifically combining one-click AI masking, independent masked color grading, depth-aware lens blur, and monochrome looks—while maintaining studio-grade color precision in linear wide-gamut space.
+
+* **Target Platform:** macOS 26+, Apple Silicon only (relies on the Neural Engine and unified memory). Intel Macs are not supported.
+* **Core Philosophy:** Zero-copy GPU pipeline, non-destructive edit stack, minimalist dark-mode interface, and instant visual feedback at 60–120 fps during slider adjustments.
+* **Out of Scope (v1):** Cloud syncing, layer-based raster compositing/cloning, text/sticker overlays, video editing, multi-device library management, 90° rotation, copy/paste of edits between photos, and a histogram.
+* **Distribution:** Direct download as a signed and notarized app. Not sandboxed, not on the Mac App Store.
+
+---
+
+## 2. Technical Architecture Specification
+
+### 2.1 Framework & Stack
+
+* **UI Layer:** SwiftUI (controls, sidebars, inspector panels, crop overlay, toolbar).
+* **Canvas & Rendering:** `MTKView` wrapped in `NSViewRepresentable` driven by Metal and Core Image.
+* **On-Device ML / Vision:** Apple `Vision` framework (`GenerateForegroundInstanceMaskRequest`) for foreground/background isolation; Core ML (Depth Anything V2 Small, 16-bit `.mlpackage`, about 50 MB) for monocular depth estimation on non-Portrait photos.
+* **RAW & Image I/O:** `CIRAWFilter` for RAW decoding; `CGImageDestination` / `CIContext` for HEIF, JPEG, PNG, and 16-bit TIFF export.
+
+### 2.2 Color & Precision Pipeline
+
+* **Working Color Space:** Extended Linear Display P3 (`extendedLinearDisplayP3`).
+* **Live Preview Format:** 16-bit half-float (`RGBAh`).
+* **Export Format:** 32-bit float (`RGBAf`) with intermediate caching disabled. Keep the default context memory limit unless measurement shows a need to raise it.
+* **Dual-Context Strategy:** Maintain two separate `CIContext` instances—one persistent preview context backed by the `MTKView` Metal command queue (caches intermediates between slider drags), and one dedicated export context (skips caching to minimize peak RAM usage).
+* **Redraw Policy:** Set `MTKView.enableSetNeedsDisplay = true` so frames render strictly on state change, brush stroke, zoom, or resize—zero idle GPU consumption.
+* **View Setup:** Set `framebufferOnly = false` so Core Image can use Metal compute, and pass `CIRenderDestination` a block that returns the drawable texture so encoding can start before the previous frame finishes.
+* **HDR Input:** Load gain-map photos (such as Ultra HDR JPEGs) with `CIImage`'s `expandToHDR` option, and keep values above 1.0 through the whole pipeline.
+* **HDR or SDR per Photo:** Each photo has a dynamic range setting. It defaults to HDR when the source file is HDR and to SDR otherwise, and the user can change it. RAW files default to SDR.
+* **HDR Canvas:** `MTKView` with `rgba16Float`, `wantsExtendedDynamicRangeContent = true`, and an extended linear Display P3 color space. Follow the screen's current headroom (`NSScreen.maximumExtendedDynamicRangeColorComponentValue`), which changes with brightness and when the window moves to another screen.
+* **Output Roll-Off:** One custom kernel maps the image to a target headroom: 1.0 for SDR, the screen's headroom for the canvas, or the content's own headroom for HDR export. It must leave midtones unchanged and compress only highlights, followed by a clamp. Do not use `CISystemToneMap` for this: in testing it darkened midtones in HDR images by up to about 40%.
+* **ML Input:** Subject masking and depth estimation always receive the SDR version of the source image.
+* **HDR-Safe Filters:** Do not use filters that clip above 1.0, including `CIPhotoEffect*` and `CIColorCurves` with its default 0–1 domain.
+
+### 2.3 Proxy vs. Full-Resolution Execution
+
+* **Preview:** Generate a screen-sized proxy `CIImage` on file open for real-time slider scrubbing (use `CIRAWFilter.scaleFactor` for RAW). When zoom exceeds the proxy's resolution, render the visible region from the full-resolution source.
+* **Export:** Replay the exact same non-destructive edit graph against the full-resolution source image (or `CIRAWFilter` output) on save.
+* **Resolution Independence:** Store every spatial value (blur radius, clarity and sharpening radius, feather, brush size) as a fraction of the image's long edge, and convert to pixels at render time. Without this, preview and export will not match.
+
+---
+
+## 3. Functional Requirements
+
+### 3.1 Local Edits & Masking
+
+Beyond the global grade, users can add any number of **local edits**. Each local edit is one mask plus its own independent adjustments, so different areas can be graded differently (for example, brighten a face, add blue to a jacket, darken a sign).
+
+* **Managing Edits:** Add, select, rename, duplicate, reorder, turn on/off, set opacity, and delete.
+* **Overlaps:** Edits apply in list order, so their effects stack where masks overlap. Add/subtract/intersect between masks is out of scope for v1.
+* **Multiple Edits per Type:** Any mask type can be used more than once, such as two gradients or several brush areas.
+
+**Mask types:**
+
+* **Subject Mask (Auto):** One-click foreground isolation via Apple Vision. Run once on image open (asynchronously) and cache the result, shared by every Subject and Background edit.
+* **Background Mask (Auto):** Logical inverse of the subject mask (`CIColorInvert`).
+* **Manual Brush Mask:** Interactive soft-edge brush allowing users to paint or erase. Strokes are saved as data in the edit state (section 4) and drawn into a GPU-backed `.r16Float` Metal texture (`MTLTexture`) via a lightweight compute shader. The texture is only a cache and can always be rebuilt from the strokes. Configurable brush size, hardness/feather, and opacity.
+* **Area / Gradient Mask:** Linear and radial gradient masks with draggable handles on the canvas to isolate sky, foreground, or localized regions.
+* **Edge Refinement:** Take the low-resolution Vision mask (`generateMask`, not the pre-scaled version) and upsample it with `CIGuidedFilter`, using the source image as the guide, then clamp to 0–1. The filter has no effect on a mask that is already full size, and has no typed Swift API, so create it by name. Compare against `CIEdgePreserveUpsample` on real hair before choosing. Refine brush masks only when the stroke ends.
+* **Mask Overlay Preview:** Toggleable translucent ruby/color overlay showing active mask coverage for the selected edit. Shown automatically while painting or dragging mask handles.
+
+### 3.2 Color Grading & Local Adjustments
+
+The **Global** grade and every **local edit** use the same adjustment stack:
+
+* **Light:** Exposure (EV), Contrast, Highlights, Shadows, Whites, Blacks.
+* **Color:** Temperature, Tint, Saturation, Vibrance.
+* **3-Way Tonal Grading:** Independent hue/saturation/luminance adjustments for **Shadows**, **Midtones**, and **Highlights** (implemented via a fused Core Image Metal kernel or `CIColorPolynomial` for smooth, artifact-free transitions in linear space).
+* **Detail:** Clarity / Local Contrast and Sharpening.
+* **Blending:** Each local edit composites over the running image using `CIBlendWithMask`, scaled by its opacity.
+* **RAW Files:** Apply global exposure, temperature, and tint in `CIRAWFilter` at decode time rather than afterwards.
+
+### 3.3 Lens Blur (Auto + Manual)
+
+* **Auto Depth Mode:**
+* If the image contains embedded depth/disparity metadata (e.g., iPhone Portrait photos), extract and normalize it directly.
+* If no depth metadata exists, run the bundled Core ML depth estimation model (`Depth Anything V2`) once on demand and cache the normalized depth map.
+
+
+* **Manual Focus Mode:** Allow users to switch to a **Radial** (oval/circular focus zone) or **Linear** (tilt-shift band) blur mask controlled directly on the canvas.
+* **Controls:** Blur Strength (radius), Focus Point / Plane (click-to-focus on depth map), Transition Falloff, and optional highlight bokeh boost.
+* **Implementation:** Work in linear HDR space so bright highlights form clean bokeh rather than muddy gray spots. Use `CIDepthBlurEffect` when native disparity data is available. For all other photos:
+  * Compute blur amount from distance to the focus plane, `abs(depth − focusDepth)`, minus a sharp zone, then falloff. Upsample the depth map with the same edge-aware step as masks.
+  * **Known risk:** `CIMaskedVariableBlur` smears a sharp subject into the blurred background, and `CIBokehBlur` accepts no mask. Prototype this feature first. Try filling the subject area before blurring and compositing the sharp subject on top; if that is not good enough, write a custom Metal gather kernel.
+
+### 3.4 Crop & Geometry
+
+* **Aspect Ratios:** Freeform, Original, 1:1, 4:5, 3:2, 4:3, 16:9, 9:16, plus orientation flip (portrait/landscape).
+* **Controls:** Interactive draggable corner/edge handles, rule-of-thirds alignment grid (visible while dragging), and fine straighten/rotation slider (±45°).
+* **Behavior:** Strictly non-destructive. Store normalized coordinates (`x`, `y`, `width`, `height`, `rotationDegrees`) in the edit state and apply via transform + `CICrop` at the end of the pipeline.
+
+### 3.5 Vignette
+
+* **Controls:** Intensity (darken or lighten), Radius, Softness/Falloff, and optional center point offset.
+* **Implementation:** Use a small custom Core Image kernel anchored relative to the **cropped** output bounds so the vignette stays centered after cropping. Do not use `CIVignetteEffect`: its lightening direction blows out the image edges.
+
+### 3.6 Black & White
+
+* **Presets:** Clean Mono, High-Contrast Noir, Tonal/Neutral, Silver/Film, and Warm/Sepia.
+* **Controls:** Red/Green/Blue channel mix weights (linear luminance contributions), Contrast curve intensity, and optional subtle tint/split-tone hue and strength.
+* **Implementation:** Custom `CIColorMatrix` in linear space for channel mixing, followed by our own tone curve (`CIToneCurve` with `extrapolate` enabled). `CIPhotoEffectMono`, `CIPhotoEffectNoir`, and `CIPhotoEffectTonal` are visual references only, because they clip highlights by default.
+
+### 3.7 History, Comparison & File Management
+
+* **Undo / Redo:** Snapshot-based state stack (`EditDocumentState`) supporting unlimited lightweight undo/redo with standard `Cmd+Z` / `Cmd+Shift+Z` shortcuts. Record one step per completed slider drag or brush stroke. Selecting an edit or switching panels is not an undo step.
+* **Before / After Comparison:** Press-and-hold `M` or `Space` (or use the toolbar button) to temporarily bypass the edit graph and view the unedited original.
+* **Reset:** Reset individual slider (double-click slider or label), reset selected local edit, or reset entire photo.
+* **Sidecar Persistence:** Save and load non-destructive edit state, including brush strokes, as a JSON sidecar alongside or linked to the source image so work can be resumed. Include a schema version and a fingerprint of the source file so edits are never applied to the wrong photo, and do not rely on an absolute file path.
+* **Export Dialog:** Format selector (JPEG, HEIF, PNG, 16-bit TIFF), quality slider, color space option (Display P3 / sRGB), HDR toggle, and optional max-dimension resize.
+* **HDR Export:** JPEG and HEIF only, written as a normal SDR image plus an ISO gain map, so the same file looks right on both SDR and HDR screens. PNG and TIFF export as SDR in v1.
+* **SDR Preview:** A View Options toggle shows the SDR version of an HDR photo. On screens without HDR support, the canvas always shows the SDR version and says so.
+* **HDR Overlay:** A toggle that marks every area brighter than SDR white (above 1.0 before the output roll-off), so highlights can be judged on a screen without HDR. Available for photos set to HDR. Uses a different color from the mask overlay, and never appears in exports.
+
+---
+
+## 4. Non-Destructive Data Model Specification
+
+The entire edit state must be represented as a single `Codable`, `Equatable` value struct so snapshots, undo/redo, and JSON serialization remain trivial:
+
+```text
+EditDocumentState
+├── schemaVersion
+├── source (fingerprint, dimensions, colorSpace, hasEmbeddedDepth)
+├── dynamicRange (hdr / sdr)
+├── globalAdjustments (LayerAdjustment)
+├── localEdits: [LocalEdit]            (ordered, any number)
+├── lensBlur (enabled, mode: auto/radial/linear, intensity, focusPoint, manualGeometry: linear/radial, falloff, highlightBoost)
+├── monochrome (enabled, preset, rgbMixWeights, contrast, tintColor, tintIntensity)
+├── vignette (enabled, intensity, radius, falloff, centerOffset)
+└── crop (normalizedRect, rotationDegrees, aspectRatioPreset)
+
+LocalEdit
+├── id
+├── name
+├── isEnabled
+├── opacity
+├── mask (one of)
+│   ├── subject
+│   ├── background
+│   ├── brush (strokes: [BrushStroke])
+│   ├── linearGradient (startPoint, endPoint, feather)
+│   └── radialGradient (center, radii, rotation, feather, inverted)
+└── adjustments (LayerAdjustment)
+
+BrushStroke
+├── points (normalized to the source image)
+├── size (fraction of the long edge)
+├── hardness
+├── opacity
+└── mode (paint / erase)
+```
+
+**Kept outside this struct**, so they never create undo steps or enter the sidecar:
+
+* **View state:** selected local edit, open panel, zoom, and visibility of the mask overlay, HDR overlay, and SDR preview.
+* **Caches:** subject mask, depth map, brush textures. All can be rebuilt from the source image and edit state.
+
+All mask geometry is stored in source-image coordinates. Canvas handles and brush input convert through the inverse of the crop and rotation transform.
+
+---
+
+## 5. User Interface & Interaction Guidelines
+
+The full specification is in [design.md](design.md). If the two disagree on appearance or interaction, design.md wins.
+
+* **Layout:** Three-zone, always-dark window built from standard macOS controls.
+* **Top Toolbar:** File name; Adjust / Effects / Crop tabs; Show Original; a View Options menu (Show Mask, Show HDR Overlay, Preview in SDR); Export; Show/Hide Inspector. Open, Undo/Redo (with standard shortcuts) and Revert to Original are menu commands. Undo, Redo and Revert can also be added to the toolbar by customizing it.
+* **Center Canvas:** Uncluttered image viewport with pinch-to-zoom, pan, double-click to fit/100%, and interactive overlays for Crop, Manual Brush, Gradient Handles, and Depth Focus Point.
+* **Right Inspector Panel:** Can be hidden, with one tab per kind of edit:
+  1. **Adjust** (applies to the selected edit): Edit List (Global always first, then local edits, with an Add button: Subject / Background / Brush / Linear Gradient / Radial Gradient), mask options, Light, Color, Color Grading (Shadows / Midtones / Highlights), Detail
+  2. **Effects** (whole photo): Lens Blur, Black & White, Vignette
+  3. **Crop** (whole photo): Straighten, Orientation, Aspect
+* **Visual Design:** A fixed neutral dark grey canvas (to prevent color perception bias while grading). Liquid Glass comes from the system toolbar, inspector, menus and sheets; the only custom `glassEffect` is a small status label on the canvas. No glass on the photo or on inspector rows. Title case for section names, buttons and menus; sentence case for messages and tooltips.
+* **Slider Ergonomics:** Live numeric readout next to each slider label, center detent for bipolar sliders (e.g., Exposure, Temperature, Vignette) via SwiftUI's `neutralValue`, and double-click to reset to default.
+
+---
+
+## 6. Execution Pipeline Order (Filter Graph)
+
+The render engine must construct the lazy `CIImage` graph in this exact deterministic order:
+
+1. **Source Decode:** Load image or RAW (`CIRAWFilter`) into linear extended Display P3.
+2. **Global Grade:** Apply `globalAdjustments` to the entire frame.
+3. **Local Edits:** For each enabled entry in `localEdits`, in list order, apply its `LayerAdjustment` to the running image and composite via `CIBlendWithMask`.
+4. **Lens Blur:** Apply variable bokeh/depth blur using cached depth map or manual radial/linear mask.
+5. **Monochrome:** Apply weighted R/G/B channel mixer and optional toning curve if enabled.
+6. **Geometry / Crop:** Apply rotation straighten transform and crop to `cropRect`.
+7. **Vignette:** Apply the custom vignette kernel centered on the resulting cropped bounds.
+8. **Output Transform:** Apply the shared roll-off for the target headroom (SDR or HDR), then render into `MTKView` drawable (Display P3) for preview, or write to target color space/format for export.
+
+---
+
+## 7. Non-Functional Requirements & Acceptance Criteria
+
+* **Responsiveness:** Slider drags and brush strokes should maintain fluid 60 fps+ on Apple Silicon M-series Macs when scrubbing a 24MP–50MP image via proxy rendering, with up to 4 local edits active. More edits may lower the frame rate but must never block the UI.
+* **Masking Speed:** Initial AI subject/background mask generation completes asynchronously without blocking the UI thread, displaying a subtle non-modal spinner until cached.
+* **Color Fidelity:** Exported images must visually match the on-screen Display P3 preview with no noticeable gamma shifts, crushed blacks, or clipped highlights. SDR exports are compared with the SDR preview, and HDR exports with the HDR preview on an HDR screen.
+* **HDR Round Trip:** An unedited HDR photo, exported and reopened, keeps its highlight brightness and SDR appearance within a set tolerance.
+* **Preview/Export Parity:** An automated test renders the same edit through both paths, downsizes the export, and compares the two within a set tolerance.
+* **Memory Safety:** Opening and exporting high-resolution RAW/TIFF files sequentially must release temporary Metal textures and intermediate `CIContext` caches promptly so memory remains bounded.

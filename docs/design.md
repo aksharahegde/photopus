@@ -1,0 +1,600 @@
+# Photopus: Design Specification
+
+**Target:** macOS 26 and later, Apple Silicon. Covers every component in PRD §5.
+**Goal:** Photopus should look and behave as if Apple shipped it.
+
+Each rule is tagged with where it comes from:
+
+- **[Apple]** Apple's Human Interface Guidelines, documentation or WWDC sessions
+- **[Photos]** how Apple's Photos app does it
+- **[Measured]** tested on this Mac (macOS 27.3.1)
+- **[Choice]** our decision where Apple gives no answer
+
+---
+
+## 1. The five rules
+
+1. **Use the system control.** Standard toolbars, inspectors, sliders and sheets get Liquid Glass automatically, and they pick up changes in each macOS release. A custom copy goes out of date. [Apple]
+2. **Glass is for controls, never for content.** Liquid Glass sits in a layer above the photo. The photo, its background and the rows inside the inspector are not glass. [Apple]
+3. **The photo is the only colourful thing.** Toolbar symbols are one colour. The user's accent colour appears only on selection, slider fills and the default button. [Apple]
+4. **Do what Photos does.** Use the same names, places and keys. When Photos has no equivalent (local edits, colour wheels), look at Pixelmator Pro, which Apple owns.
+5. **When unsure, remove it.** Fewer visible controls, with the rest in menus.
+
+## 2. Structural decisions
+
+| Topic | Original PRD | This spec (now in the PRD too) | Why |
+|---|---|---|---|
+| Inspector | One scroll of seven sections | Three tabs: **Adjust, Effects, Crop** | Photos splits editing into Adjust, Filters and Crop. It also fits our data: everything in Adjust can apply to a local edit, while everything in Effects and Crop applies to the whole photo. |
+| Toolbar | Eight buttons | Five items, the rest in menus | Apple recommends about three groups at most. |
+| Undo/Redo | Toolbar | Edit menu and shortcuts, optional in the toolbar | Apple says to add these buttons only when necessary. Photos leaves them out. |
+| Capitals | Sentence case everywhere | Title case for sections, buttons, menus and tabs. Sentence case for messages, hints and tooltips. | Apple's macOS convention. |
+| "Monochrome" | Section name | **Black & White** | Photos' name for it. |
+| Appearance | Always dark | **Kept** | Apple discourages dark-only apps but allows it "in rare cases", such as immersive media viewing. Judging colour needs steady surroundings. |
+
+---
+
+## 3. Window
+
+```text
+┌──────────────────────────────────────────────────────────────────────────────┐
+│ ● ● ●  IMG_2041        ( Adjust | Effects | Crop )     (◫  👁⌄) (⇪)  (▯▮)    │ 52
+│        Edited                                                                │
+├───────────────────────────────────────────────────────┬──────────────────────┤
+│                                                       │ Edits              + │
+│                                                       │ ┌──────────────────┐ │
+│              ┌─────────────────────────┐              │ │ Global           │ │
+│              │                         │              │ │ Subject        👁 │ │
+│              │          photo          │              │ └──────────────────┘ │
+│              │                         │              │ ⌄ Light            ↶ │
+│              └─────────────────────────┘              │ ┌──────────────────┐ │
+│                                                       │ │ Exposure   +0.35 │ │
+│                                                       │ │ ─────●────────── │ │
+│                 neutral canvas                        │ └──────────────────┘ │
+└───────────────────────────────────────────────────────┴──────────────────────┘
+                                                                300
+```
+
+| Part | Spec | Source |
+|---|---|---|
+| Scene | One window per photo, using `WindowGroup` | Choice |
+| Default size | 1280 × 800 pt | Choice |
+| Minimum size | 900 × 600 pt, with `.windowResizability(.contentMinSize)` | Choice |
+| Toolbar | `.unified`. The system made it 52 pt high. Never set the height. | Measured |
+| Inspector | `.inspector(isPresented:)`, 300 pt ideal, 270 minimum, 360 maximum | Apple / Choice |
+| Corners, title bar, shadows | Always the system's | Apple |
+| Bottom bar | None. People often push the bottom of a window off screen. | Apple |
+| Full screen | Supported. The toolbar behaves as the system decides. | Apple |
+
+The inspector is **edge-to-edge glass beside the content**, not a floating panel. Sidebars and inspectors look different on purpose. [Apple]
+
+Never place anything behind the toolbar or inspector to change their look: no `NSVisualEffectView`, `presentationBackground` or coloured fill. These block the glass. [Apple]
+
+## 4. Colour
+
+Use system colours by name. The values below are for reference only. They were measured in dark mode, and Increase Contrast changes them.
+
+| Use | Colour | Dark value (sRGB) |
+|---|---|---|
+| Main text | `.primary` / `labelColor` | white, 85% |
+| Values at default, icons, hints | `.secondary` / `secondaryLabelColor` | white, 55% |
+| Dividers | `separatorColor` | white, 12% |
+| Selection, slider fill, default button | `Color.accentColor` | user's choice |
+| Delete | `.red`, through `role: .destructive` | system |
+| **Canvas** | **Fixed neutral grey, custom** | **30, 30, 30** |
+
+- **The canvas is the one hard-coded colour.** macOS can tint window backgrounds with the desktop picture, which would put a colour cast around the photo. A fixed grey avoids that. It matches the measured `windowBackgroundColor`. [Choice]
+- **Respect the user's accent colour.** Never force blue. [Apple]
+- **Never use colour alone** to show a state. Pair it with a symbol, value or pattern. [Apple]
+- Text needs a contrast of at least 4.5:1. [Apple]
+
+**Overlay colours** [Choice]
+
+| Overlay | Look |
+|---|---|
+| Mask | `systemRed` at 50% |
+| HDR | `systemYellow` diagonal stripes, 6 pt apart |
+
+The stripes keep the two overlays distinct for people with colour blindness, and in photos that already contain red or yellow.
+
+## 5. Type
+
+San Francisco, through text styles only. Never set a font name or point size. macOS has no Dynamic Type, so these sizes are fixed. The minimum is 10 pt. [Apple]
+
+| Use | Style | Size |
+|---|---|---|
+| Section header, window title | `.headline`, set by the system | 13 bold |
+| Edit rows, menus, sheets | `.body` | 13 |
+| Slider name and value | `.callout` | 12 |
+| Wheel names, footnotes | `.subheadline` | 11 |
+| Welcome screen title | set by `ContentUnavailableView` | system |
+
+Numbers always use `.monospacedDigit()`, so they do not shift while dragging.
+
+## 6. Shape, size and spacing
+
+- Do not set control heights. Set `controlSize` and let the system choose. [Apple]
+- Mini, small and regular controls are rounded rectangles. Large and extra large are capsules. [Apple]
+- Shapes near a window corner use `.rect(corners: .concentric(minimum: 8))`, so the curves line up. [Apple]
+- Never put a border or shadow around the photo.
+
+**System control heights on macOS 27.3.1, in points** [Measured]
+
+| Control | Mini | Small | Regular | Large | Extra large |
+|---|---|---|---|---|---|
+| Button, segmented, pop-up, switch | 13–16 | 20 | 24 | 28 | 36 |
+| Slider | 12 | 14 | 16 | 20 | 20 |
+
+**Which size to use:** inspector controls are **small**, wheel luminance sliders are **mini**, sheet controls are **regular**, and the welcome screen button is **large**.
+
+**Spacing** uses 2, 4, 8, 10, 14 and 24. [Choice]
+
+| Between | Points |
+|---|---|
+| Slider name and track | 2 |
+| Icon and label in a row | 8 |
+| One slider and the next | 10 |
+| Wheels | 14 |
+| Photo and canvas edge at Fit | 24 |
+| Inspector card edges and section gaps | set by the grouped form |
+
+## 7. Liquid Glass
+
+**Where it appears**
+
+| Element | How |
+|---|---|
+| Toolbar buttons and tabs | Automatic |
+| Inspector background | Automatic |
+| Menus, popovers, sheets, alerts | Automatic |
+| Canvas badge and hint (§10.6) | `.glassEffect(.regular, in: .capsule)`. **The only custom glass in the app.** |
+
+**Where it never appears:** on the photo, inside inspector rows, on another glass surface, or on crop and gradient handles.
+
+- Use `.regular`. It keeps text readable over any photo. `.clear` needs a 35% dark layer over bright content, so we do not use it. [Apple]
+- Do not tint glass, except for the system's prominent button style.
+- If two custom glass pieces are ever on screen together, wrap them in one `GlassEffectContainer`. [Apple]
+- Leave the scroll edge effect on automatic. [Apple]
+
+**macOS 26 and 27 differ, and we do nothing about it.** On 27, glass blurs what is behind it more, has a darker edge, and users can set it anywhere from clear to tinted. Toolbars become more solid over scrolling content, and all windows share a tighter corner radius. Apps using standard components get this automatically. From Xcode 27, opting out of the new design is no longer possible. [Apple]
+
+---
+
+## 8. Toolbar
+
+| Position | Item | Symbol | Behaviour |
+|---|---|---|---|
+| Leading | File name, with "Edited" as the subtitle | – | `navigationTitle`, `navigationSubtitle` |
+| Centre | **Adjust / Effects / Crop** | text only | Segmented `Picker` in `.principal` |
+| Trailing, group 1 | Show Original | `square.split.2x1` | Hold to view, or click to toggle |
+| Trailing, group 1 | View Options | `eye` | Menu, below |
+| Trailing, group 2 | Export… | `square.and.arrow.up` | Opens the export sheet |
+| Trailing, group 3 | Inspector | `sidebar.trailing` | Shows or hides the inspector |
+
+**View Options menu** (a checkmark shows what is on)
+
+- Show Mask
+- Show HDR Overlay (dimmed for SDR photos)
+- Preview in SDR (dimmed for SDR photos)
+
+**Rules**
+
+- Separate groups with `ToolbarSpacer(.fixed)`. Each group gets its own piece of glass. [Apple]
+- Do not mix text and symbols in one group. [Apple]
+- Every symbol has an accessibility label and a tooltip. [Apple]
+- Every toolbar command is also in the menu bar. [Apple]
+- Export is not tinted. Colour next to the photo should be rare. [Choice]
+- Use `.toolbar(id:)` so people can customise it. Offer Undo, Redo, Zoom and Revert to Original as extras.
+- Hiding the inspector while in Crop keeps the crop frame on the canvas.
+
+## 9. Inspector
+
+One `Form` with `.formStyle(.grouped)` per tab. The previews below use real system controls. The wheels are a mock-up. Glass does not show in this kind of capture, and accents look grey because the window was inactive.
+
+| Adjust | Effects | Crop |
+|---|---|---|
+| ![Adjust](design/inspector-adjust.png) | ![Effects](design/inspector-effects.png) | ![Crop](design/inspector-crop.png) |
+
+### 9.1 Adjustment slider
+
+The most used component. Build it once and use it everywhere.
+
+```text
+Exposure                    +0.35     .callout, value right-aligned
+────────────●━━━──────────────────    Slider, .small
+```
+
+| Property | Spec |
+|---|---|
+| Control | `Slider(value:in:neutralValue:)`, `.controlSize(.small)` |
+| Fill | From the neutral point to the knob, in the accent colour |
+| Row height | About 31 pt plus a 10 pt gap |
+| Lines between sliders | None. The whole group is one form row. |
+| Value at default | `.secondary` |
+| Value when changed | `.primary`, with a sign: `+25`, `-12` |
+| Click the value | Edit as text. `Return` applies, `Esc` cancels. Out-of-range numbers are clamped. |
+| Double-click slider or name | Reset to default. Same as Photos. |
+| Arrow keys when focused | One step. `Shift` makes it ten. |
+| While dragging | The photo updates live. One undo step on release. |
+| Right-click | Reset [Name] |
+| VoiceOver | Name, value and unit: "Exposure, plus 0.35 stops" |
+
+A system slider may consume the double-click before we see it. Test this first in Phase 3. If it does, wrap `NSSlider` and keep its look.
+
+**Ranges** [Choice; tune in Phase 2]
+
+| Slider | Range | Shown as |
+|---|---|---|
+| Exposure | −5 to +5 | `+0.35` |
+| Contrast, Highlights, Shadows, Whites, Blacks | −100 to +100 | `+25` |
+| Temperature, Tint, Saturation, Vibrance, Clarity | −100 to +100 | `+25` |
+| Sharpening, Opacity | 0 to 100 | `80` |
+
+### 9.2 Section
+
+- `Section(isExpanded:)` with the system disclosure arrow. Remember which sections are open.
+- Title case, bold, never all capitals. [Apple]
+- When something inside has changed, show a small borderless `arrow.uturn.backward` button on the right with the tooltip "Reset Light". Hidden otherwise.
+- Light and Color start open. Color Grading and Detail start closed.
+
+Photos also has a checkmark that turns a section off temporarily. We leave it out, because it would need a new on/off value for each section in the saved file.
+
+### 9.3 Edit list (Adjust tab)
+
+| Property | Spec |
+|---|---|
+| Row | 28 pt high. Symbol, name, then an eye button on the right. |
+| Selected | Accent fill, white text, 6 pt corners |
+| Turned off | Symbol and name in `.secondary`, with `eye.slash` |
+| Global | Always first. No eye, and cannot be moved, renamed or deleted. |
+| Add | `plus` in the header, opening a menu: Subject, Background, Brush, Linear Gradient, Radial Gradient |
+| Rename | Double-click the name, or press `Return` |
+| Reorder | Drag. An accent line shows where it will land. |
+| Delete | `Delete` key. No alert, because undo brings it back. [Apple] |
+| Right-click | Rename, Duplicate, Turn Off, Reset, Delete |
+| Below the rows | Opacity slider, for local edits only |
+| Many edits | Grows to six rows, then scrolls inside itself |
+| New edit names | "Subject", then "Subject 2" |
+
+`listRowBackground` did not draw the selection inside a grouped form in testing. [Measured] The preview uses plain rows with their own background, so arrow keys, focus and drag must be added by hand.
+
+**Symbols**
+
+| Edit | Symbol |
+|---|---|
+| Global | `photo` |
+| Subject | `person.fill` |
+| Background | `person.and.background.dotted` |
+| Brush | `paintbrush.pointed.fill` |
+| Linear Gradient | `square.tophalf.filled` |
+| Radial Gradient | `circle.circle` |
+
+**Subject states**
+
+| State | Shown |
+|---|---|
+| Finding the subject | Small spinner in place of the eye |
+| None found | `exclamationmark.triangle`, with the text "No subject found. Try a brush or gradient instead." under the list |
+
+### 9.4 Mask options (Adjust tab, under Edits)
+
+A **Mask** section appears only when the selected edit has settings.
+
+| Edit | Controls |
+|---|---|
+| Brush | Paint / Erase segmented control, Size, Hardness, Opacity |
+| Linear Gradient | Feather |
+| Radial Gradient | Feather, Invert switch |
+
+Name the brush's slider "Brush Opacity", so it is not confused with the edit's own Opacity.
+
+### 9.5 Light, Color and Detail
+
+| Section | Sliders, in order |
+|---|---|
+| Light | Exposure, Contrast, Highlights, Shadows, Whites, Blacks |
+| Color | Temperature, Tint, Saturation, Vibrance |
+| Detail | Clarity, Sharpening |
+
+When **Global** is selected, Light also has a **Dynamic Range** pop-up: HDR or Standard. If the screen cannot show HDR, a `.subheadline` note under it says: "This display can't show HDR. You're seeing the standard version."
+
+### 9.6 Color Grading wheels
+
+macOS has no colour wheel control, so this is custom. Pixelmator Pro has the same three-wheel layout.
+
+| Property | Spec |
+|---|---|
+| Layout | Three 68 pt wheels in a row, with 14 pt gaps. This fits a 300 pt inspector. [Measured] |
+| Name | Shadows, Midtones, Highlights above each wheel, `.subheadline`, `.secondary` |
+| Wheel | Hue around the edge, fading to neutral grey in the centre, with a thin white 15% edge |
+| Knob | 10 pt white dot. Angle sets hue and distance sets saturation. |
+| Below | Mini slider for luminance, neutral in the middle, with the tooltip "Luminance" |
+| Double-click | Resets that wheel and its luminance |
+| `Shift`-drag | Keeps the hue and changes only saturation |
+| Arrow keys | Up and down for saturation, left and right for hue |
+| VoiceOver | Three adjustable values: hue, saturation, luminance |
+| At 270 pt wide | Wheels shrink to 58 pt |
+
+68 pt is small for precise work. Clicking a wheel's name opens a popover with one 160 pt wheel and number fields.
+
+### 9.7 Effects tab
+
+Each effect is a card with a small switch in its first row. Its controls appear only while it is on.
+
+**Lens Blur**
+
+| Control | Component |
+|---|---|
+| Focus: Auto, Radial, Linear | Segmented |
+| Strength, Falloff | Slider, 0 to 100 |
+| Highlight Boost | Slider, 0 to 100 |
+| Show Depth | Switch, Auto only |
+
+While the depth model runs, a small spinner sits next to Focus and the sliders are dimmed. Turning on Auto shows the canvas hint "Click to change focus". That wording comes from Photos.
+
+**Black & White**
+
+| Control | Component |
+|---|---|
+| Style | Pop-up: Clean, Noir, Tonal, Silver, Sepia |
+| Red, Green, Blue | Sliders. The double-click default is the style's own value. |
+| Contrast | Slider, −100 to +100 |
+| Tint | Slider for hue and one for strength |
+
+Changing a slider after choosing a style shows the style as "Custom". The preview shows a colour well for Tint, but sliders fit the saved data better.
+
+**Vignette**
+
+| Control | Component |
+|---|---|
+| Strength | −100 to +100. Negative darkens. |
+| Radius, Softness | 0 to 100 |
+| Centre | Dragged on the canvas. Double-click the point to reset it. |
+
+The saved file calls these `intensity` and `falloff`. The labels follow Photos.
+
+### 9.8 Crop tab
+
+| Control | Component |
+|---|---|
+| Straighten | Slider, −45° to +45°, shown as `-1.4°` |
+| Orientation | Two-segment symbol control: `rectangle`, `rectangle.portrait`. Dimmed for Freeform and Square. |
+| Aspect | Rows: Freeform, Original, Square, 4:5, 3:2, 4:3, 16:9, 9:16 |
+| Reset Crop | Full-width button. Dimmed when there is nothing to reset. |
+
+The selected ratio shows a trailing `checkmark`. The preview's radio buttons are only a stand-in.
+
+Choosing 16:9 or 9:16 also sets the matching orientation. `Return` or switching tabs keeps the crop. `Esc` restores the crop from when the tab was opened.
+
+---
+
+## 10. Canvas
+
+### 10.1 Viewing
+
+| Action | Input |
+|---|---|
+| Zoom | Pinch, `⌘+`, `⌘−` |
+| Fit / 100% | Double-click, or `Z` |
+| Pan | Two-finger scroll, or drag when zoomed in. In Brush, hold `Space` and drag. |
+| Show original | Hold `M`, or hold `Space` when no brush is active |
+
+- Fit leaves a 24 pt margin.
+- At 200% and above, show square pixels without smoothing.
+- Double-click does nothing while painting.
+
+### 10.2 Handles
+
+Shared by crop, gradients, focus and vignette. Handles are **content, not glass**.
+
+| Property | Spec |
+|---|---|
+| Line | 1.5 pt white with a soft dark shadow, so it shows on any photo |
+| Point | 12 pt white circle, with a 24 pt click area |
+| Selected | Accent-coloured centre |
+| Size | Fixed on screen at any zoom level |
+| While dragging | Lines stay, other controls fade out |
+
+### 10.3 Crop
+
+- White 1 pt frame with thicker corner brackets, like Photos.
+- The area outside is the photo under 60% black.
+- A rule-of-thirds grid shows while dragging. A finer grid shows while straightening.
+- Dragging outside the frame rotates the photo. [Photos]
+- `Shift` keeps the ratio while in Freeform.
+
+### 10.4 Gradients and focus
+
+| Tool | Drawing |
+|---|---|
+| Linear | Solid centre line, two dashed feather lines, one handle to rotate |
+| Radial | Solid ellipse with four edge points, a dashed feather ellipse and a centre point |
+| Auto focus | 44 pt square focus frame that briefly pulses once when placed |
+| Vignette centre | One point |
+
+### 10.5 Brush
+
+- The cursor is a ring of the brush's actual size, with an inner ring for hardness.
+- Hold `Option` to erase. The cursor then shows a minus.
+- The mask appears while painting and fades after 0.6 seconds, unless Show Mask is on.
+- Below 6 pt the ring is replaced by a crosshair.
+
+### 10.6 Badge and hint
+
+One glass capsule at the top centre of the canvas, 12 pt below the toolbar. It is never at the bottom, and only one shows at a time.
+
+| Text | When |
+|---|---|
+| Original | While showing the original |
+| SDR Preview | While previewing an HDR photo in SDR |
+| Click to change focus | Lens Blur Auto turned on. Fades after 3 seconds. |
+
+It uses `.callout`, 12 pt side padding and 6 pt top and bottom, and does not respond to clicks.
+
+---
+
+## 11. Sheets, alerts and other states
+
+### 11.1 Export sheet
+
+A standard sheet on the window, about 420 pt wide, with a grouped form.
+
+| Row | Component | Notes |
+|---|---|---|
+| Format | Pop-up: JPEG, HEIF, PNG, TIFF (16-bit) | JPEG by default |
+| Quality | Slider, 0 to 100 | JPEG and HEIF only |
+| Color Profile | Pop-up: Display P3, sRGB | |
+| HDR | Switch | Only for HDR photos in JPEG or HEIF. Otherwise dimmed. |
+| Size | Pop-up: Full Size, Large, Medium, Custom… | Custom shows a field for the longest edge |
+| Include Location | Switch | Off by default |
+
+- A line of `.secondary` text shows the final pixel size.
+- **Cancel** and **Export…** are at the bottom right. Export is the default button, and the ellipsis is there because a save panel follows.
+- The suggested file name is "IMG_2041 Edited".
+- Exports longer than one second show a progress bar with Cancel in the same sheet.
+- Success closes the sheet with no message. Remember the last settings.
+
+### 11.2 Welcome screen
+
+`ContentUnavailableView` on the canvas, with the inspector hidden.
+
+> **Open a Photo**
+> Drag a photo here, or choose one from your Mac.
+> `[ Open… ]`
+
+The button is `.borderedProminent` and large. Dragging a photo over the window shows a 3 pt accent-coloured outline inside the canvas. Recent photos are in File > Open Recent.
+
+### 11.3 Loading
+
+- Show the embedded thumbnail right away, then swap in the full image.
+- After 0.5 seconds, show a regular spinner in the centre with no label.
+- Controls are dimmed until the photo is ready.
+
+### 11.4 Messages
+
+Use an alert only when the user must make a choice or something failed. Say what happened, then what to do. No blame, no error codes, and never "Oops". [Apple]
+
+| Situation | Title | Text | Buttons |
+|---|---|---|---|
+| Unsupported file | "IMG_2041.xyz" can't be opened. | Photopus doesn't support this file type. | OK |
+| Damaged file | "IMG_2041.jpg" can't be opened. | The file may be damaged. | OK |
+| Edits belong to a different photo | These edits were made for a different version of this photo. | Applying them may give unexpected results. | Start Fresh (default), Apply Anyway |
+| Edits from a newer app | These edits were made with a newer version of Photopus. | Update Photopus to change them. Your edits have not been changed. | OK |
+| Cannot save edits | Unable to save changes. | Photopus can't write to the folder "Holiday". | Choose Another Folder…, Not Now |
+| Disk full | Unable to export the photo. | There isn't enough free space on "Macintosh HD". | OK |
+| Revert to Original | Revert to the original photo? | You can undo this until you close the photo. | Revert, Cancel |
+
+"Start Fresh" must keep the old edits file as a backup.
+
+---
+
+## 12. Menus and shortcuts
+
+Single-letter keys follow Photos where it has one. They are ignored while typing in a text field.
+
+| Menu | Command | Shortcut | In Photos |
+|---|---|---|---|
+| File | Open… | `⌘O` | |
+| | Open Recent | | |
+| | Export… | `⇧⌘E` | |
+| | Close | `⌘W` | |
+| Edit | Undo / Redo | `⌘Z` / `⇧⌘Z` | same |
+| | Duplicate Edit | `⌘D` | |
+| | Delete Edit | `Delete` | |
+| Image | Adjust | `A` | same |
+| | Effects | `E` | |
+| | Crop | `C` | same |
+| | Add Edit ▸ | `B` for Brush | |
+| | Reset Selected Edit | | |
+| | Revert to Original | | same name |
+| View | Show Original | hold `M` | same |
+| | Show Mask | `O` | |
+| | Show HDR Overlay | `H` | |
+| | Preview in SDR | | |
+| | Zoom In / Out | `⌘+` / `⌘−` | same |
+| | Actual Size / Zoom to Fit | `⌘0` / `⌘9` | |
+| | Fit or 100% | `Z` | same |
+| | Show Inspector | set by `InspectorCommands` | |
+| Canvas | Brush size | `[` and `]` | |
+
+- Undo names the action: "Undo Exposure", "Undo Brush Stroke". [Apple]
+- Commands that need more input end with an ellipsis. [Apple]
+- Use menu symbols sparingly. In any group, give every item a symbol or none. macOS 27 hides them by default. [Apple]
+- No Settings window in v1. Nothing needs one.
+
+**Tooltips** are one short sentence: "Adjust the overall lightness of the image." No full stop for bare names such as "Show Original".
+
+## 13. Motion
+
+- System controls animate themselves. Add nothing to them.
+- Changes to the photo are instant and never animated.
+- Switching tabs swaps the inspector instantly. The canvas takes 0.25 s to ease into the crop view.
+- Overlays and the badge fade in 0.15 s.
+- Zooming with a key or double-click takes 0.2 s. Pinch follows the fingers directly.
+- With **Reduce Motion**, zoom and crop changes are instant and the focus frame does not pulse.
+
+## 14. Accessibility
+
+| Setting | What must happen |
+|---|---|
+| VoiceOver | Every control has a name and value. Canvas handles are reachable and adjustable. |
+| Full keyboard access | Everything works without a mouse, except painting. Tab order: toolbar, canvas, inspector. |
+| Reduce Transparency | System parts adapt on their own. Check the canvas capsule. |
+| Increase Contrast | Handles go from 1.5 to 2.5 pt. The capsule gets a border. |
+| Differentiate Without Color | Already covered: stripes, eye symbols, signed values |
+| Reduce Motion | See §13 |
+| Liquid Glass set to clear or tinted (27) | Text stays readable at both ends |
+
+## 15. App icon
+
+- Build it in **Icon Composer** as separate layers, with no baked-in shadows, highlights or rounded corners. The system adds those. [Apple]
+- Check all variants: default, dark, clear and tinted.
+- One simple shape that reads at 16 pt. Suggestion: an octopus formed from aperture blades, using two or three flat layers.
+- No text, no photograph and no screenshot of the interface.
+- Do not imitate the Photos flower or another Apple icon.
+
+"Looks like Apple made it" covers layout, controls and behaviour. Do not use Apple's logos, icons or app names as our own branding.
+
+---
+
+## 16. Review checklist
+
+**Every screen**
+- [ ] Could this be a standard control? If so, it is.
+- [ ] No glass on content, and no glass on glass.
+- [ ] No fixed control heights, font sizes or colours, other than the canvas grey.
+- [ ] Works with a non-blue accent colour.
+- [ ] Every symbol button has a label and a tooltip.
+- [ ] Every command is in the menu bar.
+- [ ] Section titles are in title case, and messages in sentence case.
+- [ ] Checked beside Photos at the same window size.
+
+**Before release**
+- [ ] macOS 26 and 27.
+- [ ] Each setting in §14, on a very bright and a very dark photo.
+- [ ] Inspector at 270, 300 and 360 pt.
+- [ ] Window at its minimum size and in full screen.
+
+**Signs that it does not look like Apple**
+
+Glowing or gradient buttons, all-caps labels, custom sliders, coloured toolbar icons, a card around the photo, heavy shadows, floating panels over the photo, pop-up success messages, or a "Pro" black-and-orange theme.
+
+## 17. What has not been checked
+
+- **Real glass rendering.** Screen capture is not permitted for the tool used here, so the images show layout and controls, not glass. Check by eye in Phase 3.
+- **macOS 26.** All measurements are from 27.3.1. Heights may differ, which is one more reason not to hard-code them.
+- **HDR overlay and badge on an HDR screen.** This Mac's monitor is SDR.
+- **Photos' exact sizes.** Apple does not publish them. Compare side by side.
+
+All SF Symbols named here exist on macOS 27.3.1. The less common SwiftUI calls named here compile for macOS 26.
+
+## Sources
+
+**Apple design guidance:** [Materials](https://developer.apple.com/design/human-interface-guidelines/materials) · [Color](https://developer.apple.com/design/human-interface-guidelines/color) · [Dark Mode](https://developer.apple.com/design/human-interface-guidelines/dark-mode) · [Typography](https://developer.apple.com/design/human-interface-guidelines/typography) · [Toolbars](https://developer.apple.com/design/human-interface-guidelines/toolbars) · [Sliders](https://developer.apple.com/design/human-interface-guidelines/sliders) · [Menus](https://developer.apple.com/design/human-interface-guidelines/menus) · [Alerts](https://developer.apple.com/design/human-interface-guidelines/alerts) · [Undo and redo](https://developer.apple.com/design/human-interface-guidelines/undo-and-redo) · [Accessibility](https://developer.apple.com/design/human-interface-guidelines/accessibility) · [App icons](https://developer.apple.com/design/human-interface-guidelines/app-icons)
+
+**Apple developer documentation:** [Adopting Liquid Glass](https://developer.apple.com/documentation/technologyoverviews/adopting-liquid-glass) · [Applying Liquid Glass to custom views](https://developer.apple.com/documentation/swiftui/applying-liquid-glass-to-custom-views)
+
+**WWDC sessions:** [Meet Liquid Glass](https://developer.apple.com/videos/play/wwdc2025/219/) · [Get to know the new design system](https://developer.apple.com/videos/play/wwdc2025/356/) · [Build an AppKit app with the new design](https://developer.apple.com/videos/play/wwdc2025/310/) · [Build a SwiftUI app with the new design](https://developer.apple.com/videos/play/wwdc2025/323/) · [Platforms State of the Union 2026](https://developer.apple.com/videos/play/wwdc2026/102/) · [Modernize your AppKit app](https://developer.apple.com/videos/play/wwdc2026/289/)
+
+**Photos and Pixelmator Pro guides:** [Editing basics](https://support.apple.com/guide/photos/editing-basics-pht304c2ace6/mac) · [Light, exposure and color](https://support.apple.com/guide/photos/adjust-light-exposure-and-color-pht806aea6a6/mac) · [Vignette](https://support.apple.com/guide/photos/apply-a-vignette-phtafbdcae9d/mac) · [Keyboard shortcuts](https://support.apple.com/guide/photos/keyboard-shortcuts-and-gestures-pht9b4411b24/mac) · [Pixelmator Pro color grading](https://support.apple.com/guide/pixelmator-pro/color-grade-an-image-pix341b49983/mac)
+
+Photos' button names and hints were also read from the copy installed on this Mac.

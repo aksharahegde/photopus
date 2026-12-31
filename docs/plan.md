@@ -1,0 +1,409 @@
+# Phase plan
+
+Builds the app described in [prd.md](prd.md). Technical reasons for the choices are in [research.md](research.md).
+
+## How the plan works
+
+- **Riskiest first.** Lens blur and mask edges could force design changes, so they are prototyped before the app is built.
+- **Every phase ends with something you can try.** "Done when" lists what must be true before moving on.
+- **Core before interface.** The render engine works and is tested before the inspector is built on it.
+- Sizes (S, M, L) are relative, not dates.
+
+| Phase | Result | Size | Needs |
+|---|---|---|---|
+| 0. Setup | Empty app builds and runs | S | You: install Xcode |
+| 1. Prototypes | Lens blur and mask methods chosen | M | 0, your test photos |
+| 2. Render core | A photo opens, renders, and exports to match | L | 0 |
+| 3. Editor shell and global grade | A usable basic editor with undo and saved edits | L | 2 |
+| 4. Local edits | Edit list with subject, background and gradient masks | L | 1, 3 |
+| 5. Brush | Paint and erase masks | M | 4 |
+| 6. Lens blur | Depth, radial and linear blur | L | 1, 4 |
+| 7. Crop, vignette, black & white | All remaining effects | M | 4 |
+| 8. Export and file handling | Full export dialog, robust sidecars | M | 3 |
+| 9. Hardening and release | Fast, accessible, signed build | M | All |
+
+Phases 1 and 2 can overlap. So can 5, 6, 7 and 8 once their needs are met.
+
+```text
+0 ─┬─► 1 ───────────┬─► 6 ─┐
+   │                │      │
+   └─► 2 ─► 3 ─┬─► 4 ─┬► 5 ┤
+               │      └► 7 ┼─► 9
+               └─► 8 ──────┘
+```
+
+## Code layout
+
+One Xcode project with an app target and a test target. No separate packages or plugin layers until something needs them.
+
+```text
+Photopus/
+├── App/         app entry, window, menu commands
+├── Model/       EditDocumentState, LocalEdit, undo, sidecar
+├── Render/      state → CIImage graph, contexts, output step
+├── Kernels/     .metal files (Core Image kernels marked `[[stitchable]]`)
+├── Masks/       Vision, depth, gradients, brush rasteriser
+└── UI/          canvas, inspector, edit list, export dialog
+PhotopusTests/
+prototypes/      throwaway Phase 1 code, never imported by the app
+```
+
+One rule matters most: **the graph builder is a plain function.** It takes the edit state, source image, cached masks and render scale, and returns a `CIImage`. Preview, export and tests all call the same function. That is what keeps them matching.
+
+---
+
+## Phase 0: Setup
+
+**Goal:** an empty app that builds, runs and is under version control.
+
+**You**
+- [x] Install Xcode. Done: Xcode 27.3, plus the separate Metal compiler download (`xcodebuild -downloadComponent MetalToolchain`).
+- [ ] Collect about 10 test photos (list below) and put them in `TestPhotos/`.
+
+**Tasks**
+- [x] Create a git repository with a `.gitignore`. Keep test photos and the depth model out of git.
+- [x] Create the project: macOS 26 deployment target, `arm64` only, Swift 6 language mode.
+- [x] Add one trivial Core Image kernel to prove the Metal build settings work. It is `[[stitchable]]`, linked with `-framework CoreImage`, so it needs no `.ci.metal` build rules and can share a library with ordinary Metal shaders.
+- [x] Add one passing test. It also checks that values above 1.0 survive the kernel.
+- [x] Leave the App Sandbox off and turn the hardened runtime on. The app is a direct download, so it needs notarisation but not sandboxing.
+- [ ] Inspect the test photos (see below) and record what the phone's files contain.
+
+**Test photos**
+
+These come from a Nothing Phone (4a) Pro. Copy the original files over USB or as files; messaging apps recompress photos and strip data. Things to find out from them, none confirmed yet:
+
+- **Depth:** whether portrait-mode files carry any depth data. If they do, it will be in an Android format that needs its own parser, so the plan assumes they do not and uses the depth model for every photo.
+- **RAW:** whether the camera app saves DNG files, and whether `CIRAWFilter` opens them. Apple's supported camera list on this Mac has no Nothing entry, so do not count on it.
+- **HDR gain map:** whether JPEGs include one, and whether macOS reads it. macOS supports the ISO format. Google's Ultra HDR format also has its own `hdrgm` metadata, and files with only that are untested here.
+- **Size:** actual pixel dimensions. The main sensor is 50 MP, but phones often save smaller files by default.
+
+| Photo | Tests |
+|---|---|
+| Portrait with loose hair, plain background | Mask edges |
+| Portrait with loose hair, busy background | Mask edges, blur smear |
+| Glass, bottle or spectacles | Transparent edges |
+| Night scene with small bright lights | Bokeh |
+| Portrait-mode photo from the phone, original file | What it contains; blur added on top of the phone's own blur |
+| Group of three or more people | Vision instances |
+| Pet or object, no people | Subject masking beyond people |
+| Landscape with sky | Gradients, no clear subject |
+| RAW (DNG) with bright highlights, if the phone offers it; otherwise any camera's RAW sample | Decode, highlight roll-off |
+| Full 50 MP photo | Memory and speed |
+
+**Run the tests**
+
+```sh
+xcodebuild test -scheme Photopus -destination 'platform=macOS,arch=arm64' -derivedDataPath build/debug -collect-test-diagnostics never
+```
+
+Keep the last option. Without it, a failing test stalled for more than three minutes here; with it, the failure shows in about three seconds.
+
+**Done when**
+- The app opens an empty window, and the test passes from the command line.
+- The trivial kernel renders correctly.
+
+---
+
+## Phase 1: Prototypes
+
+**Goal:** choose the lens blur and mask methods using real photos. This code is thrown away. Only the decisions and any finished kernel move on.
+
+### 1A. Mask edges
+
+- [ ] Run `GenerateForegroundInstanceMaskRequest` on every test photo. Record time and mask resolution.
+- [ ] Upsample each low-res mask four ways: plain scaling, `CIGuidedFilter`, `CIEdgePreserveUpsample`, and Vision's own scaled mask.
+- [ ] Save side-by-side crops of hair and glass at 100%.
+- [ ] Try a strong grade through each mask, such as exposure −2 on the background. Halos show up under strong edits.
+- [ ] Note what Vision returns when there is no clear subject.
+
+### 1B. Lens blur
+
+- [ ] Convert or download the 16-bit Depth Anything V2 Small model. Record load time, run time and output range.
+- [ ] Confirm which direction its values run, near to far.
+- [ ] Upsample depth with the method chosen in 1A.
+- [ ] Build three versions:
+  1. `CIMaskedVariableBlur` alone, as the baseline.
+  2. Fill the subject area from its surroundings, blur, then composite the sharp subject on top.
+  3. A custom Metal gather kernel that ignores in-focus neighbours.
+- [ ] Time each on a 2560 px proxy and at full size.
+
+**Decide together:** I show the comparisons and you pick what looks right. Image quality is your call, not something a test can settle.
+
+**Done when**
+- One mask method and one blur method are chosen and recorded in `research.md`.
+- The blur shows no visible glow around the subject on the hair photos.
+- The chosen blur runs within about 8 ms on the proxy, leaving half a 60 fps frame for everything else.
+
+**If it fails:** ship v1 with radial and linear blur only, and move automatic depth blur to a later version. Nothing else depends on it.
+
+---
+
+## Phase 2: Render core
+
+**Goal:** open a photo, apply a grade in code, and get a matching preview and export. Minimal interface.
+
+**Model**
+- [ ] `EditDocumentState`, `LayerAdjustment`, `LocalEdit`, `BrushStroke` as in PRD §4.
+- [ ] Neutral defaults that produce an unchanged image.
+
+**Loading**
+- [ ] Standard images through Core Image, respecting orientation and embedded colour profile.
+- [ ] RAW through `CIRAWFilter`, with exposure, temperature and tint set at decode.
+- [ ] A screen-sized proxy, using `scaleFactor` for RAW.
+- [ ] Clear errors for unsupported or damaged files.
+
+**Graph builder**
+- [ ] All eight pipeline stages from PRD §6, with unbuilt stages passing the image through.
+- [ ] A render scale parameter that converts relative sizes to pixels.
+- [ ] Skip any stage at its neutral setting.
+
+**Adjustments**
+- [ ] Exposure, contrast, saturation, vibrance, temperature, tint using built-in filters.
+- [ ] One custom kernel for highlights, shadows, whites, blacks and three-way grading.
+- [ ] Clarity as an edge-aware base/detail split, not a wide unsharp mask. Then sharpening.
+
+**Output**
+- [ ] Preview and export contexts as in PRD §2.2.
+- [ ] The roll-off kernel with a target headroom, plus clamp. Used by canvas, SDR export and HDR export.
+- [ ] Load HDR photos with `expandToHDR`.
+- [ ] HDR canvas that follows the screen's headroom, including moving the window between screens.
+- [ ] A basic HDR JPEG export, enough for testing.
+- [ ] `MTKView` canvas with fit, zoom and pan.
+- [ ] Visible-region rendering from the full source when zoomed past the proxy.
+- [ ] A basic export to 16-bit TIFF, enough for testing.
+
+**Tests**
+- [ ] Neutral state leaves the image unchanged within rounding, before the roll-off.
+- [ ] Preview and downscaled export match within tolerance, with every adjustment at a strong value.
+- [ ] Values above 1.0 survive to the output step at strong settings, not just neutral ones.
+- [ ] No SDR output pixel is above 1.0, below 0, or NaN. HDR output never exceeds its target headroom.
+- [ ] The roll-off leaves midtones unchanged for both SDR and HDR photos.
+- [ ] HDR round trip: export, reopen, compare highlights and the SDR version.
+
+**Done when**
+- All tests pass on a JPEG, a HEIF, an HDR photo and a RAW file.
+- An HDR photo looks right on an HDR screen (see HDR checking below).
+- A hard-coded grade renders on the proxy in under 8 ms.
+- An SDR photo with no edits looks the same as in Preview. 
+
+**HDR checking.** This Mac mini's monitor reports no HDR headroom, so HDR brightness cannot be seen here. The numeric tests cover correctness, but someone has to judge the look on a real HDR screen:
+
+- **Phone:** copy an exported HDR JPEG to the phone and compare it with the original in its gallery. Our export contains ISO gain-map data but not Google's older `hdrgm` data, so first confirm the phone shows it as HDR.
+- **HDR Mac:** run the app on a MacBook Pro or an HDR monitor. Needed at least once before release, because the phone cannot test the live canvas.
+
+---
+
+## Phase 3: Editor shell and global grade
+
+**Goal:** a small but genuinely usable editor. This is the first version worth using daily.
+
+- [ ] Check first that double-click reset works on the system slider. If not, wrap `NSSlider` (design.md §9.1).
+- [ ] Three-zone dark window, toolbar and hideable inspector with Adjust, Effects and Crop tabs, following [design.md](design.md). Effects and Crop stay hidden until Phases 6 and 7 fill them.
+- [ ] Menu bar commands and shortcuts for everything built so far, including Undo and Redo.
+- [ ] One reusable slider: number readout, centre detent, double-click reset, keyboard control.
+- [ ] Light, Color, Detail and three-way grading sections, wired to the global grade.
+- [ ] Undo and redo, one step per finished drag.
+- [ ] HDR/SDR setting per photo, and an SDR preview toggle. Explain in the interface when the screen cannot show HDR.
+- [ ] HDR overlay: a toggle marking areas above 1.0, measured on the graded image before the roll-off. Updates live while dragging, and works on SDR screens.
+- [ ] Show the original by holding `M` or `Space`, or with the toolbar button.
+- [ ] Reset one slider, one section or the whole photo.
+- [ ] Open by dialog, drag and drop, and Finder's Open With.
+- [ ] Sidecar save and load, with schema version and source fingerprint.
+- [ ] Autosave after each finished change, off the main thread.
+
+**Tests**
+- [ ] Sidecar round trip gives an identical state.
+- [ ] An unknown future schema version is refused with a message and never overwritten.
+- [ ] A mismatched fingerprint warns instead of applying the edits.
+- [ ] A long drag creates exactly one undo step.
+- [ ] The HDR overlay marks a 1.5 patch and leaves a 0.9 patch alone, and never appears in an export.
+
+**Done when**
+- You can open a photo, grade it, quit, reopen it and carry on.
+- Dragging any slider holds 60 fps on a 50 MP photo.
+- GPU use is zero when nothing is changing.
+
+---
+
+## Phase 4: Local edits
+
+**Goal:** the edit list, with every mask type except brush.
+
+- [ ] Edit list: Global pinned first, then local edits, with an Add menu.
+- [ ] Select, rename, duplicate, reorder, turn on/off, opacity, delete.
+- [ ] The Adjust tab's sections follow the selected edit.
+- [ ] Subject mask generated in the background on open, with a small spinner. Uses the Phase 1 method.
+- [ ] Background mask as the inverse.
+- [ ] Clear message when no subject is found; other mask types stay available.
+- [ ] Linear and radial gradients with canvas handles.
+- [ ] One shared conversion between canvas and source-image coordinates, ready for crop and rotation.
+- [ ] Mask overlay: a toggle, plus automatic display while dragging handles.
+- [ ] Cache the image before the selected edit (`insertingTiledIntermediate()`) if measurement shows it helps.
+
+**Tests**
+- [ ] Changing one edit does not affect pixels outside its mask.
+- [ ] Turning an edit off gives exactly the result of deleting it.
+- [ ] Reordering changes output only where masks overlap.
+- [ ] Coordinate conversion returns to the start point through rotation, crop and zoom.
+- [ ] The preview/export match test now includes four local edits.
+
+**Done when**
+- The sunset portrait example works: different settings for several areas in one photo.
+- Four local edits hold 60 fps on the proxy.
+- Opposing Subject and Background edits show no obvious seam on the hair photos.
+
+---
+
+## Phase 5: Brush
+
+**Goal:** paint and erase masks that survive undo, reopening and export.
+
+- [ ] Stroke capture in source coordinates, with evenly spaced stamps along the path.
+- [ ] Metal compute shader that draws stamps into an `.r16Float` texture.
+- [ ] Size, hardness and opacity controls. Brush size is set in screen points, so zooming in paints finer.
+- [ ] `[` and `]` for size, `Option` to erase.
+- [ ] Cursor ring showing size and hardness.
+- [ ] Overlapping stamps within one stroke must not build up beyond its opacity.
+- [ ] Draw only new stamps while painting. Rebuild from strokes after undo.
+- [ ] Rebuild strokes at export resolution.
+- [ ] Free textures of unselected edits when memory is tight.
+
+**Tests**
+- [ ] A mask rebuilt from strokes matches the live-painted one.
+- [ ] The same strokes at proxy and full size match within tolerance.
+- [ ] Undo after ten strokes gives exactly the nine-stroke mask.
+
+**Done when**
+- Painting feels immediate at 60 fps with a large soft brush.
+- A photo with hundreds of strokes opens without a noticeable delay. If not, cache the finished mask beside the sidecar.
+
+---
+
+## Phase 6: Lens blur
+
+**Goal:** turn the Phase 1 winner into a finished feature.
+
+- [ ] Run the depth model once per photo and cache the result.
+- [ ] Optional: read embedded depth from iPhone Portrait files (`CIDepthBlurEffect`). Only if a sample file is available to test with; other photos do not need it.
+- [ ] Start the depth model when the Effects tab is opened, so it is often ready before use.
+- [ ] Click to focus, with a visible focus point.
+- [ ] Strength, falloff and highlight boost.
+- [ ] Radial and linear modes, reusing the Phase 4 handles.
+- [ ] A depth map view for checking focus.
+- [ ] Lower-quality blur while dragging and full quality on release, only if speed requires it.
+- [ ] Include the model's Apache-2.0 licence text in the app.
+
+**Tests**
+- [ ] Strength 0 changes nothing.
+- [ ] The area at the focus depth stays sharp.
+- [ ] The preview/export match test covers blur, which is the effect most sensitive to size.
+
+**Done when**
+- You approve the results on all the test photos.
+- Bright lights blur into clean discs, not grey smudges.
+- Dragging strength holds 60 fps on the proxy.
+
+---
+
+## Phase 7: Crop, vignette and black & white
+
+**Goal:** complete the PRD's effects.
+
+**Crop**
+- [ ] All aspect ratios and orientation flip, corner and edge handles, thirds grid.
+- [ ] Straighten to ±45°, automatically keeping the crop inside the photo.
+- [ ] Show the full image while the crop tool is open and restore the previous zoom afterwards.
+
+**Vignette**
+- [ ] Custom kernel: darken, lighten, radius, softness, centre offset, measured from the cropped frame.
+
+**Black & White**
+- [ ] Channel mixer, contrast curve, tint and split tone.
+- [ ] The five presets, stored as plain settings the user can adjust further.
+
+**Tests**
+- [ ] Crop never includes empty corners at any angle.
+- [ ] The vignette stays centred after cropping.
+- [ ] Lightening keeps values within a sensible limit.
+- [ ] Masks stay aligned with the photo after crop and rotation.
+
+**Done when**
+- Every effect in PRD §3 works together on one photo, and the match test covers all of them.
+
+---
+
+## Phase 8: Export and file handling
+
+**Goal:** reliable output and saved work.
+
+- [ ] Export dialog: JPEG, HEIF, PNG, 16-bit TIFF; quality; Display P3 or sRGB; maximum dimension.
+- [ ] HDR toggle for JPEG and HEIF, writing the SDR version plus an ISO gain map. Disabled for PNG and TIFF.
+- [ ] Correct colour profile embedded in every format.
+- [ ] Copy camera metadata, with an option to remove location.
+- [ ] Progress and cancel for large exports.
+- [ ] Write to a temporary file, then move it into place, so a failed export never leaves a broken file.
+- [ ] Never overwrite the original photo.
+- [ ] Handle a moved photo, a read-only folder and a full disk with clear messages.
+
+**Tests**
+- [ ] Each format reopens at the right size, bit depth and profile.
+- [ ] HDR exports reopen with the expected headroom, and their SDR version matches the SDR export.
+- [ ] The original file is byte-for-byte unchanged after editing and exporting.
+- [ ] Exporting ten large files in a row leaves memory where it started.
+
+**Done when**
+- Exports look the same in Preview, Photos and a browser as they do in the app.
+
+---
+
+## Phase 9: Hardening and release
+
+**Goal:** something you can hand to another person.
+
+- [ ] Profile every slider at 24 MP and 50 MP. Fix whatever misses 60 fps.
+- [ ] Memory check: open and edit 20 large files in sequence.
+- [ ] VoiceOver labels, full keyboard control, and reduced motion and transparency support.
+- [ ] Empty, loading and error states.
+- [ ] App icon, and a final check of menus and shortcuts.
+- [ ] Work through the review checklist in design.md §16, side by side with Photos.
+- [ ] Test on macOS 26 as well as 27, and on the oldest Apple Silicon Mac available. This Mac runs 27.3, so 26 has not been tested at all.
+- [ ] Sign with a Developer ID, notarise, and package as a DMG. This needs a paid Apple Developer Program membership.
+- [ ] Download the DMG on a different Mac and confirm it opens without security warnings beyond the normal first-launch prompt.
+- [ ] Two or three people edit their own photos while you watch.
+
+**Done when**
+- Every acceptance criterion in PRD §7 is measured and met.
+- No data loss or crash during the outside testing.
+
+---
+
+## Risks
+
+| Risk | Phase | Early sign | Fallback |
+|---|---|---|---|
+| Lens blur glows around subjects | 1 | Hair photos | Manual blur only |
+| Mask edges poor on hair | 1 | Halos under strong edits | Best available method, plus the brush for separate correction edits |
+| Preview and export differ | 2 | The match test | It runs from Phase 2 onward, so problems show when introduced |
+| Many local edits are slow | 4 | Under 60 fps at four | Cache stages; combine adjustments into one kernel |
+| Roll-off dulls photos | 2 | Midtone test, compare with Preview | Adjust where the highlight curve begins |
+| HDR cannot be checked on this Mac's monitor | 2, 9 | Already known | Numeric tests, the phone, and borrowing an HDR Mac |
+| Exported HDR shows as SDR on some Android phones | 2 | Test on your phone | Add `hdrgm` metadata to the export |
+| Phone's RAW files do not open | 0 | `CIRAWFilter` returns nothing | Support JPEG/HEIF from the phone and RAW from cameras Apple supports |
+| Photo folder is read-only, so sidecars cannot be saved | 3 | Save fails beside the photo | Store edits in an app-managed folder |
+
+## Open decisions
+
+None at the moment.
+
+**Decided**
+
+- Direct download, not the Mac App Store.
+- The interface follows design.md: standard Apple controls, and Adjust, Effects and Crop tabs.
+- HDR is in v1: opening, editing, viewing and exporting.
+- The HDR overlay is in v1, built in Phase 3.
+- Copy/paste of edits and the histogram are deferred until after v1.
+- 90° rotation is deferred until after v1. Photos still open the right way up, because orientation data in the file is respected.
+
+## Next step
+
+Finish Phase 0: put the test photos in `TestPhotos/` so their contents can be checked. Everything else in Phase 0 is done. Then Phase 1.

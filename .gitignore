@@ -1,0 +1,10 @@
+.DS_Store
+build/
+DerivedData/
+xcuserdata/
+*.xcuserstate
+
+# Large or private files, kept out of git on purpose
+TestPhotos/
+*.mlpackage
+*.mlmodelc
