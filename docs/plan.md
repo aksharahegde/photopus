@@ -446,6 +446,19 @@ For Release timings add `-configuration Release ENABLE_TESTABILITY=YES ENABLE_HA
 
 ---
 
+## Phase 13: Auto
+
+**Goal:** one click looks at the photo and makes the edits it needs, as ordinary edits you can change or undo.
+
+**Detailed plan:** [phases/phase-13.md](phases/phase-13.md). **Research:** [auto-edit-research.md](auto-edit-research.md)
+
+- [x] Masks worked out in 32-bit, so smooth skies stay clean.
+- [ ] Auto for portraits and single subjects, with lens blur and a vignette where they help.
+- [ ] Sky and Water masks, and two- or three-tone grading for landscapes.
+- [ ] People prefer the result in a blind comparison.
+
+---
+
 ## Risks
 
 | Risk | Phase | Early sign | Fallback |
