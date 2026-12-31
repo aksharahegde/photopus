@@ -2,6 +2,10 @@
 
 What people using Photopus will notice. Before 1.0, anything may still change, but edits you have saved should keep opening.
 
+## Unreleased
+
+- A bar of icons above the Adjust sections: click one to open that section and scroll to it. A dot shows where you have changed something.
+
 ## 0.9 (31 December 2026)
 
 The first public version.

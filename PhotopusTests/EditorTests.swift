@@ -322,6 +322,41 @@ struct EditorTests {
         #expect(editor.state.globalAdjustments.contrast == dragged)
     }
 
+    /// Clicking a section's button opens the section and brings it into view.
+    @Test func sectionButtonsOpenAndScroll() async throws {
+        let editor = try await Place().open()
+        let defaults = try #require(UserDefaults(suiteName: "PhotopusSectionTests"))
+        defaults.removePersistentDomain(forName: "PhotopusSectionTests")
+        defer { defaults.removePersistentDomain(forName: "PhotopusSectionTests") }
+        let size = CGSize(width: 300, height: 400)
+        let window = ActiveWindow(contentRect: CGRect(origin: .zero, size: size), styleMask: [.titled], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.contentView = EagerView(rootView: AnyView(InspectorView(editor: editor).defaultAppStorage(defaults).frame(width: size.width, height: size.height)))
+        window.orderFront(nil)
+        defer { window.close() }
+        try await Task.sleep(for: .milliseconds(400))
+
+        func scroller(_ view: NSView?) -> NSScrollView? {
+            guard let view else { return nil }
+            return view as? NSScrollView ?? view.subviews.lazy.compactMap(scroller).first
+        }
+        /// Edits, Light, Color, Grading and Detail share the width.
+        func click(_ index: Int) async throws -> CGFloat {
+            for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
+                let event = try #require(NSEvent.mouseEvent(with: type, location: CGPoint(x: 10 + 56 * (Double(index) + 0.5), y: size.height - 25), modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                                                            windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1))
+                NSApp.postEvent(event, atStart: false)
+            }
+            try await Task.sleep(for: .milliseconds(700))
+            return try #require(scroller(window.contentView)).contentView.bounds.minY
+        }
+        #expect(defaults.object(forKey: "section.detail") == nil, "Detail starts closed")
+        let light = try await click(1), color = try await click(2), detail = try await click(4)
+        #expect(defaults.bool(forKey: "section.detail"))
+        #expect(light < color && color < detail)
+        #expect(try await click(0) < light)
+    }
+
     @Test func holdingMShowsTheOriginal() async throws {
         let editor = try await Place().open()
         editor.change("Exposure") { $0.globalAdjustments.exposure = 2 }

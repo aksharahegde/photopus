@@ -1,5 +1,35 @@
 import SwiftUI
 
+/// The parts of the Adjust tab, in order. Each one has a button in the bar above them.
+enum AdjustSection: String, CaseIterable {
+    case edits = "Edits", mask = "Mask", light = "Light", color = "Color", grading = "Color Grading", detail = "Detail"
+
+    /// Short enough for six buttons side by side.
+    var label: String { self == .grading ? "Grading" : rawValue }
+
+    var symbol: String {
+        switch self {
+        case .edits: "square.3.layers.3d"
+        case .mask: "circle.dashed"
+        case .light: "sun.max"
+        case .color: "drop.halffull"
+        case .grading: "circle.hexagongrid"
+        case .detail: "triangle"
+        }
+    }
+
+    /// The settings the section owns, so its reset button knows what to look at and what to clear.
+    var parts: [PartialKeyPath<LayerAdjustment>] {
+        switch self {
+        case .edits, .mask: []
+        case .light: [\.exposure, \.contrast, \.highlights, \.shadows, \.whites, \.blacks]
+        case .color: [\.temperature, \.tint, \.saturation, \.vibrance]
+        case .grading: [\.shadowGrade, \.midtoneGrade, \.highlightGrade]
+        case .detail: [\.clarity, \.sharpening]
+        }
+    }
+}
+
 struct InspectorView: View {
     let editor: Editor
 
@@ -9,10 +39,56 @@ struct InspectorView: View {
     @AppStorage("section.color") private var color = true
     @AppStorage("section.grading") private var grading = false
     @AppStorage("section.detail") private var detail = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private var hasMaskOptions: Bool {
+        guard let mask = editor.selectedEdit?.mask else { return false }
+        return mask.isBrush || !mask.handles.isEmpty
+    }
 
     var body: some View {
+        ScrollViewReader { proxy in
+            VStack(spacing: 0) {
+                HStack(spacing: 0) {
+                    ForEach(AdjustSection.allCases.filter { $0 != .mask || hasMaskOptions }, id: \.self) { section in
+                        SectionButton(section: section, isChanged: isChanged(section)) { show(section, proxy) }
+                    }
+                }
+                .padding(.horizontal, 10)
+                .padding(.vertical, 4)
+                Divider()
+                form
+            }
+        }
+        .disabled(!editor.canEdit)
+    }
+
+    private func isOpen(_ section: AdjustSection) -> Binding<Bool> {
+        switch section {
+        case .edits: $edits
+        case .mask: $maskOptions
+        case .light: $light
+        case .color: $color
+        case .grading: $grading
+        case .detail: $detail
+        }
+    }
+
+    private func isChanged(_ section: AdjustSection) -> Bool {
+        editor.state[adjustments: editor.selectedID].differs(in: section.parts)
+    }
+
+    private func show(_ section: AdjustSection, _ proxy: ScrollViewProxy) {
+        isOpen(section).wrappedValue = true
+        // On the next turn, when an opened section has its full height.
+        DispatchQueue.main.async {
+            withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.25)) { proxy.scrollTo(section, anchor: .top) }
+        }
+    }
+
+    private var form: some View {
         let selected = editor.selectedID
-        Form {
+        return Form {
             Section(isExpanded: $edits) {
                 EditList(editor: editor)
             } header: {
@@ -26,9 +102,10 @@ struct InspectorView: View {
                         .fixedSize()
                         .help("Add Edit")
                 }
+                .id(AdjustSection.edits)
             }
-            if let selected, let mask = editor.selectedEdit?.mask, mask.isBrush || !mask.handles.isEmpty {
-                Section("Mask", isExpanded: $maskOptions) {
+            if let selected, let mask = editor.selectedEdit?.mask, hasMaskOptions {
+                Section(isExpanded: $maskOptions) {
                     VStack(spacing: 10) {
                         if mask.isBrush {
                             BrushOptions(brush: editor.brush)
@@ -43,9 +120,11 @@ struct InspectorView: View {
                             .controlSize(.small)
                         }
                     }
+                } header: {
+                    Text("Mask").id(AdjustSection.mask)
                 }
             }
-            section("Light", $light, [\.exposure, \.contrast, \.highlights, \.shadows, \.whites, \.blacks]) {
+            section(.light) {
                 AdjustmentSlider(name: "Exposure", value: \.[adjustments: selected].exposure, range: -5...5, decimals: 2, unit: "stops", editor: editor)
                 slider("Contrast", \.contrast)
                 slider("Highlights", \.highlights)
@@ -54,26 +133,25 @@ struct InspectorView: View {
                 slider("Blacks", \.blacks)
                 if editor.canBeHDR, selected == nil { DynamicRangePicker(editor: editor) }
             }
-            section("Color", $color, [\.temperature, \.tint, \.saturation, \.vibrance]) {
+            section(.color) {
                 slider("Temperature", \.temperature)
                 slider("Tint", \.tint)
                 slider("Saturation", \.saturation)
                 slider("Vibrance", \.vibrance)
             }
-            section("Color Grading", $grading, [\.shadowGrade, \.midtoneGrade, \.highlightGrade]) {
+            section(.grading) {
                 ViewThatFits(in: .horizontal) {
                     wheels(68)
                     wheels(58)
                 }
                 .frame(maxWidth: .infinity)
             }
-            section("Detail", $detail, [\.clarity, \.sharpening]) {
+            section(.detail) {
                 slider("Clarity", \.clarity)
                 slider("Sharpening", \.sharpening, 0...100)
             }
         }
         .formStyle(.grouped)
-        .disabled(!editor.canEdit)
     }
 
     private func slider(_ name: String, _ value: WritableKeyPath<LayerAdjustment, Double>, _ range: ClosedRange<Double> = -100...100) -> some View {
@@ -90,19 +168,17 @@ struct InspectorView: View {
         }
     }
 
-    /// `parts` are the settings the section owns, so its reset button knows what to look at and what to clear.
-    private func section(_ title: String, _ isOpen: Binding<Bool>, _ parts: [PartialKeyPath<LayerAdjustment>],
-                         @ViewBuilder content: () -> some View) -> some View {
-        let selected = editor.selectedID, isChanged = editor.state[adjustments: selected].differs(in: parts)
-        return Section(isExpanded: isOpen) {
+    private func section(_ section: AdjustSection, @ViewBuilder content: () -> some View) -> some View {
+        let selected = editor.selectedID, title = section.rawValue
+        return Section(isExpanded: isOpen(section)) {
             VStack(spacing: 10, content: content)
         } header: {
             HStack {
                 Text(title)
                 Spacer()
-                if isChanged {
+                if isChanged(section) {
                     Button("Reset \(title)", systemImage: "arrow.uturn.backward") {
-                        editor.change("Reset \(title)") { $0[adjustments: selected].reset(parts) }
+                        editor.change("Reset \(title)") { $0[adjustments: selected].reset(section.parts) }
                     }
                     .labelStyle(.iconOnly)
                     .buttonStyle(.borderless)
@@ -110,7 +186,39 @@ struct InspectorView: View {
                     .help("Reset \(title)")
                 }
             }
+            .id(section)
         }
+    }
+}
+
+/// Opens a section and scrolls to it. A dot means something in there has changed.
+private struct SectionButton: View {
+    let section: AdjustSection
+    let isChanged: Bool
+    let action: () -> Void
+    @State private var isHovered = false
+
+    var body: some View {
+        Button(action: action) {
+            VStack(spacing: 2) {
+                Image(systemName: section.symbol)
+                    .font(.system(size: 15))
+                    .frame(height: 20)
+                    .overlay(alignment: .topTrailing) {
+                        if isChanged { Circle().frame(width: 5, height: 5).offset(x: 6) }
+                    }
+                Text(section.label).font(.caption).lineLimit(1)
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 5)
+            .background { if isHovered { RoundedRectangle(cornerRadius: 6).fill(.quaternary) } }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .onHover { isHovered = $0 }
+        .help("Go to \(section.rawValue)")
+        .accessibilityLabel(section.rawValue)
+        .accessibilityValue(isChanged ? "Changed" : "")
     }
 }
 

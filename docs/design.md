@@ -237,6 +237,14 @@ Double-click works on the system slider on macOS 27. [Measured]
 - When something inside has changed, show a small borderless `arrow.uturn.backward` button on the right with the tooltip "Reset Light". Hidden otherwise.
 - Light and Color start open. Color Grading and Detail start closed.
 
+**Section bar.** A row of buttons stays above the Adjust sections: Edits, Mask (only when that section exists), Light, Color, Grading, Detail. [Choice]
+
+- A click opens the section and scrolls to it. It never closes one; the section's own arrow does that.
+- Every symbol has its name under it, because symbols alone are hard to tell apart. Tooltip: "Go to Light".
+- A small dot beside the symbol means something in that section has changed.
+- One colour, no glass and no accent.
+- With Reduce Motion, it jumps instead of scrolling.
+
 Photos also has a checkmark that turns a section off temporarily. We leave it out, because it would need a new on/off value for each section in the saved file.
 
 ### 9.3 Edit list (Adjust tab)
