@@ -86,6 +86,7 @@ Useful even if Auto is never finished.
 - A small person now gets at least half of the treatment, not a quarter. The vignette is −28.
 - The person is always lifted a little (0.1 to 0.3). More than that left a pale rim around hair, and more vibrance took the texture out of a bright dress. Both only show at 100%, so check there when tuning.
 - Things that are not people keep the old values.
+- **Bright backgrounds are left alone** (added when the photos for the blind comparison showed it). Studio walls and white skies turned a dirty grey. The background edit, the vignette and any darkening of the whole photo now fade out as the background gets brighter, from 1.0 to 1.8 stops above middle grey, measured where a quarter of it is brighter. Of 54 photos, 10 changed: 5 were clearly spoiled before, and none looks worse now.
 
 ### Step 3. The button
 - [x] `Editor.auto()`: look in the background, then apply with one `change("Auto")`, so the menu says "Undo Auto".

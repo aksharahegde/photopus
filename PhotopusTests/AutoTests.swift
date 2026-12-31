@@ -61,6 +61,18 @@ struct AutoRuleTests {
         #expect(small.vignette.intensity > large.vignette.intensity)
     }
 
+    /// A studio wall or a white sky.
+    @Test func aBrightBackgroundIsNotDarkened() {
+        let pale = with(person) { ($0.middle, $0.bright, $0.backgroundLight) = (1.9, 2.3, 1.8) }, s = plan(pale)
+        #expect(s.localEdits.map(\.mask) == [.subject] && !s.vignette.enabled && s.globalAdjustments == LayerAdjustment())
+        // Less and less on the way there.
+        func background(_ light: Double) -> Double { plan(with(person) { $0.backgroundLight = light }).localEdits[0].adjustments.exposure }
+        #expect(background(1) == background(-3) && background(1) < background(1.4) && background(1.4) < background(1.7))
+        // Without a subject, or with one in a landscape, a photo that is too bright still gets darker.
+        #expect(plan(AutoFacts(middle: 1.9)).globalAdjustments.exposure < 0)
+        #expect(plan(with(pale) { ($0.hasPerson, $0.sky) = (false, 0.5) }).globalAdjustments.exposure < 0)
+    }
+
     /// Hills under a blue sky, with a lake.
     private let view = AutoFacts(sky: 0.4, water: 0.3, nature: 0.3, skyBlue: 0.6, skyLight: 1)
 
@@ -121,7 +133,7 @@ struct AutoRuleTests {
     @Test(arguments: [0, 1e300, -1e300, .infinity, -.infinity, .nan] as [Double]) func anyNumbersGiveValidEdits(_ v: Double) {
         for hasPerson in [true, false] {
             for share in [v, 0.5] {
-                let s = plan(AutoFacts(dark: v, middle: v, bright: v, hasPerson: hasPerson, subjects: 1, subjectShare: share, subjectLight: v, subjectDepth: v,
+                let s = plan(AutoFacts(dark: v, middle: v, bright: v, hasPerson: hasPerson, subjects: 1, subjectShare: share, subjectLight: v, backgroundLight: v, subjectDepth: v,
                                        backgroundDetail: v, focus: CGPoint(x: 0.5, y: 0.5)))
                 #expect(s == s.checked)
                 let view = plan(AutoFacts(sky: share, water: v, nature: v, skyBlue: v, skyLight: v))
@@ -237,7 +249,7 @@ struct AutoLookTests {
             let f = await AutoFacts.look(at: photo), time = (ContinuousClock.now - t) / .milliseconds(1)
             let s = AutoEdit.plan(f, for: EditDocumentState())
             func short(_ v: Double) -> String { v.formatted(.number.precision(.fractionLength(2))) }
-            print("value auto \(url.lastPathComponent): \(AutoEdit.kind(f)), \(Int(time)) ms, light \(short(f.dark)) \(short(f.middle)) \(short(f.bright)), subjects \(f.subjects) share \(short(f.subjectShare)) light \(short(f.subjectLight)) depth \(short(f.subjectDepth)) detail \(short(f.backgroundDetail)), sky \(short(f.sky)) blue \(short(f.skyBlue)) water \(short(f.water)) nature \(short(f.nature)), blur \(s.lensBlur.enabled)")
+            print("value auto \(url.lastPathComponent): \(AutoEdit.kind(f)), \(Int(time)) ms, light \(short(f.dark)) \(short(f.middle)) \(short(f.bright)), subjects \(f.subjects) share \(short(f.subjectShare)) light \(short(f.subjectLight)) background \(short(f.backgroundLight)) depth \(short(f.subjectDepth)) detail \(short(f.backgroundDetail)), sky \(short(f.sky)) blue \(short(f.skyBlue)) water \(short(f.water)) nature \(short(f.nature)), blur \(s.lensBlur.enabled)")
             #expect(s == s.checked)
             guard let pairs else { continue }
             for (name, state) in [("before", EditDocumentState()), ("after", s)] {

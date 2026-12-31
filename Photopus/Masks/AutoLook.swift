@@ -70,6 +70,7 @@ extension AutoFacts {
                 .map { abs(4 * light[$0] - light[$0 - 1] - light[$0 + 1] - light[$0 - width] - light[$0 + width]) })
         }
         facts.subjectLight = middle(on.map { light[$0] }) - middle(around.map { light[$0] })
+        facts.backgroundLight = Double(around.map { light[$0] }.sorted()[around.count * 3 / 4])
         facts.backgroundDetail = detail(around) / max(detail(on), 0.001)
         if let depth {
             func distance(_ area: [Int]) -> Double { middle(area.map { depth.values[$0 / width * depth.height / height * depth.width + $0 % width * depth.width / width] }) }

@@ -11,6 +11,8 @@ struct AutoFacts: Equatable, Sendable {
     var subjectShare = 0.0
     /// How much brighter the subject is than everything else.
     var subjectLight = 0.0
+    /// A quarter of the background is brighter than this. White is about 2.5.
+    var backgroundLight = 0.0
     /// How much nearer it is, 0...1. Zero when depth is not known.
     var subjectDepth = 0.0
     /// Fine detail around the subject compared with on it. Low when the background is already blurred.
@@ -62,10 +64,15 @@ enum AutoEdit {
         return s
     }
 
+    /// How much to darken around the subject, 0...1. White and pale backgrounds turn a dirty grey, so not those.
+    private static func darkening(_ f: AutoFacts) -> Double {
+        [.portrait, .subject].contains(kind(f)) ? limited((1.8 - f.backgroundLight) / 0.8, 0...1) : 1
+    }
+
     /// Changes the effects, and returns the edits for the list.
     private static func subject(_ f: AutoFacts, isPortrait: Bool, _ s: inout EditDocumentState) -> [(Mask, LayerAdjustment)] {
         // Around a small subject the background is most of the picture, so it changes less.
-        let k = limited(f.subjectShare / 0.15, (isPortrait ? 0.5 : 0.25)...1)
+        let k = limited(f.subjectShare / 0.15, (isPortrait ? 0.5 : 0.25)...1) * darkening(f)
         var edits: [(Mask, LayerAdjustment)] = []
         if isPortrait {
             // Less light rather than less colour: a background without colour looks grey, not calm.
@@ -83,8 +90,8 @@ enum AutoEdit {
         if s.lensBlur == LensBlur(), let focus = f.focus, f.subjects == 1, f.subjectDepth > 0.2, f.backgroundDetail > 0.5 {
             (s.lensBlur.enabled, s.lensBlur.intensity, s.lensBlur.focusPoint) = (true, 30, focus)
         }
-        if s.vignette == Vignette() { (s.vignette.enabled, s.vignette.intensity) = (true, (isPortrait ? -28 : -12) * k) }
-        return edits
+        if k > 0, s.vignette == Vignette() { (s.vignette.enabled, s.vignette.intensity) = (true, (isPortrait ? -28 : -12) * k) }
+        return k > 0 ? edits : edits.filter { $0.0 != .background }
     }
 
     /// Cool sky and water against warm land. More colour rather than less light: a sky that only gets darker looks dull.
@@ -119,9 +126,9 @@ enum AutoEdit {
     private static func light(_ f: AutoFacts, _ a: inout LayerAdjustment) {
         if a.exposure == 0 {
             if f.middle < -1 { a.exposure = limited((-1 - f.middle) / 2, 0...0.7) }
-            if f.middle > 1.2 { a.exposure = limited((1.2 - f.middle) / 2, -0.5...0) }
+            if f.middle > 1.2 { a.exposure = limited((1.2 - f.middle) / 2, -0.5...0) * darkening(f) }
         }
-        if a.highlights == 0, f.bright > 1.6 { a.highlights = -15 }
+        if a.highlights == 0, f.bright > 1.6 { a.highlights = -15 * darkening(f) }
         if a.shadows == 0, f.dark < -3.2 { a.shadows = 12 }
     }
 
