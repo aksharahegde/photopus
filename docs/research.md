@@ -1,6 +1,6 @@
 # Research: Snapseed's features and architecture, against our PRD
 
-Date: 2026-12-31. Companion to [prd.md](prd.md). Target: macOS 26+.
+Date: 2026-12-31. Companion to [prd.md](prd.md). Target when written: macOS 26+. Since Phase 9 it is macOS 27+.
 
 **How claims are marked**
 

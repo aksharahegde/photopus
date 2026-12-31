@@ -61,6 +61,9 @@ final class CanvasMetalView: MTKView, MTKViewDelegate {
     weak var editor: Editor?
     private var keyMonitor: Any?
     private var zoomAnimation: Task<Void, Never>?
+    private var keeping: (key: Photo.FinishedKey, isFull: Bool, task: Task<Void, Never>)?
+    /// What was last drawn during a drag. It stays exactly like that until the final picture is ready.
+    private var dragged: (state: EditDocumentState, selected: UUID?)?
     var viewport: Viewport {
         get { editor?.viewport ?? Viewport() }
         set { if newValue != viewport { editor?.viewport = newValue; needsDisplay = true } }
@@ -163,13 +166,14 @@ final class CanvasMetalView: MTKView, MTKViewDelegate {
         let canvas = drawableSize
         guard canvas.width >= 1, let buffer = Renderer.shared.queue.makeCommandBuffer(), let drawable = currentDrawable else { return }
         let headroom = window?.screen?.maximumExtendedDynamicRangeColorComponentValue ?? 1
-        let stripes = showsHDROverlay ? 6 * backing : nil
+        let stripes = showsHDROverlay ? 6 * backing : nil, isMoving = isDragging || isPainting || fade > 0
+        if isDragging || isPainting { dragged = (state, selected) }
         let image = Self.compose(photo, state, viewport: viewport, canvas: canvas, margin: margin,
                                  headroom: previewsSDR ? 1 : headroom, stripes: stripes,
                                  selected: selected, maskOpacity: showsMask || isPainting ? 1 : fade,
-                                 isDragging: isDragging || isPainting || fade > 0, showsDepth: showsDepth, whole: isWhole ? map : nil)
+                                 isDragging: isMoving || stripes == nil && dragged?.state == state && dragged?.selected == selected, isQuick: stripes == nil, showsDepth: showsDepth, whole: isWhole ? map : nil)
         photo?.brush.releaseUnused()
-        if let photo, isWhole || !Self.needsFull(photo, viewport.scale(photo: shown, canvas: canvas, margin: margin)) { photo.releaseFull() }
+        keepFinished(headroom: previewsSDR ? 1 : headroom, canvas)
 
         do {
             try Self.encode(image, size: canvas, into: buffer) { drawable.texture }
@@ -178,6 +182,28 @@ final class CanvasMetalView: MTKView, MTKViewDelegate {
         }
         buffer.present(drawable)
         buffer.commit()
+    }
+
+    /// The window never waits for the final quality. It draws a quick picture, and the finished one is made here,
+    /// in the background, one at a time. It also makes moving around smooth however many edits there are.
+    private func keepFinished(headroom: Double, _ canvas: CGSize) {
+        guard let photo else { return }
+        let state = state, key = photo.finishedKey(state, headroom), isZoomed = !isWhole && Self.needsFull(photo, viewport.scale(photo: shown, canvas: canvas, margin: margin))
+        let isWanted = !showsDepth && !isDragging && !isPainting && (isZoomed || !Self.isFinalWhenQuick(photo, state))
+        // Still being made for this same picture: moving the photo must not start it again.
+        if isWanted, let keeping, keeping.key == key, keeping.isFull == isZoomed { return }
+        let previous = keeping?.task
+        previous?.cancel()
+        keeping = nil
+        if !isZoomed { photo.releaseFull() } else if photo.keptFinished(state, headroom: headroom) == nil { photo.releaseFinished() }
+        guard isWanted, photo.keptFinished(state, headroom: headroom, isFull: isZoomed) == nil else { return }
+        keeping = (key, isZoomed, Task.detached(priority: .userInitiated) { [weak self] in
+            await previous?.value
+            guard !Task.isCancelled else { return }
+            photo.keepFinished(state, headroom: headroom, isFull: isZoomed)
+            // Shows it. If it came too late, this frees what it used.
+            await MainActor.run { self?.needsDisplay = true }
+        })
     }
 
     static func encode(_ image: CIImage, size: CGSize, into buffer: any MTLCommandBuffer, texture: @escaping () -> any MTLTexture) throws {
@@ -189,10 +215,11 @@ final class CanvasMetalView: MTKView, MTKViewDelegate {
     }
 
     /// Everything the canvas shows. `stripes` is the HDR overlay's spacing in pixels, or nil for no overlay.
+    /// `isQuick` allows the quality of a drag until `Photo.keepFinished` is done.
     /// `selected` is the edit being worked on, nil for Global, or `LensBlur.step`. Core Image renders only the part that lands inside `canvas`.
     static func compose(_ photo: Photo?, _ state: EditDocumentState, viewport: Viewport,
                         canvas: CGSize, margin: CGFloat, headroom: Double,
-                        stripes: CGFloat? = nil, selected: UUID? = nil, maskOpacity: Double = 0, isDragging: Bool = false, showsDepth: Bool = false, whole: CanvasMap? = nil) -> CIImage {
+                        stripes: CGFloat? = nil, selected: UUID? = nil, maskOpacity: Double = 0, isDragging: Bool = false, isQuick: Bool = false, showsDepth: Bool = false, whole: CanvasMap? = nil) -> CIImage {
         let bounds = CGRect(origin: .zero, size: canvas)
         let backdrop = CIImage(color: background).cropped(to: bounds)
         guard let photo else { return backdrop }
@@ -206,7 +233,8 @@ final class CanvasMetalView: MTKView, MTKViewDelegate {
             turn = whole.turn * .pi / 180
         }
         let scale = frame.width / shown.width
-        let size = renderSize(photo, state, scale, selected: selected, isDragging: isDragging), cacheBefore = isDragging ? selected : nil
+        let cacheBefore = isDragging ? selected : nil, isDragging = isDragging || isQuick
+        let size = renderSize(photo, state, scale, selected: cacheBefore, isDragging: isDragging)
         func place(_ image: CIImage) -> CIImage {
             let sampled = scale >= 2 ? image.samplingNearest() : image
             var placed = CGAffineTransform(translationX: frame.minX, y: frame.minY).scaledBy(x: frame.width / image.extent.width, y: frame.height / image.extent.height)
@@ -214,7 +242,9 @@ final class CanvasMetalView: MTKView, MTKViewDelegate {
             return sampled.transformed(by: placed)
         }
         if showsDepth, let depth = photo.depth.view { return place(Cut(state.crop, photo: photo.size, extent: depth.extent)(depth)).composited(over: backdrop).cropped(to: bounds) }
-        var image = place(Renderer.shared.finished(photo, state, size: size, headroom: headroom, cacheBefore: cacheBefore, isDragging: isDragging))
+        // Enlarged, the smaller one still looks better than a quick picture.
+        let kept = (needsFull(photo, scale) ? photo.keptFinished(state, headroom: headroom) : nil) ?? (isQuick ? photo.keptFinished(state, headroom: headroom, isFull: false) : nil)
+        var image = place(kept ?? Renderer.shared.finished(photo, state, size: size, headroom: headroom, cacheBefore: cacheBefore, isDragging: isDragging))
         if let stripes {
             let graded = place(Renderer.shared.graded(photo, state, size: size, cacheBefore: cacheBefore, isDragging: isDragging))
             image = Kernels.hdrStripes(graded, stripeColor, Float(stripes)).composited(over: image)
@@ -241,6 +271,11 @@ final class CanvasMetalView: MTKView, MTKViewDelegate {
         // What is below the edit being dragged is kept in memory.
         let index = state.localEdits.firstIndex { $0.id == selected }
         return selected == LensBlur.step ? .preview : index.map { slow(state.localEdits[$0...]) + blur } ?? all > 3 ? .draft : .preview
+    }
+
+    /// Cheap edits at Fit: nothing would look better in the final picture.
+    private static func isFinalWhenQuick(_ photo: Photo, _ state: EditDocumentState) -> Bool {
+        !state.lensBlur.isActive && renderSize(photo, state, 0, selected: nil, isDragging: true) == .preview
     }
 
     /// Past the preview image's own resolution, the full-size photo is needed.

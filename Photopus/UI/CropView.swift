@@ -154,7 +154,7 @@ struct CropInspector: View {
                         HStack {
                             Text(name)
                             Spacer()
-                            if isOn { Image(systemName: "checkmark").fontWeight(.semibold).foregroundStyle(Color.accentColor) }
+                            if isOn { Image(systemName: "checkmark").fontWeight(.semibold).foregroundStyle(Color.accentColor).accessibilityHidden(true) }
                         }
                         .contentShape(Rectangle())
                     }

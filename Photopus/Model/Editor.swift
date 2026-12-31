@@ -28,7 +28,10 @@ final class Editor {
     /// Edits from a newer version of the app are never changed.
     private(set) var isLocked = false
     private(set) var isExporting = false
-    var showsExport = false
+    var showsExport = false {
+        didSet { if showsExport != oldValue { if showsExport { prepareExport() } else { releasePrepared() } } }
+    }
+    @ObservationIgnored private var preparing: Task<Void, Never>?
     private(set) var hasLocation = false
     @ObservationIgnored private var exportTask: Task<Void, any Error>?
     /// A slider or wheel is being dragged.
@@ -291,24 +294,46 @@ final class Editor {
             // One at a time, because each needs a lot of memory.
             for export in earlier { _ = await export.result }
             try Task.checkCancellation()
-            // Without this, exporting right after opening would miss the subject.
-            if state.localEdits.contains(where: \.mask.needsSubject) { _ = await photo.subject.find(in: photo) }
-            if state.lensBlur.isActive, state.lensBlur.mode == .auto {
-                _ = await photo.depth.find(in: photo)
-                _ = await photo.subject.find(in: photo)
-            }
+            await Self.findWhatIsNeeded(state, in: photo)
             try Renderer.shared.write(photo, state, settings, to: target, protecting: originals)
         }
         (exportTask, Self.exports[id]) = (task, task)
         let result = await task.result
         Self.exports[id] = nil
         canvas?.needsDisplay = true // drawing frees the full-size images the export needed
+        if !showsExport { releasePrepared() }
         guard exportTask == task else { return } // cancelled
         (exportTask, isExporting) = (nil, false)
         switch result {
         case .success: showsExport = false
         case .failure(let error): notice = Notice(title: "Unable to export the photo.", text: ExportError.text(error, target: target))
         }
+    }
+
+    /// Without this, exporting right after opening would miss the subject.
+    private nonisolated static func findWhatIsNeeded(_ state: EditDocumentState, in photo: Photo) async {
+        let isAuto = state.lensBlur.isActive && state.lensBlur.mode == .auto
+        if isAuto { _ = await photo.depth.find(in: photo) }
+        if isAuto || state.localEdits.contains(where: \.mask.needsSubject) { _ = await photo.subject.find(in: photo) }
+    }
+
+    /// Works out the edits while the user is still choosing a format and a name. Then only writing the file is left.
+    private func prepareExport() {
+        guard let photo else { return }
+        let state = state, earlier = Array(Self.exports.values)
+        preparing = Task.detached(priority: .userInitiated) {
+            for export in earlier { _ = await export.result }
+            await Self.findWhatIsNeeded(state, in: photo)
+            if !Task.isCancelled { _ = photo.prepare(state) }
+        }
+    }
+
+    private func releasePrepared() {
+        let last = preparing
+        last?.cancel()
+        preparing = nil
+        guard let photo else { return }
+        Task.detached { await last?.value; photo.releasePrepared() }
     }
 
     /// Closes the sheet at once. Core Image cannot stop halfway, so the result is thrown away when it is ready.

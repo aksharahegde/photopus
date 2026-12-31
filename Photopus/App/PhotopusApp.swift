@@ -17,6 +17,8 @@ struct PhotopusApp: App {
             CommandGroup(replacing: .importExport) { ExportCommand() }
             CommandGroup(before: .toolbar) { ViewCommands() }
             CommandMenu("Image") { ImageCommands() }
+            // There is no help book, and the standard item would only say so.
+            CommandGroup(replacing: .help) {}
             ToolbarCommands()
             InspectorCommands()
         }

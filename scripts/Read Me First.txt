@@ -1,0 +1,25 @@
+PHOTOPUS VERSION
+
+What it needs
+A Mac with Apple Silicon (M1 or newer) and macOS 27 or newer.
+
+Install
+Drag Photopus to the Applications folder in this window.
+
+Open it the first time
+Photopus is not checked by Apple, so macOS blocks it once. To allow it:
+1. Open Photopus. macOS says it cannot verify the app. Click Done, not Move to Trash.
+2. Open System Settings > Privacy & Security and scroll down to Security.
+3. Next to the message about Photopus, click Open Anyway. The button is there for about an hour after step 1.
+4. Click Open Anyway again and enter your password.
+Only do this if you got this file directly from someone you trust.
+
+Where your edits are
+Your photo is never changed. Edits are saved in a small file beside it, for example IMG_2041.jpg.photopus. Keep the two together.
+If the folder cannot be written to, the edits are in your Library folder under Application Support/Photopus/Edits.
+
+Privacy
+Nothing leaves your Mac. Exports leave out the location unless you turn on Include Location.
+
+If it crashes
+Open the Console app, choose Crash Reports, and send the newest one that starts with Photopus.

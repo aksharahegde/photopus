@@ -22,6 +22,7 @@ Builds the app described in [prd.md](prd.md). Technical reasons for the choices 
 | 7. Crop, vignette, black & white | All remaining effects | M | 4 |
 | 8. Export and file handling | Full export dialog, robust sidecars | M | 3 |
 | 9. Hardening and release | Fast, accessible, signed build | M | All |
+| 10. Speed | No frozen window, exports ready at Save | M | 8, 9 |
 
 Phases 1 and 2 can overlap. So can 5, 6, 7 and 8 once their needs are met.
 
@@ -63,7 +64,7 @@ One rule matters most: **the graph builder is a plain function.** It takes the e
 
 **Tasks**
 - [x] Create a git repository with a `.gitignore`. Keep test photos and the depth model out of git.
-- [x] Create the project: macOS 26 deployment target, `arm64` only, Swift 6 language mode.
+- [x] Create the project: macOS 27 deployment target (26 until Phase 9), `arm64` only, Swift 6 language mode.
 - [x] Add one trivial Core Image kernel to prove the Metal build settings work. It is `[[stitchable]]`, linked with `-framework CoreImage`, so it needs no `.ci.metal` build rules and can share a library with ordinary Metal shaders.
 - [x] Add one passing test. It also checks that values above 1.0 survive the kernel.
 - [x] Leave the App Sandbox off and turn the hardened runtime on. The app is a direct download, so it needs notarisation but not sandboxing.
@@ -390,20 +391,36 @@ For Release timings add `-configuration Release ENABLE_TESTABILITY=YES ENABLE_HA
 
 **Goal:** something you can hand to another person.
 
-- [ ] Profile every slider at 24 MP and 50 MP. Fix whatever misses 60 fps.
-- [ ] Memory check: open and edit 20 large files in sequence.
-- [ ] VoiceOver labels, full keyboard control, and reduced motion and transparency support.
-- [ ] Empty, loading and error states.
-- [ ] App icon, and a final check of menus and shortcuts.
+**Detailed plan:** [phases/phase-9.md](phases/phase-9.md)
+
+- [x] Profile every slider at 24 MP and 50 MP. Fix whatever misses 60 fps.
+- [x] Memory check: open and edit 20 large files in sequence.
+- [ ] By eye, on your list: VoiceOver labels, full keyboard control, and reduced motion and transparency support.
+- [x] Empty, loading and error states.
+- [x] App icon, and a final check of menus and shortcuts.
 - [ ] Work through the review checklist in design.md §16, side by side with Photos.
-- [ ] Test on macOS 26 as well as 27, and on the oldest Apple Silicon Mac available. This Mac runs 27.3, so 26 has not been tested at all.
-- [ ] Sign with a Developer ID, notarise, and package as a DMG. This needs a paid Apple Developer Program membership.
-- [ ] Download the DMG on a different Mac and confirm it opens without security warnings beyond the normal first-launch prompt.
+- [x] Require macOS 27, because 26 could never be tested.
+- [ ] Try it on the oldest Apple Silicon Mac available.
+- [x] Package as a DMG with a local signature. There is no Apple Developer membership, so it is not notarised, and the first start needs Open Anyway in System Settings.
+- [ ] Download the DMG on a different Mac and confirm it opens by following the Read Me.
 - [ ] Two or three people edit their own photos while you watch.
 
 **Done when**
 - Every acceptance criterion in PRD §7 is measured and met.
 - No data loss or crash during the outside testing.
+
+---
+
+## Phase 10: Ten times faster where people wait
+
+**Goal:** the window never freezes, and an export is finished almost as soon as the file has a name.
+
+**Detailed plan and results:** [phases/phase-10.md](phases/phase-10.md)
+
+- [x] Decode a photo once for the canvas, subject and depth.
+- [x] Draw a quick picture at once and the final one in the background.
+- [x] Start an export when its sheet opens.
+- [x] Compress PNG on all processor cores.
 
 ---
 
@@ -427,7 +444,7 @@ None at the moment.
 
 **Decided**
 
-- Direct download, not the Mac App Store.
+- Direct download, not the Mac App Store. Without notarising, because there is no paid membership (31 December 2026).
 - Lens blur uses our own gather kernel at half size, together with the subject mask (option B in research.md).
 - The interface follows design.md: standard Apple controls, and Adjust, Effects and Crop tabs.
 - HDR is in v1: opening, editing, viewing and exporting.
@@ -437,4 +454,4 @@ None at the moment.
 
 ## Next step
 
-Write the detailed plan for Phase 9 (hardening and release). Still open: your checks by eye, listed in the phase 3, 4, 5, 6, 7 and [8](phases/phase-8.md) documents.
+The building part of Phases 9 and 10 is done. What is left before 1.0 is your list and outside testers, both in [phases/phase-9.md](phases/phase-9.md).

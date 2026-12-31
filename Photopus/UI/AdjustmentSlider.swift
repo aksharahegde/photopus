@@ -91,6 +91,7 @@ struct NumberField: View {
         if text != nil {
             TextField("", text: .init(get: { text ?? "" }, set: { text = $0 }))
                 .textFieldStyle(.plain)
+                .accessibilityLabel("Value")
                 .multilineTextAlignment(.trailing)
                 .monospacedDigit()
                 .frame(width: 56)

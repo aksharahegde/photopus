@@ -123,12 +123,14 @@ extension Renderer {
                 .cropped(to: CGRect(origin: .zero, size: size))
                 .applyingFilter("CIColorClamp", parameters: ["inputMaxComponents": CIVector(x: 1000, y: 1000, z: 1000, w: 1)])
         }
+        let edited = photo.prepare(state)
+        try Task.checkCancellation()
         var options: [CIImageRepresentationOption: Any] = [:]
         if settings.format.hasQuality { options[.init(rawValue: kCGImageDestinationLossyCompressionQuality as String)] = settings.quality / 100 }
         if settings.format.canBeHDR, settings.hdr, state.dynamicRange == .hdr {
-            options[.hdrImage] = resized(finished(photo, state, size: .full, headroom: nil)).settingProperties([:])
+            options[.hdrImage] = resized(finished(edited, headroom: nil)).settingProperties([:])
         }
-        var image = resized(finished(photo, state, size: .full, headroom: 1)).settingProperties(photo.metadata(location: settings.includesLocation))
+        var image = resized(finished(edited, headroom: 1)).settingProperties(photo.metadata(location: settings.includesLocation))
         // Smooth changes over a clear sky would show as rings with only 256 levels.
         if settings.format == .jpeg || settings.format == .png, state.lensBlur.enabled || state.vignette.isActive { image = Kernels.dither(image) }
 
@@ -140,7 +142,8 @@ extension Renderer {
         switch settings.format {
         case .jpeg: try export.writeJPEGRepresentation(of: image, to: temporary, colorSpace: space, options: options)
         case .heif: try export.writeHEIF10Representation(of: image, to: temporary, colorSpace: space, options: options)
-        case .png: try export.writePNGRepresentation(of: image, to: temporary, format: .RGBX8, colorSpace: space)
+        case .png:
+            if let data = PNG.data(image, space) { try data.write(to: temporary) } else { try export.writePNGRepresentation(of: image, to: temporary, format: .RGBX8, colorSpace: space) }
         case .tiff: try export.writeTIFFRepresentation(of: image, to: temporary, format: .RGBX16, colorSpace: space)
         }
         try Task.checkCancellation()

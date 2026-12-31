@@ -10,6 +10,7 @@ struct EditorWindow: View {
     @State private var isSlow = false
     @AppStorage("showsInspector") private var showsInspector = true
     @Environment(\.openWindow) private var openWindow
+    @Environment(\.colorSchemeContrast) private var contrast
 
     var body: some View {
         CanvasView(editor: editor)
@@ -89,6 +90,7 @@ struct EditorWindow: View {
                     .padding(.horizontal, 12)
                     .padding(.vertical, 6)
                     .glassEffect(.regular, in: .capsule)
+                    .overlay { if contrast == .increased { Capsule().strokeBorder(.primary, lineWidth: 1) } }
                     .padding(.top, 12)
                     .transition(.opacity)
             }

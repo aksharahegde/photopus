@@ -40,7 +40,7 @@ final class SubjectMask: Sendable {
 
     private func search(_ photo: Photo) async -> Bool {
         // Always the unedited SDR photo, so the mask never depends on the edits.
-        let guide = Renderer.shared.bake(photo.plain(fullSize: false))
+        let guide = photo.plain(fullSize: false)
         guard let picture = Renderer.shared.export.createCGImage(guide, from: guide.extent, format: .RGBA8, colorSpace: CGColorSpace(name: CGColorSpace.sRGB)!),
               let result = try? await ImageRequestHandler(picture).perform(GenerateForegroundInstanceMaskRequest()), !result.allInstances.isEmpty,
               var all = Self.version(result, result.allInstances) else { return false }
@@ -83,11 +83,12 @@ final class SubjectMask: Sendable {
 
     /// The refined mask at preview size or full size. Nil when there is no subject. `instance` is from `instance(at:)`.
     func image(for photo: Photo, instance: Int = -1, fullSize: Bool) -> CIImage? {
-        found.withLock { found in
-            guard let mask = instance < 0 ? found?.all : found?.single[instance] else { return nil }
-            if let ready = fullSize ? mask.full : mask.preview { return ready }
-            let new = Renderer.shared.bake(Self.refine(mask.small, guide: photo.plain(fullSize: fullSize)), format: .r16Float)
-            let part: WritableKeyPath<Version, CIImage?> = fullSize ? \.full : \.preview
+        guard let mask = found.withLock({ instance < 0 ? $0?.all : $0?.single[instance] }) else { return nil }
+        if let ready = fullSize ? mask.full : mask.preview { return ready }
+        // Not inside the lock: the canvas asks `isFound` meanwhile.
+        let new = Renderer.shared.bake(Self.refine(mask.small, guide: photo.plain(fullSize: fullSize)), format: .r16Float)
+        let part: WritableKeyPath<Version, CIImage?> = fullSize ? \.full : \.preview
+        return found.withLock { found in
             if instance < 0 { found?.all[keyPath: part] = new } else { found?.single[instance][keyPath: part] = new }
             return new
         }

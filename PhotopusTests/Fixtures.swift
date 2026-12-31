@@ -5,7 +5,11 @@ import Foundation
 /// Photos made on the fly, so the tests never depend on private files.
 enum Fixtures {
     static let folder: URL = {
-        let url = FileManager.default.temporaryDirectory.appending(path: "PhotopusTests-\(UUID().uuidString)")
+        let temporary = FileManager.default.temporaryDirectory, url = temporary.appending(path: "PhotopusTests-\(UUID().uuidString)")
+        // What earlier runs left behind, up to 200 MB each.
+        for old in (try? FileManager.default.contentsOfDirectory(at: temporary, includingPropertiesForKeys: nil)) ?? [] where old.lastPathComponent.hasPrefix("PhotopusTests-") {
+            try? FileManager.default.removeItem(at: old)
+        }
         try! FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
         return url
     }()

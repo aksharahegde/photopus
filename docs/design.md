@@ -1,6 +1,6 @@
 # Photopus: Design Specification
 
-**Target:** macOS 26 and later, Apple Silicon. Covers every component in PRD §5.
+**Target:** macOS 27 and later, Apple Silicon. Covers every component in PRD §5.
 **Goal:** Photopus should look and behave as if Apple shipped it.
 
 Each rule is tagged with where it comes from:
@@ -218,7 +218,7 @@ Exposure                    +0.35     .callout, value right-aligned
 | Right-click | Reset [Name] |
 | VoiceOver | Name, value and unit: "Exposure, plus 0.35 stops" |
 
-Double-click works on the system slider on macOS 27. [Measured] Check it on 26 before release.
+Double-click works on the system slider on macOS 27. [Measured]
 
 **Ranges** [Choice; tune in Phase 2]
 
@@ -576,7 +576,6 @@ Single-letter keys follow Photos where it has one. They are ignored while typing
 - [ ] Checked beside Photos at the same window size.
 
 **Before release**
-- [ ] macOS 26 and 27.
 - [ ] Each setting in §14, on a very bright and a very dark photo.
 - [ ] Inspector at 270, 300 and 360 pt.
 - [ ] Window at its minimum size and in full screen.
@@ -588,7 +587,6 @@ Glowing or gradient buttons, all-caps labels, custom sliders, coloured toolbar i
 ## 17. What has not been checked
 
 - **Real glass rendering.** Screen capture is not permitted for the tool used here, so the images show layout and controls, not glass. Check by eye in Phase 3.
-- **macOS 26.** All measurements are from 27.3.1. Heights may differ, which is one more reason not to hard-code them.
 - **HDR overlay and badge on an HDR screen.** This Mac's monitor is SDR.
 - **Photos' exact sizes.** Apple does not publish them. Compare side by side.
 

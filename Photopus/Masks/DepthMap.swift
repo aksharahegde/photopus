@@ -57,7 +57,7 @@ final class DepthMap: Sendable {
     private func run(_ model: MLModel, _ photo: Photo) -> Bool {
         guard let input = model.modelDescription.inputDescriptionsByName.first, let size = input.value.imageConstraint,
               let output = model.modelDescription.outputDescriptionsByName.keys.first else { return false }
-        let guide = Renderer.shared.bake(photo.plain(fullSize: false)), context = Renderer.shared.export
+        let guide = photo.plain(fullSize: false), context = Renderer.shared.export
         var buffer: CVPixelBuffer?
         CVPixelBufferCreate(nil, size.pixelsWide, size.pixelsHigh, size.pixelFormatType, [kCVPixelBufferIOSurfacePropertiesKey: [:]] as CFDictionary, &buffer)
         guard let buffer else { return false }

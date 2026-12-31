@@ -12,6 +12,10 @@ final class Renderer: Sendable {
     let queue: any MTLCommandQueue
     let preview: CIContext
     let export: CIContext
+    /// For pictures made ahead of time. Its own queue at low priority, so it does not hold up the canvas.
+    let background: CIContext
+    /// Set around such work: every `bake` inside it then uses `background`.
+    @TaskLocal static var isBackground = false
 
     private init() {
         guard let device = MTLCreateSystemDefaultDevice(), let queue = device.makeCommandQueue() else {
@@ -24,6 +28,9 @@ final class Renderer: Sendable {
         ])
         export = CIContext(mtlDevice: device, options: [
             .workingColorSpace: Self.workingSpace, .workingFormat: CIFormat.RGBAf, .cacheIntermediates: false,
+        ])
+        background = CIContext(mtlCommandQueue: device.makeCommandQueue() ?? queue, options: [
+            .workingColorSpace: Self.workingSpace, .workingFormat: CIFormat.RGBAh, .cacheIntermediates: false, .priorityRequestLow: true,
         ])
     }
 
@@ -40,7 +47,7 @@ final class Renderer: Sendable {
         // Wait for the GPU: the export context uses another queue and could otherwise read a half-drawn texture.
         let destination = CIRenderDestination(mtlTexture: texture, commandBuffer: nil)
         destination.colorSpace = Self.workingSpace
-        guard let task = try? preview.startTask(toRender: image, from: extent, to: destination, at: .zero),
+        guard let task = try? (Self.isBackground ? background : preview).startTask(toRender: image, from: extent, to: destination, at: .zero),
               !waits || (try? task.waitUntilCompleted()) != nil else { return image }
         return CIImage(mtlTexture: texture, options: [.colorSpace: Self.workingSpace]) ?? image
     }
@@ -53,8 +60,20 @@ final class Renderer: Sendable {
         return Double(pixel[0...2].max() ?? 1)
     }
 
+    /// Every edit applied. Only the brightness limit is missing, the one step that depends on where the picture goes.
+    struct Edited { var image: CIImage, peak: RenderGraph.Peak, cut: Cut, isHDR: Bool }
+
     /// The finished image for a given headroom: 1.0 for SDR, the screen's for the canvas, nil for all the photo has.
     func finished(_ photo: Photo, _ state: EditDocumentState, size: Photo.RenderSize, headroom: Double?, cacheBefore: UUID? = nil, isDragging: Bool = false) -> CIImage {
+        finished(edited(photo, state, size: size, cacheBefore: cacheBefore, isDragging: isDragging), headroom: headroom)
+    }
+
+    func finished(_ edited: Edited, headroom: Double?) -> CIImage {
+        let highest = edited.peak.highest, target = edited.isHDR ? min(headroom ?? highest, highest) : 1
+        return edited.cut.trimmed(RenderGraph.output(edited.image, target: target, peak: edited.peak))
+    }
+
+    func edited(_ photo: Photo, _ state: EditDocumentState, size: Photo.RenderSize, cacheBefore: UUID? = nil, isDragging: Bool = false) -> Edited {
         let image = blurred(photo, state, size: size, cacheBefore: cacheBefore, isDragging: isDragging), cut = Cut(state.crop, photo: photo.size, extent: image.extent)
         // The same steps for the picture and for how bright each part of it can be.
         var peak = RenderGraph.spread(RenderGraph.peak(state, source: photo.proxy(for: state).peak, isDecodedRAW: photo.isRAW, extent: image.extent) { photo.mask($0, in: $1, isLive: cacheBefore != nil) }, by: state.lensBlur)
@@ -62,8 +81,7 @@ final class Renderer: Sendable {
         peak.map = peak.map.map(cut.turned)
         let done = finish(image, state, cut)
         peak = RenderGraph.vignette(peak, state.vignette, cut.visible, extent: done.extent)
-        let target = state.dynamicRange == .hdr ? min(headroom ?? peak.highest, peak.highest) : 1
-        return cut.trimmed(RenderGraph.output(done, target: target, peak: peak))
+        return Edited(image: done, peak: peak, cut: cut, isHDR: state.dynamicRange == .hdr)
     }
 
     /// Every edit applied, before the roll-off, so highlights can still be above 1.0.
@@ -82,8 +100,11 @@ final class Renderer: Sendable {
     /// Everything up to and including lens blur. Always the whole photo.
     private func blurred(_ photo: Photo, _ state: EditDocumentState, size: Photo.RenderSize, cacheBefore: UUID?, isDragging: Bool) -> CIImage {
         let state = state.withoutFinish
-        let image = sharp(photo, state, size: size, cacheBefore: cacheBefore), blur = state.lensBlur
+        var image = sharp(photo, state, size: size, cacheBefore: cacheBefore)
+        let blur = state.lensBlur
         guard blur.isActive, let amounts = photo.blurAmounts(blur, in: image.extent) else { return image }
+        // Needed twice below: to blur, and for the parts that stay sharp.
+        if isDragging, size != .full { image = bake(image, waits: false) }
         let layers = photo.blurLayers(state, samples: isDragging ? 48 : 192) {
             RenderGraph.blurLayers(size == .full ? sharp(photo, state, size: .preview, cacheBefore: cacheBefore) : image, blur, amounts, samples: isDragging ? 48 : 192)
         }

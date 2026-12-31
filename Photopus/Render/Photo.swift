@@ -45,6 +45,60 @@ final class Photo: Sendable {
         case preview, full
     }
 
+    /// Everything the finished picture depends on.
+    struct FinishedKey: Equatable { var state: EditDocumentState, headroom: Double, hasSubject, hasDepth: Bool }
+    /// The finished photo, for the canvas. Made in the background by `keepFinished`.
+    private struct Finished { var full, preview: (key: FinishedKey, image: CIImage)? }
+    private let finished = Mutex(Finished())
+    private let prepared = Mutex<(FinishedKey, Renderer.Edited)?>(nil)
+
+    func finishedKey(_ state: EditDocumentState, _ headroom: Double) -> FinishedKey {
+        FinishedKey(state: state, headroom: headroom, hasSubject: subject.isFound, hasDepth: depth.found != nil)
+    }
+
+    /// Nil unless it matches exactly.
+    func keptFinished(_ state: EditDocumentState, headroom: Double, isFull: Bool = true) -> CIImage? {
+        let key = finishedKey(state, headroom)
+        return finished.withLock { let kept = isFull ? $0.full : $0.preview; return kept?.key == key ? kept?.image : nil }
+    }
+
+    /// Takes up to 0.4 s, so not on the main thread. Afterwards a frame takes 1 ms instead of up to 60.
+    func keepFinished(_ state: EditDocumentState, headroom: Double, isFull: Bool = true) {
+        let key = finishedKey(state, headroom), slot = isFull ? \Finished.full : \.preview
+        guard keptFinished(state, headroom: headroom, isFull: isFull) == nil else { return }
+        if isFull { releaseFinished() } // never two at once
+        let image = Renderer.$isBackground.withValue(true) {
+            Renderer.shared.bake(Renderer.shared.finished(self, state, size: isFull ? .full : .preview, headroom: headroom))
+        }
+        // Cancelled when an edit changed or the photo is back at Fit.
+        if !Task.isCancelled, finishedKey(state, headroom) == key { finished.withLock { $0[keyPath: slot] = (key, image) } }
+    }
+
+    /// Only the full-size one. The other is small.
+    func releaseFinished() { finished.withLock { $0.full = nil } }
+
+    /// Every edit at full size, for exporting. Not on the main thread. Whoever asks while it is being made waits for it.
+    func prepare(_ state: EditDocumentState) -> Renderer.Edited {
+        let key = finishedKey(state, 0)
+        return prepared.withLock { prepared in
+            if let (old, edited) = prepared, old == key { return edited }
+            prepared = nil
+            let new = Renderer.$isBackground.withValue(true) {
+                var edited = Renderer.shared.edited(self, state, size: .full)
+                edited.image = Renderer.shared.bake(edited.image)
+                return edited
+            }
+            prepared = (key, new)
+            return new
+        }
+    }
+
+    /// False while it is still being made.
+    var isPrepared: Bool { prepared.withLockIfAvailable { $0 != nil } ?? false }
+
+    /// Waits for `prepare`, so not on the main thread either.
+    func releasePrepared() { prepared.withLock { $0 = nil } }
+
     private let fullBaked = Mutex<(Version, CIImage)?>(nil)
 
     init(url: URL) throws {
@@ -83,12 +137,11 @@ final class Photo: Sendable {
         // exports darker than the preview. Decoding into memory first avoids that, and decoding on every
         // frame would be too slow at 100% zoom anyway.
         // ponytail: 8 bytes per pixel, so 400 MB at 50 MP while zoomed in. Decode in tiles if that becomes a problem.
-        return fullBaked.withLock { cached in
-            if let (version, image) = cached, version == wanted { return image }
-            let image = Renderer.shared.bake(decode(wanted, scale: 1))
-            cached = (wanted, image)
-            return image
-        }
+        if let (version, image) = fullBaked.withLock({ $0 }), version == wanted { return image }
+        // Not inside the lock: the canvas asks `hasFull` meanwhile.
+        let image = Renderer.shared.bake(decode(wanted, scale: 1))
+        fullBaked.withLock { $0 = (wanted, image) }
+        return image
     }
 
     /// False when `full` would have to decode the file again.
@@ -99,6 +152,7 @@ final class Photo: Sendable {
 
     /// Frees the memory `full` holds.
     func releaseFull() {
+        releaseFinished()
         fullBaked.withLock { $0 = nil }
         subject.releaseFull()
     }
@@ -120,7 +174,11 @@ final class Photo: Sendable {
 
     /// The unedited SDR photo. Masks are always made from this.
     func plain(fullSize: Bool) -> CIImage {
-        decode(Version(range: .sdr, exposure: 0, temperature: 0, tint: 0), scale: fullSize ? 1 : min(1, Self.proxyLongEdge / max(size.width, size.height)))
+        let wanted = Version(range: .sdr, exposure: 0, temperature: 0, tint: 0)
+        guard fullSize else { return proxy(wanted).image }
+        // Often the same as what is being edited.
+        if let (version, image) = fullBaked.withLock({ $0 }), version == wanted { return image }
+        return decode(wanted, scale: 1)
     }
 
     /// A mask stretched over `extent`. Nil when there is no subject, it has not been found yet, or nothing is painted.
@@ -151,8 +209,9 @@ final class Photo: Sendable {
     }
 
     /// The preview-size photo, already rendered into memory, and its brightest value.
-    func proxy(for state: EditDocumentState) -> (image: CIImage, peak: Double) {
-        let wanted = version(for: state)
+    func proxy(for state: EditDocumentState) -> (image: CIImage, peak: Double) { proxy(version(for: state)) }
+
+    private func proxy(_ wanted: Version) -> (image: CIImage, peak: Double) {
         if let hit = cache.withLock({ $0.first { $0.0 == wanted }?.1 }) { return (hit.proxy, hit.peak) }
 
         let scale = min(1, Self.proxyLongEdge / max(size.width, size.height))
