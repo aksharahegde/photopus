@@ -76,7 +76,7 @@ struct BrushStroke: Codable, Equatable, Sendable {
     enum Mode: String, Codable, Sendable { case paint, erase }
 
     var points: [CGPoint]
-    /// Fraction of the image's long edge.
+    /// Width of the brush, as a fraction of the image's long edge.
     var size: Double
     var hardness: Double
     var opacity: Double

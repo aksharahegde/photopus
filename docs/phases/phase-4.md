@@ -151,6 +151,7 @@ With light and color only, every case is at or under 10 ms. The first frame of a
 - Four edits with clarity at 100% on a 50 MP photo ran the GPU out of memory, because clarity read the whole photo at full size for every edit. It now reads the broad tones from the preview image, so only the visible part is needed.
 - The preview/export test exaggerated the difference about ten times, because of how it shrank the images. Measured fairly, the mean difference is 0.0001 to 0.0025, and the limits are now stricter.
 - Reading the editor inside a change crashed. Changes now work on a copy.
+- Found later, in Phase 5: handles were misplaced when zoomed in on Retina screens. Fixed there.
 
 **Subject masks.** Found in 7 of 12 test photos, in 45 to 100 ms including the edge refinement. With Subject brighter and Background darker and greyer, no seam was visible on any of the seven at reduced size.
 

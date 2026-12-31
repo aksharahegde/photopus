@@ -36,6 +36,9 @@ final class Editor {
     var viewport = Viewport()
     /// Read `selectedID` instead: this one can name an edit that undo has removed.
     var selection: UUID?
+    @ObservationIgnored var brush = BrushSettings.shared
+    /// The stroke being painted. It joins `state` when the mouse is released.
+    var painting: (edit: UUID, stroke: BrushStroke)?
     /// The mask shows by itself while it is being changed.
     private(set) var isAdjustingMask = false
 
@@ -57,7 +60,12 @@ final class Editor {
 
     /// What the canvas draws.
     var visibleState: EditDocumentState {
-        guard showsOriginal else { return state }
+        guard showsOriginal else {
+            guard let painting else { return state }
+            var painted = state
+            painted[edit: painting.edit].mask.add(painting.stroke)
+            return painted
+        }
         var original = untouched
         original.dynamicRange = state.dynamicRange
         return original
@@ -167,6 +175,7 @@ final class Editor {
     func revert() { change("Revert to Original") { $0 = untouched } }
 
     func undo() {
+        guard painting == nil else { return } // the stroke is not a step yet
         beforeChange.map { state = $0 } // a drag still in progress is dropped
         beforeChange = nil
         guard canEdit, let step = undoSteps.popLast() else { return }
@@ -176,7 +185,7 @@ final class Editor {
     }
 
     func redo() {
-        guard canEdit, beforeChange == nil, let step = redoSteps.popLast() else { return }
+        guard canEdit, beforeChange == nil, painting == nil, let step = redoSteps.popLast() else { return }
         state = step.after
         undoSteps.append(step)
         save()
@@ -197,7 +206,10 @@ final class Editor {
     func export(to target: URL) async {
         guard let photo, let url, !isExporting else { return }
         isExporting = true
-        defer { isExporting = false }
+        defer {
+            isExporting = false
+            canvas?.needsDisplay = true // drawing frees the full-size images the export needed
+        }
         let state = state
         do {
             try await Task.detached(priority: .userInitiated) {

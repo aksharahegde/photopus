@@ -55,7 +55,7 @@ final class Renderer: Sendable {
     /// The finished image for a given headroom: 1.0 for SDR, the screen's for the canvas, nil for all the photo has.
     func finished(_ photo: Photo, _ state: EditDocumentState, size: Photo.RenderSize, headroom: Double?, cacheBefore: UUID? = nil) -> CIImage {
         let image = graded(photo, state, size: size, cacheBefore: cacheBefore)
-        let peak = RenderGraph.peak(state, source: photo.proxy(for: state).peak, isDecodedRAW: photo.isRAW, extent: image.extent) { photo.mask($0, in: $1) }
+        let peak = RenderGraph.peak(state, source: photo.proxy(for: state).peak, isDecodedRAW: photo.isRAW, extent: image.extent) { photo.mask($0, in: $1, isLive: cacheBefore != nil) }
         let target = state.dynamicRange == .hdr ? min(headroom ?? peak.highest, peak.highest) : 1
         return RenderGraph.output(image, target: target, peak: peak)
     }
@@ -63,15 +63,16 @@ final class Renderer: Sendable {
     /// Every edit applied, before the roll-off, so highlights can still be above 1.0.
     /// `cacheBefore` names the edit being dragged. Everything below it is drawn once and kept.
     func graded(_ photo: Photo, _ state: EditDocumentState, size: Photo.RenderSize, cacheBefore: UUID? = nil) -> CIImage {
+        let mask: RenderGraph.MaskSource = { photo.mask($0, in: $1, isLive: cacheBefore != nil) }
         func build(_ state: EditDocumentState) -> CIImage {
             RenderGraph.build(state, source: photo.source(for: state, size: size), guide: size == .full ? photo.proxy(for: state).image : nil,
-                              isDecodedRAW: photo.isRAW, mask: photo.mask)
+                              isDecodedRAW: photo.isRAW, mask: mask)
         }
         guard size != .full, let index = state.localEdits.firstIndex(where: { $0.id == cacheBefore }) else { return build(state) }
         var below = state
         below.localEdits = Array(state.localEdits[..<index])
         let start = photo.cached(below, size) { bake(build(below)) }
-        return RenderGraph.apply(state.localEdits[index...], to: start, mask: photo.mask)
+        return RenderGraph.apply(state.localEdits[index...], to: start, mask: mask)
     }
 
     // MARK: Export (basic versions; Phase 8 adds options)

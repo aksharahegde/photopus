@@ -78,7 +78,7 @@ struct EditingTests {
         var zoomed = Viewport(zoom: 2)
         zoomed.center = CGPoint(x: 0.3, y: 0.6)
         for viewport in [Viewport(), zoomed] {
-            var map = CanvasMap(photo: photo, viewport: viewport, view: view)
+            var map = CanvasMap(photo: photo, viewport: viewport, view: view, backing: 1)
             map.crop = Crop(normalizedRect: CGRect(x: 0.1, y: 0.2, width: 0.5, height: 0.6), rotationDegrees: degrees)
             for p in [CGPoint(x: 0.2, y: 0.9), CGPoint(x: 0.7, y: 0.1), .zero] {
                 let back = map.source(map.view(p))
@@ -86,13 +86,13 @@ struct EditingTests {
             }
         }
         // The bottom left of the photo is at the bottom left of its frame, where y is largest.
-        let plain = CanvasMap(photo: photo, viewport: Viewport(), view: view)
+        let plain = CanvasMap(photo: photo, viewport: Viewport(), view: view, backing: 1)
         #expect(abs(plain.view(.zero).x - plain.frame.minX) < 1e-6 && abs(plain.view(.zero).y - plain.frame.maxY) < 1e-6)
     }
 
     /// Whatever is dragged, the handle must end up under the pointer.
     @Test func handlesFollowThePointer() throws {
-        let map = CanvasMap(photo: CGSize(width: 4000, height: 3000), viewport: Viewport(), view: CGSize(width: 900, height: 700))
+        let map = CanvasMap(photo: CGSize(width: 4000, height: 3000), viewport: Viewport(), view: CGSize(width: 900, height: 700), backing: 1)
         for start in [Mask.linearGradient(start: CGPoint(x: 0.3, y: 0.7), end: CGPoint(x: 0.6, y: 0.4), feather: 0.5),
                       .radialGradient(center: CGPoint(x: 0.4, y: 0.5), radii: CGSize(width: 0.2, height: 0.1), rotation: 25, feather: 0.5, inverted: false)] {
             for handle in start.handles {
@@ -118,7 +118,7 @@ struct EditingTests {
 
     /// The outline drawn over the photo must agree with the mask that is rendered.
     @Test func outlineMatchesTheRenderedMask() throws {
-        let photo = CGSize(width: 1200, height: 900), map = CanvasMap(photo: photo, viewport: Viewport(), view: CGSize(width: 900, height: 700))
+        let photo = CGSize(width: 1200, height: 900), map = CanvasMap(photo: photo, viewport: Viewport(), view: CGSize(width: 900, height: 700), backing: 1)
         let mask = Mask.radialGradient(center: CGPoint(x: 0.4, y: 0.55), radii: CGSize(width: 0.2, height: 0.08), rotation: 35, feather: 0.05, inverted: false)
         let image = try #require(mask.gradient(in: CGRect(origin: .zero, size: photo))), center = try #require(mask.position(.center, map))
         for handle in [Mask.Handle.right, .left, .top, .bottom] {
@@ -139,7 +139,7 @@ struct EditingTests {
         editor.addEdit(.newLinear)
         let photo = try #require(editor.photo), id = editor.selectedID
         func canvas(_ shows: Bool) -> [Float] {
-            CanvasMetalView.compose(photo, editor.state, viewport: Viewport(), canvas: size, margin: 48, headroom: 1, selected: id, showsMask: shows).pixel(0.5, 0.85)
+            CanvasMetalView.compose(photo, editor.state, viewport: Viewport(), canvas: size, margin: 48, headroom: 1, selected: id, maskOpacity: shows ? 1 : 0).pixel(0.5, 0.85)
         }
         #expect(canvas(true)[1] < canvas(false)[1] * 0.7) // red covers half of the green
         // A neutral edit exports the same photo as no edit at all, overlay or not.
@@ -201,7 +201,7 @@ struct EditingTests {
         let canvas = try await show(CanvasView(editor: editor).overlay { MaskHandles(editor: editor) }, size)
         editor.canvas?.viewport = Viewport(zoom: 1) // zoomed in, so a drag that misses would pan
         try await Task.sleep(for: .milliseconds(100))
-        let map = CanvasMap(photo: photo.size, viewport: editor.viewport, view: size), viewport = editor.viewport
+        let map = CanvasMap(photo: photo.size, viewport: editor.viewport, view: size, backing: canvas.backingScaleFactor), viewport = editor.viewport
         let from = try #require(editor.state[edit: id].mask.position(.center, map)), steps = editor.undoSteps.count
         try await send(.leftMouseDown, from, canvas)
         for i in 1...5 { try await send(.leftMouseDragged, from + CGPoint(x: 12.0 * Double(i), y: 6.0 * Double(i)), canvas) }

@@ -32,6 +32,7 @@ final class Photo: Sendable {
     private let below = Mutex<Below?>(nil)
     private let half = Mutex<(Version, CIImage)?>(nil)
     let subject = SubjectMask()
+    let brush = BrushMasks()
 
     enum RenderSize {
         /// Half the preview's size, for drags that would otherwise stutter.
@@ -117,16 +118,22 @@ final class Photo: Sendable {
         decode(Version(range: .sdr, exposure: 0, temperature: 0, tint: 0), scale: fullSize ? 1 : min(1, Self.proxyLongEdge / max(size.width, size.height)))
     }
 
-    /// A mask stretched over `extent`. Nil when there is no subject, or it has not been found yet.
-    func mask(_ mask: Mask, in extent: CGRect) -> CIImage? {
+    /// A mask stretched over `extent`. Nil when there is no subject, it has not been found yet, or nothing is painted.
+    /// `isLive`: see `BrushMasks.image`.
+    func mask(_ mask: Mask, in extent: CGRect, isLive: Bool = false) -> CIImage? {
+        let isFull = max(extent.width, extent.height) > Self.proxyLongEdge
+        func stretch(_ image: CIImage) -> CIImage {
+            image.transformed(by: .init(scaleX: extent.width / image.extent.width, y: extent.height / image.extent.height))
+                .clampedToExtent().cropped(to: extent)
+        }
         switch mask {
         case .linearGradient, .radialGradient: return mask.gradient(in: extent)
-        case .brush: return nil // Phase 5
+        case .brush(let strokes):
+            let scale = isFull ? 1 : min(1, Self.proxyLongEdge / max(size.width, size.height))
+            return brush.image(strokes, size: CGSize(width: size.width * scale, height: size.height * scale), isLive: isLive).map(stretch)
         case .subject, .background:
-            guard let image = subject.image(for: self, fullSize: max(extent.width, extent.height) > Self.proxyLongEdge) else { return nil }
-            let area = image.transformed(by: .init(scaleX: extent.width / image.extent.width, y: extent.height / image.extent.height))
-                .clampedToExtent().cropped(to: extent)
-            return mask == .background ? Kernels.invertMask(area) : area
+            guard let image = subject.image(for: self, fullSize: isFull) else { return nil }
+            return mask == .background ? Kernels.invertMask(stretch(image)) : stretch(image)
         }
     }
 

@@ -105,7 +105,7 @@ private struct ImageCommands: View {
     @FocusedValue(\.editor) private var editor
 
     var body: some View {
-        Menu("Add Edit") { AddEditItems(editor: editor) }.disabled(editor?.canEdit != true)
+        Menu("Add Edit") { AddEditItems(editor: editor, hasShortcut: true) }.disabled(editor?.canEdit != true)
         Button("Reset Selected Edit") { editor?.resetEdit(editor?.selectedID) }
             .disabled(editor?.canEdit != true || editor?.state[adjustments: editor?.selectedID] == LayerAdjustment())
         Button("Move Edit Up") { if let id = editor?.selectedID { editor?.moveEdit(id, by: -1) } }

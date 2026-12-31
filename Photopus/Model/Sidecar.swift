@@ -56,7 +56,7 @@ struct Sidecar: Sendable {
         Self.queue.async {
             do {
                 let encoder = JSONEncoder()
-                encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+                encoder.outputFormatting = .sortedKeys
                 let data = try encoder.encode(state)
                 do {
                     try data.write(to: beside, options: .atomic)

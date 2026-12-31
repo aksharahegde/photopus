@@ -278,20 +278,22 @@ For Release timings add `-configuration Release ENABLE_TESTABILITY=YES ENABLE_HA
 
 **Goal:** paint and erase masks that survive undo, reopening and export.
 
-- [ ] Stroke capture in source coordinates, with evenly spaced stamps along the path.
-- [ ] Metal compute shader that draws stamps into an `.r16Float` texture.
-- [ ] Size, hardness and opacity controls. Brush size is set in screen points, so zooming in paints finer.
-- [ ] `[` and `]` for size, `Option` to erase.
-- [ ] Cursor ring showing size and hardness.
-- [ ] Overlapping stamps within one stroke must not build up beyond its opacity.
-- [ ] Draw only new stamps while painting. Rebuild from strokes after undo.
-- [ ] Rebuild strokes at export resolution.
-- [ ] Free textures of unselected edits when memory is tight.
+**Detailed plan:** [phases/phase-5.md](phases/phase-5.md)
+
+- [x] Stroke capture in source coordinates.
+- [x] Strokes drawn as smooth lines into an `.r16Float` texture.
+- [x] Size, hardness and opacity controls. Brush size is set in screen points, so zooming in paints finer.
+- [x] `[` and `]` for size, `Option` to erase.
+- [x] Cursor ring showing size and hardness.
+- [x] A stroke that crosses itself must not build up beyond its opacity.
+- [x] Draw only the current stroke while painting. Rebuild from strokes after undo.
+- [x] Rebuild strokes at export resolution.
+- [x] Free every mask that is not on screen.
 
 **Tests**
-- [ ] A mask rebuilt from strokes matches the live-painted one.
-- [ ] The same strokes at proxy and full size match within tolerance.
-- [ ] Undo after ten strokes gives exactly the nine-stroke mask.
+- [x] A mask rebuilt from strokes matches the live-painted one.
+- [x] The same strokes at proxy and full size match within tolerance.
+- [x] Undo after ten strokes gives exactly the nine-stroke mask.
 
 **Done when**
 - Painting feels immediate at 60 fps with a large soft brush.
@@ -427,4 +429,4 @@ None at the moment.
 
 ## Next step
 
-A detailed plan for Phase 5 (brush). Still open: your checks by eye, listed in [phases/phase-3.md](phases/phase-3.md) and [phases/phase-4.md](phases/phase-4.md).
+A detailed plan for Phase 6 (lens blur). Still open: your checks by eye, listed in [phases/phase-3.md](phases/phase-3.md), [phases/phase-4.md](phases/phase-4.md) and [phases/phase-5.md](phases/phase-5.md).

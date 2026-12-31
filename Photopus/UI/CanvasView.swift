@@ -19,11 +19,14 @@ struct CanvasView: NSViewRepresentable {
         view.photo = editor.photo
         view.state = editor.visibleState
         view.isDragging = editor.isDragging
+        if view.selected != editor.selectedID { view.endFade() }
         view.selected = editor.selectedID
+        view.isPainting = editor.painting != nil
         view.showsMask = (editor.showsMask || editor.isAdjustingMask) && !editor.showsOriginal
         _ = (editor.viewport, editor.subject) // drawing depends on these too
         view.previewsSDR = editor.previewsSDR
         view.showsHDROverlay = editor.showsHDROverlay && editor.isHDR
+        view.updateBrush()
         view.needsDisplay = true
     }
 }
@@ -37,6 +40,14 @@ final class CanvasMetalView: MTKView, MTKViewDelegate {
     var showsHDROverlay = false
     var selected: UUID?
     var showsMask = false
+    /// The mask shows while painting, then fades.
+    var isPainting = false { didSet { if oldValue, !isPainting { fadeMask() } } }
+    private var fade = 0.0
+    private var fadeAnimation: Task<Void, Never>?
+    private let ring = BrushRing()
+    private var isHovering = false
+    /// Space is held to move the photo while a brush is selected.
+    private var isPanning = false { didSet { if isPanning != oldValue { updateBrush() } } }
     weak var editor: Editor?
     private var keyMonitor: Any?
     private var zoomAnimation: Task<Void, Never>?
@@ -58,6 +69,8 @@ final class CanvasMetalView: MTKView, MTKViewDelegate {
         isPaused = true
         enableSetNeedsDisplay = true
         delegate = self
+        clipsToBounds = true
+        addSubview(ring)
         // Brightness changes and moving between screens both change the available headroom.
         for name in [NSApplication.didChangeScreenParametersNotification, NSWindow.didChangeScreenNotification] {
             NotificationCenter.default.addObserver(self, selector: #selector(screenChanged), name: name, object: nil)
@@ -75,8 +88,8 @@ final class CanvasMetalView: MTKView, MTKViewDelegate {
         super.viewDidMoveToWindow()
         screenChanged()
         keyMonitor.map(NSEvent.removeMonitor)
-        keyMonitor = window == nil ? nil : NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .keyUp]) { [weak self] event in
-            self?.holdsOriginal(event) == true ? nil : event
+        keyMonitor = window == nil ? nil : NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .keyUp, .flagsChanged]) { [weak self] event in
+            self?.handlesKey(event) == true ? nil : event
         }
         guard let window else { return }
         NotificationCenter.default.addObserver(self, selector: #selector(lostKeyboard), name: NSWindow.didResignKeyNotification, object: window)
@@ -87,20 +100,39 @@ final class CanvasMetalView: MTKView, MTKViewDelegate {
     /// Otherwise a key released in another app would leave the original showing.
     @objc private func lostKeyboard() {
         if isHoldingOriginal { isHoldingOriginal = false; editor?.showsOriginal = false }
+        isPanning = false
+        finishStroke()
     }
 
-    /// Holding M shows the original from anywhere in the window. Space does too, unless a control needs it.
+    private func handlesKey(_ event: NSEvent) -> Bool {
+        if event.type == .flagsChanged {
+            updateBrush() // Option erases
+            return false
+        }
+        if event.type == .keyDown, event.window === window, let editor, editor.isBrushSelected, !(window?.firstResponder is NSText),
+           event.modifierFlags.isDisjoint(with: [.command, .option, .control]), let key = event.charactersIgnoringModifiers, key == "[" || key == "]" {
+            editor.brush.resize(up: key == "]")
+            return true
+        }
+        return holdsOriginal(event)
+    }
+
+    /// Holding M shows the original from anywhere in the window. Space does too, unless a control needs it
+    /// or a brush is selected: then it moves the photo.
     private func holdsOriginal(_ event: NSEvent) -> Bool {
         guard event.window === window, let editor, editor.photo != nil else { return false }
         let isSpace = event.keyCode == 49, isM = event.charactersIgnoringModifiers?.lowercased() == "m"
         guard isM || isSpace else { return false }
         if event.type == .keyUp {
+            if isSpace, isPanning { isPanning = false; return true }
             guard isHoldingOriginal else { return false }
-            lostKeyboard()
+            isHoldingOriginal = false
+            editor.showsOriginal = false
             return true
         }
         guard event.modifierFlags.isDisjoint(with: [.command, .option, .control]), !(window?.firstResponder is NSText),
               isM || window?.firstResponder === self || window?.firstResponder === window else { return false }
+        if isSpace, editor.isBrushSelected { isPanning = true; return true }
         if !event.isARepeat, !editor.showsOriginal { isHoldingOriginal = true; editor.showsOriginal = true }
         return true
     }
@@ -117,7 +149,9 @@ final class CanvasMetalView: MTKView, MTKViewDelegate {
         let stripes = showsHDROverlay ? 6 * backing : nil
         let image = Self.compose(photo, state, viewport: viewport, canvas: canvas, margin: margin,
                                  headroom: previewsSDR ? 1 : headroom, stripes: stripes,
-                                 selected: selected, showsMask: showsMask, isDragging: isDragging)
+                                 selected: selected, maskOpacity: showsMask || isPainting ? 1 : fade,
+                                 isDragging: isDragging || isPainting || fade > 0)
+        photo?.brush.releaseUnused()
         if let photo, !Self.needsFull(photo, viewport.frame(photo: photo.size, canvas: canvas, margin: margin)) { photo.releaseFull() }
 
         do {
@@ -141,7 +175,7 @@ final class CanvasMetalView: MTKView, MTKViewDelegate {
     /// `selected` is the edit being worked on, or nil for Global. Core Image renders only the part that lands inside `canvas`.
     static func compose(_ photo: Photo?, _ state: EditDocumentState, viewport: Viewport,
                         canvas: CGSize, margin: CGFloat, headroom: Double,
-                        stripes: CGFloat? = nil, selected: UUID? = nil, showsMask: Bool = false, isDragging: Bool = false) -> CIImage {
+                        stripes: CGFloat? = nil, selected: UUID? = nil, maskOpacity: Double = 0, isDragging: Bool = false) -> CIImage {
         let bounds = CGRect(origin: .zero, size: canvas)
         let backdrop = CIImage(color: background).cropped(to: bounds)
         guard let photo else { return backdrop }
@@ -158,8 +192,10 @@ final class CanvasMetalView: MTKView, MTKViewDelegate {
             let graded = place(Renderer.shared.graded(photo, state, size: size, cacheBefore: cacheBefore))
             image = Kernels.hdrStripes(graded, stripeColor, Float(stripes)).composited(over: image)
         }
-        if showsMask, let selected, let mask = photo.mask(state[edit: selected].mask, in: CGRect(origin: .zero, size: photo.size)) {
-            image = Kernels.maskOverlay(place(mask), maskColor).composited(over: image)
+        // At the size being drawn, because a full-size mask is slow to make.
+        let area = CGRect(origin: .zero, size: size == .full ? photo.size : photo.proxy(for: state).image.extent.size)
+        if maskOpacity > 0, let edit = state.localEdits.first(where: { $0.id == selected }), let mask = photo.mask(edit.mask, in: area, isLive: isDragging) {
+            image = Kernels.maskOverlay(place(mask), overlayColor(.systemRed, opacity: 0.5 * maskOpacity)).composited(over: image)
         }
         return image.composited(over: backdrop).cropped(to: bounds)
     }
@@ -185,7 +221,6 @@ final class CanvasMetalView: MTKView, MTKViewDelegate {
     }
 
     private static let stripeColor = overlayColor(.systemYellow, opacity: 1)
-    private static let maskColor = overlayColor(.systemRed, opacity: 0.5)
 
     /// Premultiplied, as Core Image expects.
     private static func overlayColor(_ color: NSColor, opacity: CGFloat) -> CIVector {
@@ -218,14 +253,32 @@ final class CanvasMetalView: MTKView, MTKViewDelegate {
 
     override func mouseDragged(with event: NSEvent) {
         guard let photo else { return }
+        movePointer(event)
+        if editor?.painting != nil {
+            map.map { editor?.extendStroke(to: point(event), $0) }
+            return
+        }
         zoomAnimation?.cancel()
         viewport.pan(by: CGSize(width: event.deltaX * backing, height: -event.deltaY * backing), photo: photo.size, canvas: drawableSize)
     }
 
-    override func mouseDown(with event: NSEvent) { window?.makeFirstResponder(self) }
+    override func mouseDown(with event: NSEvent) {
+        window?.makeFirstResponder(self)
+        movePointer(event)
+        guard let editor, editor.canPaint, !isPanning, let map else { return }
+        // Every position the mouse reports, so fast curves stay round.
+        NSEvent.isMouseCoalescingEnabled = false
+        editor.beginStroke(at: point(event), erases: event.modifierFlags.contains(.option), map)
+    }
+
+    private func finishStroke() {
+        guard editor?.painting != nil else { return }
+        NSEvent.isMouseCoalescingEnabled = true
+        editor?.endStroke()
+    }
 
     override func mouseUp(with event: NSEvent) {
-        if event.clickCount == 2 { toggleFit(at: anchor(event)) }
+        if editor?.painting != nil { finishStroke() } else if event.clickCount == 2, editor?.isBrushSelected != true { toggleFit(at: anchor(event)) }
     }
 
     func toggleFit(at point: CGPoint? = nil) {
@@ -256,6 +309,72 @@ final class CanvasMetalView: MTKView, MTKViewDelegate {
                 self?.viewport = Viewport(zoom: from * pow(to / from, k), center: CGPoint(
                     x: start.center.x + (end.center.x - start.center.x) * k, y: start.center.y + (end.center.y - start.center.y) * k))
                 try? await Task.sleep(for: .milliseconds(8))
+            }
+        }
+    }
+
+    // MARK: Brush
+
+    private var map: CanvasMap? { photo.map { CanvasMap(photo: $0.size, viewport: viewport, view: bounds.size, backing: backing) } }
+
+    /// In points with y down, as `CanvasMap` expects.
+    private func point(_ event: NSEvent) -> CGPoint {
+        let p = convert(event.locationInWindow, from: nil)
+        return CGPoint(x: p.x, y: bounds.height - p.y)
+    }
+
+    private func movePointer(_ event: NSEvent) {
+        ring.center = convert(event.locationInWindow, from: nil)
+        updateBrush()
+    }
+
+    /// Shows the ring, and picks the pointer to go with it.
+    func updateBrush() {
+        guard let editor else { return }
+        let brush = editor.brush, shows = editor.canPaint && !isPanning
+        let erases = editor.painting.map { $0.stroke.mode == .erase } ?? (brush.erases || NSEvent.modifierFlags.contains(.option))
+        ring.brush = (brush.size, brush.hardness, erases)
+        ring.isHidden = !shows || !(isHovering || editor.painting != nil)
+        let new = isPanning ? NSCursor.openHand : !shows ? nil : brush.size < BrushRing.smallest ? .crosshair : Self.noCursor
+        if new !== pointer {
+            pointer = new
+            window?.invalidateCursorRects(for: self)
+        }
+    }
+
+    private var pointer: NSCursor?
+    private static let noCursor = NSCursor(image: NSImage(size: CGSize(width: 16, height: 16), flipped: false) { _ in true }, hotSpot: .zero)
+
+    override func resetCursorRects() {
+        // Not under the toolbar, where the normal pointer belongs.
+        if let pointer { addCursorRect(safeAreaRect, cursor: pointer) }
+    }
+
+    override func updateTrackingAreas() {
+        super.updateTrackingAreas()
+        trackingAreas.forEach(removeTrackingArea)
+        addTrackingArea(NSTrackingArea(rect: .zero, options: [.mouseMoved, .mouseEnteredAndExited, .activeInKeyWindow, .inVisibleRect], owner: self))
+    }
+
+    override func mouseEntered(with event: NSEvent) { isHovering = true; movePointer(event) }
+    override func mouseMoved(with event: NSEvent) { isHovering = true; movePointer(event) }
+    override func mouseExited(with event: NSEvent) { isHovering = false; updateBrush() }
+
+    func endFade() {
+        fadeAnimation?.cancel()
+        fade = 0
+    }
+
+    private func fadeMask() {
+        fadeAnimation?.cancel()
+        guard !showsMask, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else { return }
+        let began = ContinuousClock.now
+        fade = 1
+        fadeAnimation = Task { [weak self] in
+            while !Task.isCancelled, let self, fade > 0 {
+                fade = max(0, 1 - (ContinuousClock.now - began) / .seconds(0.6))
+                needsDisplay = true // the last one draws in full quality
+                try? await Task.sleep(for: .milliseconds(16))
             }
         }
     }

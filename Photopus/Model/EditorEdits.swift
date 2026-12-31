@@ -88,10 +88,12 @@ extension Editor {
     var selectedEdit: LocalEdit? { selectedID.map { state[edit: $0] } }
 
     func addEdit(_ mask: Mask) {
-        guard canEdit else { return }
+        // Pressing B twice must not leave an empty edit behind.
+        guard canEdit, mask != .newBrush || selectedEdit?.mask != mask else { return }
         let edit = LocalEdit(name: freeName(mask.title), mask: mask)
         change("Add \(mask.title)") { $0.localEdits.append(edit) }
         selection = edit.id
+        if mask.isBrush { canvas?.window?.makeFirstResponder(canvas) }
     }
 
     /// "Subject", then "Subject 2". A copy of "Subject 2" becomes "Subject 3".

@@ -27,10 +27,14 @@ struct InspectorView: View {
                         .help("Add Edit")
                 }
             }
-            if let selected, let mask = editor.selectedEdit?.mask, !mask.handles.isEmpty {
+            if let selected, let mask = editor.selectedEdit?.mask, mask.isBrush || !mask.handles.isEmpty {
                 Section("Mask", isExpanded: $maskOptions) {
                     VStack(spacing: 10) {
-                        AdjustmentSlider(name: "Feather", value: \.[edit: selected].featherPercent, range: 0...100, standard: 50, showsMask: true, editor: editor)
+                        if mask.isBrush {
+                            BrushOptions(brush: editor.brush)
+                        } else {
+                            AdjustmentSlider(name: "Feather", value: \.[edit: selected].featherPercent, range: 0...100, standard: 50, showsMask: true, editor: editor)
+                        }
                         if case .radialGradient = mask {
                             Toggle("Invert", isOn: .init(get: { editor.state[edit: selected].isInverted }, set: { new in
                                 editor.change("Invert") { $0[edit: selected].isInverted = new }

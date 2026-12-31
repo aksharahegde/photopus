@@ -90,11 +90,12 @@ extension CGPoint {
 /// Lines and points for the selected gradient, drawn over the photo. Content, so never glass.
 struct MaskHandles: View {
     let editor: Editor
+    @Environment(\.displayScale) private var displayScale
 
     var body: some View {
         GeometryReader { geometry in
             if let photo = editor.photo, let edit = editor.selectedEdit, !edit.mask.handles.isEmpty, !editor.showsOriginal {
-                let map = CanvasMap(photo: photo.size, viewport: editor.viewport, view: geometry.size)
+                let map = CanvasMap(photo: photo.size, viewport: editor.viewport, view: geometry.size, backing: displayScale)
                 ZStack {
                     HandleLines(mask: edit.mask, map: map)
                     ForEach(edit.mask.handles, id: \.self) { handle in

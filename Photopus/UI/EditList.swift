@@ -18,7 +18,7 @@ struct EditList: View {
             if let id = editor.selectedID {
                 AdjustmentSlider(name: "Opacity", value: \.[edit: id].opacityPercent, range: 0...100, standard: 100, editor: editor)
                 if editor.state[edit: id].mask.needsSubject, editor.subject == .missing {
-                    Label("No subject found. Try a gradient instead.", systemImage: "exclamationmark.triangle")
+                    Label("No subject found. Try a brush or gradient instead.", systemImage: "exclamationmark.triangle")
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -149,10 +149,13 @@ struct EditList: View {
 /// The Add menu, shared by the list's header and the Image menu.
 struct AddEditItems: View {
     let editor: Editor?
+    /// Only the menu bar's copy, or one key would have two owners.
+    var hasShortcut = false
 
     var body: some View {
         item(.subject)
         item(.background)
+        if hasShortcut { item(.newBrush).keyboardShortcut("b", modifiers: []) } else { item(.newBrush) }
         item(.newLinear)
         item(.newRadial)
     }
