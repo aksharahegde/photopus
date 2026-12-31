@@ -16,51 +16,103 @@ struct AutoFacts: Equatable, Sendable {
     /// Fine detail around the subject compared with on it. Low when the background is already blurred.
     var backgroundDetail = 1.0
     var focus: CGPoint?
+    /// The parts of the photo that are sky, water, and land without buildings, 0...1.
+    var sky = 0.0, water = 0.0, nature = 0.0
+    /// The colour of the sky: 1 is blue, 0 grey or white, and -1 orange or red.
+    var skyBlue = 0.0
+    var skyLight = 0.0
 }
 
-/// Auto's rules. The values started from docs/auto-edit-research.md, section 5.3. Those for portraits were then made stronger by eye.
+/// Auto's rules. The values started from docs/auto-edit-research.md, section 5.3. Those for portraits and landscapes were then tuned by eye.
 enum AutoEdit {
-    enum Kind { case portrait, subject, other }
+    enum Kind { case portrait, subject, landscape, other }
+    enum Sky { case blue, cloud, sunset, night }
 
     static func kind(_ f: AutoFacts) -> Kind {
-        guard f.subjects > 0, f.subjectShare > 0.02 else { return .other }
-        return f.hasPerson ? .portrait : .subject
+        let hasSubject = f.subjects > 0 && f.subjectShare > 0.02, open = f.sky + f.water
+        if hasSubject, f.hasPerson { return .portrait }
+        // A boat on a lake is part of a landscape.
+        if hasSubject, open < 0.35 { return .subject }
+        return open > 0.1 || f.nature > 0.5 ? .landscape : .other
+    }
+
+    static func sky(_ f: AutoFacts) -> Sky {
+        f.skyLight < -2.5 ? .night : f.skyBlue > 0.15 ? .blue : f.skyBlue < -0.15 ? .sunset : .cloud
     }
 
     /// The edits with Auto's added. Whatever the user already set or added stays as it is. What Auto added earlier is replaced.
     static func plan(_ f: AutoFacts, for state: EditDocumentState) -> EditDocumentState {
         var s = state
         light(f, &s.globalAdjustments)
-        let kind = kind(f)
-        guard kind != .other else { return s }
-
-        // Around a small subject the background is most of the picture, so it changes less.
-        let isPortrait = kind == .portrait, k = limited(f.subjectShare / 0.15, (isPortrait ? 0.5 : 0.25)...1)
-        func add(_ mask: Mask, _ adjustments: LayerAdjustment) {
+        let edits = switch kind(f) {
+        case .portrait: subject(f, isPortrait: true, &s)
+        case .subject: subject(f, isPortrait: false, &s)
+        case .landscape: landscape(f, &s)
+        case .other: [(Mask, LayerAdjustment)]()
+        }
+        for (mask, adjustments) in edits {
             if let i = s.localEdits.firstIndex(where: { $0.mask == mask && $0.isAuto == true }) {
                 s.localEdits[i] = LocalEdit(id: s.localEdits[i].id, name: s.localEdits[i].name, mask: mask, adjustments: adjustments, isAuto: true)
             } else if !s.localEdits.contains(where: { $0.mask == mask }) {
                 s.localEdits.append(LocalEdit(name: mask.title, mask: mask, adjustments: adjustments, isAuto: true))
             }
         }
+        // From when Auto saw another kind of photo in it.
+        s.localEdits.removeAll { edit in edit.isAuto == true && !edits.contains { $0.0 == edit.mask } }
+        return s
+    }
+
+    /// Changes the effects, and returns the edits for the list.
+    private static func subject(_ f: AutoFacts, isPortrait: Bool, _ s: inout EditDocumentState) -> [(Mask, LayerAdjustment)] {
+        // Around a small subject the background is most of the picture, so it changes less.
+        let k = limited(f.subjectShare / 0.15, (isPortrait ? 0.5 : 0.25)...1)
+        var edits: [(Mask, LayerAdjustment)] = []
         if isPortrait {
             // Less light rather than less colour: a background without colour looks grey, not calm.
-            add(.background, LayerAdjustment(exposure: -0.75 * k, highlights: -30 * k, temperature: -5 * k, saturation: -4 * k,
-                                             shadowGrade: ToneGrade(hue: 0.53, saturation: 0.14 * k)))
+            edits.append((.background, LayerAdjustment(exposure: -0.75 * k, highlights: -30 * k, temperature: -5 * k, saturation: -4 * k,
+                                                       shadowGrade: ToneGrade(hue: 0.53, saturation: 0.14 * k))))
             // Lifted most when darker than what is around it, but the further apart the two are, the more a pale rim shows around hair.
             // Little vibrance, or bright clothes lose their texture. No clarity: it makes skin look rough.
-            add(.subject, LayerAdjustment(exposure: limited((0.5 - f.subjectLight) * 0.3, 0.1...0.3), contrast: 4, shadows: 10, temperature: 4, vibrance: 4))
+            edits.append((.subject, LayerAdjustment(exposure: limited((0.5 - f.subjectLight) * 0.3, 0.1...0.3), contrast: 4, shadows: 10, temperature: 4, vibrance: 4)))
         } else {
-            add(.background, LayerAdjustment(exposure: -0.35 * k, highlights: -20 * k, temperature: -6 * k, saturation: -12 * k,
-                                             shadowGrade: ToneGrade(hue: 0.53, saturation: 0.12 * k)))
-            add(.subject, LayerAdjustment(exposure: limited((0.5 - f.subjectLight) * 0.3, 0...0.35), shadows: 10, temperature: 4, vibrance: 6, clarity: 15))
+            edits.append((.background, LayerAdjustment(exposure: -0.35 * k, highlights: -20 * k, temperature: -6 * k, saturation: -12 * k,
+                                                       shadowGrade: ToneGrade(hue: 0.53, saturation: 0.12 * k))))
+            edits.append((.subject, LayerAdjustment(exposure: limited((0.5 - f.subjectLight) * 0.3, 0...0.35), shadows: 10, temperature: 4, vibrance: 6, clarity: 15)))
         }
         // With several subjects it would keep only one of them sharp.
         if s.lensBlur == LensBlur(), let focus = f.focus, f.subjects == 1, f.subjectDepth > 0.2, f.backgroundDetail > 0.5 {
             (s.lensBlur.enabled, s.lensBlur.intensity, s.lensBlur.focusPoint) = (true, 30, focus)
         }
         if s.vignette == Vignette() { (s.vignette.enabled, s.vignette.intensity) = (true, (isPortrait ? -28 : -12) * k) }
-        return s
+        return edits
+    }
+
+    /// Cool sky and water against warm land. More colour rather than less light: a sky that only gets darker looks dull.
+    private static func landscape(_ f: AutoFacts, _ s: inout EditDocumentState) -> [(Mask, LayerAdjustment)] {
+        let hasSky = f.sky > 0.04, hasWater = f.water > 0.04, sky = sky(f), isSunset = hasSky && sky == .sunset
+        let warm = ToneGrade(hue: 0.11, saturation: 0.1), cool = ToneGrade(hue: 0.53, saturation: 0.1)
+        var edits: [(Mask, LayerAdjustment)] = []
+        if hasSky {
+            switch sky {
+            case .blue: edits.append((.sky, LayerAdjustment(exposure: -0.2, contrast: 8, highlights: -15, vibrance: 30, clarity: 8)))
+            case .cloud: edits.append((.sky, LayerAdjustment(exposure: -0.15, contrast: 18, highlights: -25, clarity: 15)))
+            case .sunset: edits.append((.sky, LayerAdjustment(exposure: -0.15, contrast: 8, highlights: -15, temperature: 8, vibrance: 20)))
+            case .night: break // more contrast would only bring out noise
+            }
+        }
+        if hasWater { edits.append((.water, LayerAdjustment(contrast: 14, vibrance: 22, shadowGrade: isSunset ? ToneGrade() : cool, clarity: 14))) }
+        if hasSky || hasWater {
+            if 1 - f.sky - f.water > 0.04 {
+                edits.append((.land, LayerAdjustment(exposure: 0.1, contrast: 6, shadows: 18, temperature: 6, vibrance: 20, highlightGrade: warm, clarity: 14)))
+            }
+        } else {
+            // Only land, so two tones on the whole photo instead of areas.
+            for (part, value) in [(\LayerAdjustment.contrast, 6.0), (\.vibrance, 16), (\.clarity, 10)] where s.globalAdjustments[keyPath: part] == 0 { s.globalAdjustments[keyPath: part] = value }
+            if s.globalAdjustments.shadowGrade == ToneGrade() { s.globalAdjustments.shadowGrade = cool }
+            if s.globalAdjustments.highlightGrade == ToneGrade() { s.globalAdjustments.highlightGrade = warm }
+        }
+        if s.vignette == Vignette() { (s.vignette.enabled, s.vignette.intensity) = (true, -12) }
+        return edits
     }
 
     /// Leaves a photo with normal light alone, and otherwise goes half the way.

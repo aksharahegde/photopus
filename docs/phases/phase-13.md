@@ -2,7 +2,7 @@
 
 **Goal:** one click looks at the photo and makes the edits it needs, as ordinary edits you can change, switch off or undo.
 
-In progress: Steps 1 to 4 are built. Step 3 is being judged. Auto does not use the areas yet: that is Step 5. The research, tests and sources behind it are in [auto-edit-research.md](../auto-edit-research.md). [plan.md](../plan.md) keeps the summary.
+In progress: Steps 1 to 5 are built, and the look is being judged on more photos. The research, tests and sources behind it are in [auto-edit-research.md](../auto-edit-research.md). [plan.md](../plan.md) keeps the summary.
 
 ## What you will see
 
@@ -119,11 +119,18 @@ Useful even if Auto is never finished.
 - Finding takes 0.2 to 0.3 s in a debug build, once per photo, and only when an edit needs it.
 
 ### Step 5. Landscapes
-- [ ] The three-tone recipe: sky, water and land.
-- [ ] The two-tone recipe on Global: warm highlights, cool shadows.
-- [ ] Tell blue sky, cloud and sunset apart by the colour inside the sky mask. Blue gets deeper, cloud gets contrast, and a sunset gets warmer, never bluer.
-- [ ] Fix the known weakness first: a darker sky looked dull. Try less darkening and more vibrance.
-- [ ] Look along every skyline at 100% for pale rims. If there are any, reduce the difference between neighbouring areas.
+- [x] The three-tone recipe: sky, water and land.
+- [x] The two-tone recipe on Global: warm highlights, cool shadows.
+- [x] Tell blue sky, cloud and sunset apart by the colour inside the sky mask. Blue gets deeper, cloud gets contrast, and a sunset gets warmer, never bluer.
+- [x] Fix the known weakness first: a darker sky looked dull. Try less darkening and more vibrance.
+- [x] Look along every skyline at 100% for pale rims. If there are any, reduce the difference between neighbouring areas.
+
+**What came out** (7 landscapes, by eye)
+- Of three strengths the middle one won. Little darkening (−0.2) and a lot of vibrance (+30) make a blue sky richer. The values from the research made it duller, and stronger ones pushed it towards cyan.
+- The boats and the houseboat now count as part of the landscape. Portraits, the flower and the night RAW are exactly as before.
+- Skylines at 100% are clean, apart from a faint glow beside the houseboat. Small patches of sky between leaves stay pale, because the model does not see them.
+- A night sky gets no edit of its own: more contrast would mostly bring out noise.
+- **Not judged by eye:** cloud, sunset, night, and forests or mountains without sky. The rules are tested, but none of the test photos is one of these.
 
 ### Step 6. Finish
 - [ ] Measure: a click with models loaded, the first click after starting the app, and the first ever.

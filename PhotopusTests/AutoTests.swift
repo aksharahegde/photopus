@@ -61,6 +61,53 @@ struct AutoRuleTests {
         #expect(small.vignette.intensity > large.vignette.intensity)
     }
 
+    /// Hills under a blue sky, with a lake.
+    private let view = AutoFacts(sky: 0.4, water: 0.3, nature: 0.3, skyBlue: 0.6, skyLight: 1)
+
+    @Test func landscapeKinds() {
+        #expect(AutoEdit.kind(view) == .landscape)
+        #expect(AutoEdit.kind(AutoFacts(sky: 0.1)) == .other && AutoEdit.kind(AutoFacts(sky: 0.11)) == .landscape && AutoEdit.kind(AutoFacts(sky: 0.06, water: 0.06)) == .landscape)
+        #expect(AutoEdit.kind(AutoFacts(nature: 0.5)) == .other && AutoEdit.kind(AutoFacts(nature: 0.51)) == .landscape)
+        // A boat is part of the view, a person is not.
+        let boat = with(view) { ($0.subjects, $0.subjectShare) = (1, 0.1) }
+        #expect(AutoEdit.kind(boat) == .landscape && AutoEdit.kind(with(boat) { $0.hasPerson = true }) == .portrait)
+        #expect(AutoEdit.kind(with(boat) { ($0.sky, $0.water) = (0.34, 0) }) == .subject)
+    }
+
+    @Test func threeTones() {
+        #expect(plan(view).localEdits.map(\.mask) == [.sky, .water, .land] && plan(view).vignette.enabled && !plan(view).lensBlur.enabled)
+        #expect(plan(with(view) { $0.water = 0.04 }).localEdits.map(\.mask) == [.sky, .land])
+        #expect(plan(with(view) { $0.sky = 0 }).localEdits.map(\.mask) == [.water, .land])
+        #expect(plan(with(view) { ($0.sky, $0.water) = (0.5, 0.48) }).localEdits.map(\.mask) == [.sky, .water])
+    }
+
+    @Test func skies() {
+        func sky(_ blue: Double, _ light: Double = 1) -> LayerAdjustment? { plan(with(view) { ($0.skyBlue, $0.skyLight) = (blue, light) }).localEdits.first { $0.mask == .sky }?.adjustments }
+        #expect(sky(0.16)!.vibrance > 0 && sky(0.16)!.temperature == 0)
+        #expect(sky(0)!.contrast > sky(0.16)!.contrast && sky(0)!.vibrance == 0 && sky(-0.15) == sky(0.15))
+        #expect(sky(0.6, -3) == nil)
+        // A sunset gets warmer, and nothing in the photo bluer.
+        #expect(sky(-0.16)!.temperature > 0)
+        let sunset = plan(with(view) { $0.skyBlue = -0.5 })
+        #expect(sunset.localEdits.count == 3 && sunset.localEdits.allSatisfy { $0.adjustments.shadowGrade == ToneGrade() && $0.adjustments.temperature >= 0 })
+    }
+
+    @Test func twoTonesWithoutSkyOrWater() {
+        let forest = AutoFacts(nature: 0.9), s = plan(forest)
+        #expect(s.localEdits.isEmpty && s.globalAdjustments.shadowGrade.hue > 0.5 && s.globalAdjustments.highlightGrade.hue < 0.2)
+        #expect(plan(forest, s) == s)
+        let mine = EditDocumentState(globalAdjustments: .init(vibrance: -5, shadowGrade: .init(hue: 0.9, saturation: 0.4)))
+        let kept = plan(forest, mine).globalAdjustments
+        #expect(kept.vibrance == -5 && kept.shadowGrade == mine.globalAdjustments.shadowGrade && kept.clarity > 0)
+    }
+
+    /// Before Auto knew landscapes, it saw a subject in photos of boats.
+    @Test func editsForAnotherKindOfPhotoGoAway() {
+        var old = plan(with(person) { $0.hasPerson = false })
+        old.localEdits.append(LocalEdit(name: "Mine", mask: .subject, adjustments: .strong))
+        #expect(plan(view, old).localEdits.map(\.mask) == [.subject, .sky, .water, .land] && plan(view, old).localEdits[0].name == "Mine")
+    }
+
     @Test func keepsWhatIsAlreadyThere() {
         var mine = EditDocumentState(globalAdjustments: .init(exposure: 0.1, highlights: 5, shadows: -5))
         mine.localEdits = [LocalEdit(name: "Face", mask: .subject, adjustments: .strong)]
@@ -77,6 +124,8 @@ struct AutoRuleTests {
                 let s = plan(AutoFacts(dark: v, middle: v, bright: v, hasPerson: hasPerson, subjects: 1, subjectShare: share, subjectLight: v, subjectDepth: v,
                                        backgroundDetail: v, focus: CGPoint(x: 0.5, y: 0.5)))
                 #expect(s == s.checked)
+                let view = plan(AutoFacts(sky: share, water: v, nature: v, skyBlue: v, skyLight: v))
+                #expect(view == view.checked)
             }
         }
     }
@@ -188,7 +237,7 @@ struct AutoLookTests {
             let f = await AutoFacts.look(at: photo), time = (ContinuousClock.now - t) / .milliseconds(1)
             let s = AutoEdit.plan(f, for: EditDocumentState())
             func short(_ v: Double) -> String { v.formatted(.number.precision(.fractionLength(2))) }
-            print("value auto \(url.lastPathComponent): \(AutoEdit.kind(f)), \(Int(time)) ms, light \(short(f.dark)) \(short(f.middle)) \(short(f.bright)), subjects \(f.subjects) share \(short(f.subjectShare)) light \(short(f.subjectLight)) depth \(short(f.subjectDepth)) detail \(short(f.backgroundDetail)), blur \(s.lensBlur.enabled)")
+            print("value auto \(url.lastPathComponent): \(AutoEdit.kind(f)), \(Int(time)) ms, light \(short(f.dark)) \(short(f.middle)) \(short(f.bright)), subjects \(f.subjects) share \(short(f.subjectShare)) light \(short(f.subjectLight)) depth \(short(f.subjectDepth)) detail \(short(f.backgroundDetail)), sky \(short(f.sky)) blue \(short(f.skyBlue)) water \(short(f.water)) nature \(short(f.nature)), blur \(s.lensBlur.enabled)")
             #expect(s == s.checked)
             guard let pairs else { continue }
             let before = photo.proxy(for: .init()).image, after = Renderer.shared.finished(photo, s, size: .preview, headroom: 1)

@@ -10,6 +10,7 @@ final class AreaMasks: Sendable {
         var preview: [CIImage?] = [nil, nil], full: [CIImage?] = [nil, nil]
         /// How much of the photo is sky, water and land.
         var shares: [Double]
+        var nature: Double
     }
 
     private let found = Mutex<Found?>(nil)
@@ -21,6 +22,12 @@ final class AreaMasks: Sendable {
     private static let model = Mutex<MLModel?>(.bundled("DETRResnet50SemanticSegmentationF16P8"))
     /// The model's numbers for its 200 kinds of things. Water is river, sea and other water.
     private static let sky: Set<Int32> = [187], water: Set<Int32> = [148, 155, 178]
+
+    /// Sand, snow, trees, mountains, grass, dirt and rock.
+    private static let nature: Set<Int32> = [154, 159, 184, 192, 193, 194, 198]
+
+    /// How much of the photo is land without buildings, 0...1.
+    var natureShare: Double { found.withLock { $0?.nature ?? 0 } }
 
     /// False if the model is missing. Later calls wait for, or reuse, the first one.
     func find(in photo: Photo) async -> Bool {
@@ -38,18 +45,13 @@ final class AreaMasks: Sendable {
         let guide = photo.plain(fullSize: false)
         guard let result = Self.model.withLock({ $0?.look(at: guide) })?.multiArrayValue, result.dataType == .int32, result.shape.count == 2 else { return false }
         let height = result.shape[0].intValue, width = result.shape[1].intValue, row = result.strides[0].intValue, column = result.strides[1].intValue
-        let areas = result.withUnsafeBufferPointer(ofType: Int32.self) { kinds in
-            (0..<width * height).map { i in
-                let kind = kinds[i / width * row + i % width * column]
-                return Self.sky.contains(kind) ? 0 : Self.water.contains(kind) ? 1 : 2
-            }
-        }
-        set(areas, width, height)
+        let kinds = result.withUnsafeBufferPointer(ofType: Int32.self) { kinds in (0..<width * height).map { kinds[$0 / width * row + $0 % width * column] } }
+        set(kinds.map { Self.sky.contains($0) ? 0 : Self.water.contains($0) ? 1 : 2 }, width, height, nature: Double(kinds.count(where: Self.nature.contains)) / Double(kinds.count))
         return true
     }
 
     /// `raw` is 0 for sky, 1 for water and 2 for land, top row first.
-    func set(_ raw: [Int], _ width: Int, _ height: Int) {
+    func set(_ raw: [Int], _ width: Int, _ height: Int, nature: Double = 0) {
         let areas = Self.withoutIslands(raw, width)
         let shares = (0..<3).map { area in Double(areas.count { $0 == area }) / Double(areas.count) }
         let small = (0..<2).map { area -> CIImage? in
@@ -58,7 +60,7 @@ final class AreaMasks: Sendable {
             return Renderer.shared.bake(CIImage(bitmapData: values.withUnsafeBytes { Data($0) }, bytesPerRow: width * 4, size: CGSize(width: width, height: height),
                                                 format: .Rf, colorSpace: nil), format: .r16Float)
         }
-        found.withLock { $0 = Found(small: small, shares: shares) }
+        found.withLock { $0 = Found(small: small, shares: shares, nature: nature) }
     }
 
     /// Patches under 0.5% of the photo are mostly mistakes. They join the area that surrounds most of them.

@@ -7,7 +7,8 @@ extension AutoFacts {
         async let hasSubject = photo.subject.find(in: photo)
         async let hasDepth = photo.depth.find(in: photo)
         async let hasPerson = person(in: photo)
-        let found = await (subject: hasSubject, depth: hasDepth, person: hasPerson)
+        async let hasAreas = photo.areas.find(in: photo)
+        let found = await (subject: hasSubject, depth: hasDepth, person: hasPerson, areas: hasAreas)
         var facts = measure(photo, hasSubject: found.subject, depth: found.depth ? photo.depth.found : nil)
         facts.hasPerson = found.person
         return facts
@@ -41,17 +42,29 @@ extension AutoFacts {
         func level(_ part: Double) -> Double { Double(sorted[Int(Double(sorted.count - 1) * part)]) }
         var facts = AutoFacts(dark: level(0.05), middle: level(0.5), bright: level(0.95))
 
+        func middle(_ values: [Float]) -> Double { values.isEmpty ? 0 : Double(values.sorted()[values.count / 2]) }
+        func covered(by mask: CIImage) -> [Float] {
+            var values = [Float](repeating: 0, count: width * height)
+            context.render(mask.transformed(by: .init(scaleX: image.extent.width / mask.extent.width, y: image.extent.height / mask.extent.height)),
+                           toBitmap: &values, rowBytes: width * 4, bounds: image.extent, format: .Rf, colorSpace: nil)
+            return values
+        }
+
+        (facts.sky, facts.water, facts.nature) = (photo.areas.share(.sky), photo.areas.share(.water), photo.areas.natureShare)
+        if let mask = photo.areas.image(.sky, for: photo, fullSize: false) {
+            let sky = covered(by: mask), inside = sky.indices.filter { sky[$0] > 0.8 }
+            let red = middle(inside.map { pixels[$0 * 4] }), blue = middle(inside.map { pixels[$0 * 4 + 2] })
+            (facts.skyBlue, facts.skyLight) = ((blue - red) / max(blue, red, 1e-4), middle(inside.map { light[$0] }))
+        }
+
         guard hasSubject, let mask = photo.subject.small(-1) else { return facts }
-        var covered = [Float](repeating: 0, count: width * height)
-        context.render(mask.transformed(by: .init(scaleX: image.extent.width / mask.extent.width, y: image.extent.height / mask.extent.height)),
-                       toBitmap: &covered, rowBytes: width * 4, bounds: image.extent, format: .Rf, colorSpace: nil)
+        let covered = covered(by: mask)
         // The edge belongs to neither.
         let on = covered.indices.filter { covered[$0] > 0.8 }, around = covered.indices.filter { covered[$0] < 0.05 }
         (facts.subjects, facts.focus) = (photo.subject.count, photo.subject.focus)
         facts.subjectShare = Double(on.count) / Double(covered.count)
         guard !on.isEmpty, !around.isEmpty else { return facts }
 
-        func middle(_ values: [Float]) -> Double { values.isEmpty ? 0 : Double(values.sorted()[values.count / 2]) }
         func detail(_ area: [Int]) -> Double {
             middle(area.filter { $0 % width > 0 && $0 % width < width - 1 && $0 >= width && $0 < light.count - width }
                 .map { abs(4 * light[$0] - light[$0 - 1] - light[$0 + 1] - light[$0 - width] - light[$0 + width]) })
