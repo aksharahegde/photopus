@@ -3,8 +3,9 @@ import Foundation
 /// Everything that describes an edit. A plain value, so undo, saving and tests stay simple.
 struct EditDocumentState: Codable, Equatable, Sendable {
     static let currentSchemaVersion = 1
-    /// Files say 2 only if an edit uses Sky, Water or Land, so 0.9 still opens all others. See `Sidecar.save`.
-    static let newestSchemaVersion = 2
+    /// Files say 2 only if an edit uses Sky, Water or Land, and 3 only if one uses Noise Reduction, so older versions
+    /// still open all others, and refuse rather than drop what they can't show. See `Sidecar.save`.
+    static let newestSchemaVersion = 3
 
     var schemaVersion = currentSchemaVersion
     var source: SourceInfo?
@@ -47,6 +48,14 @@ struct LayerAdjustment: Codable, Equatable, Sendable {
     var highlightGrade = ToneGrade()
     var clarity = 0.0
     var sharpening = 0.0
+    /// Stored only when not 0, so files without it stay as they were. Read `noiseReduction`.
+    /// Internal rather than private, which would make the memberwise init private too.
+    var denoise: Double?
+    /// 0...100.
+    var noiseReduction: Double {
+        get { denoise ?? 0 }
+        set { denoise = newValue == 0 ? nil : newValue }
+    }
 }
 
 /// One colour wheel. Hue is 0...1 around the wheel, saturation 0...1, luminance -100...100.
@@ -184,6 +193,7 @@ private extension LayerAdjustment {
         var a = self
         a.exposure = exposure.limited(-5...5)
         a.sharpening = sharpening.limited(0...100)
+        a.noiseReduction = noiseReduction.limited(0...100)
         for value in [\Self.contrast, \.highlights, \.shadows, \.whites, \.blacks, \.temperature, \.tint, \.saturation, \.vibrance, \.clarity] {
             a[keyPath: value] = self[keyPath: value].limited(-100...100)
         }

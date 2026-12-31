@@ -52,6 +52,22 @@ static float toneCurve(float l, float ev, float contrast, float hi, float sh, fl
     return float4(s.rgb * exp2(clamp(detail * amount, -1.5, 1.5)), s.a);
 }
 
+// Noise reduction: brightness from a guided filter on log brightness (`ab`, from guidedCoefficients), colour from a
+// wider blur (`wide`), mixed in only away from edges: `edge.r` is near 1 at an edge and near 0 on flat ground, measured
+// on a lightly blurred copy so noise doesn't count as edges. Colour is the ratio to brightness, so smoothing it leaves
+// brightness alone. `mean.r` is the local mean of log brightness.
+[[stitchable]] float4 denoise(coreimage::sample_t s, coreimage::sample_t ab, coreimage::sample_t wide, coreimage::sample_t mean, coreimage::sample_t edge,
+                              float chroma, float reach) {
+    float floorY = kGrey * exp2(-8.0);
+    float y = max(dot(s.rgb, kLuma), floorY), yw = max(dot(wide.rgb, kLuma), floorY);
+    // A guided filter keeps lone outliers, so a speck far from its neighbourhood (in log terms, which a bright pixel
+    // can't drag up) is first brought within `reach` stops of it. Wider at low amounts, so detail is kept.
+    float l = clamp(stops(y), mean.r - reach, mean.r + reach);
+    float smooth = kGrey * exp2(ab.r * l + ab.g);
+    float3 colour = mix(s.rgb / y, wide.rgb / yw, chroma * (1 - clamp(edge.r, 0.0, 1.0)));
+    return float4(colour * smooth, s.a);
+}
+
 // Unsharp mask in one pass: nine smoothed samples stand in for a small Gaussian blur.
 [[stitchable]] float4 sharpen(coreimage::sampler image, float radius, float amount, coreimage::destination dest) {
     float2 p = dest.coord();

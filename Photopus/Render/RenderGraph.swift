@@ -77,6 +77,8 @@ enum RenderGraph {
         let longEdge = max(extent.width, extent.height)
         var image = input
 
+        // Cached: three blurs at full size are the slowest part of the chain, and the sliders after it change more often.
+        if a.noiseReduction > 0 { image = denoised(image, amount: a.noiseReduction / 100, longEdge: longEdge).insertingIntermediate() }
         image = WhiteBalance.applied(to: image, temperature: a.temperature, tint: a.tint)
         if ToneCurve(a) != ToneCurve(LayerAdjustment()) {
             let t = ToneCurve(a)
@@ -116,6 +118,21 @@ enum RenderGraph {
         let full = coefficients.clampedToExtent()
             .transformed(by: .init(scaleX: image.extent.width / small.extent.width, y: image.extent.height / small.extent.height)).cropped(to: image.extent)
         return Kernels.clarity(image, full, Float(amount > 0 ? amount : amount * 0.7))
+    }
+
+    /// Sizes are fractions of the long edge, so preview and export look the same: on a small preview the radius is
+    /// under a pixel and little changes, as the noise is already averaged away there.
+    private static func denoised(_ image: CIImage, amount: Double, longEdge: CGFloat) -> CIImage {
+        let sigma = longEdge * 0.0006
+        guard sigma >= 0.3 else { return image }
+        func blur(_ i: CIImage, _ s: CGFloat) -> CIImage { i.clampedToExtent().applyingGaussianBlur(sigma: s).cropped(to: image.extent) }
+        // Epsilon is a variance in stops²: detail weaker than about `amount × 0.8` stops is taken for noise.
+        let epsilon = Float(pow(amount * 0.8, 2))
+        let moments = blur(Kernels.logMoments(image), sigma), coefficients = blur(Kernels.guidedCoefficients(moments, epsilon), sigma)
+        // Colour speckles are bigger than a pixel, and the eye sees colour detail coarsely. Edges are where the lightly
+        // blurred copy still varies by a quarter of a stop or more over the colour blur's reach.
+        let edges = Kernels.guidedCoefficients(blur(Kernels.logMoments(blur(image, sigma)), sigma * 5), Float(0.0625))
+        return Kernels.denoise(image, coefficients, blur(image, sigma * 5), moments, edges, Float(min(amount * 2, 1)), Float(2.5 / max(amount, 0.05)))
     }
 
     private static func blurred(_ image: CIImage) -> CIImage {

@@ -19,6 +19,7 @@ extension AutoFacts {
         if frame != nil, depth != nil { facts.subjectDepth = measure(photo, hasSubject: found.subject, depth: depth).subjectDepth }
         (facts.hasPerson, facts.level, facts.labels) = (found.person.found, level, await labels)
         facts.faces = Self.faces(faces, in: photo)
+        (facts.noise, facts.colourNoise) = Self.noise(in: photo)
         return facts
     }
 
@@ -59,6 +60,41 @@ extension AutoFacts {
             let halves = [(top, bottom), (left, right)].compactMap { a, b in light(a).flatMap { a in light(b).map { abs(a - $0) } } }
             return AutoFacts.Face(box: box, light: all, shade: halves.max() ?? 0)
         }
+    }
+
+    /// Immerkær's mask, which cancels any locally flat or sloping surface, in a full-size crop from the middle: shrinking
+    /// would average the noise away. On log brightness, and on colour (log red and blue against green): texture is mostly
+    /// brightness, while a sensor's noise is speckled with colour. The lowest quarter of the responses, where there is least
+    /// texture, read as a standard deviation (`|N(0, σ)|` has its 25th percentile at 0.3186 σ; the mask's norm is 6).
+    // ponytail: one crop and a fixed percentile; noise that varies across the photo can read wrong.
+    static func noise(in photo: Photo) -> (light: Double, colour: Double) { noise(of: photo.plain(fullSize: true)) }
+
+    static func noise(of full: CIImage) -> (light: Double, colour: Double) {
+        let e = full.extent, side = min(768, e.width, e.height)
+        let area = CGRect(x: (e.midX - side / 2).rounded(), y: (e.midY - side / 2).rounded(), width: side.rounded(), height: side.rounded())
+        let width = Int(area.width), height = Int(area.height)
+        guard width >= 8, height >= 8 else { return (0, 0) }
+        var pixels = [Float](repeating: 0, count: width * height * 4)
+        Renderer.shared.export.render(full, toBitmap: &pixels, rowBytes: width * 16, bounds: area, format: .RGBAf, colorSpace: Renderer.workingSpace)
+        func channel(_ value: (Float, Float, Float) -> Float) -> [Float] { (0..<width * height).map { i in value(max(pixels[i * 4], 1e-6), max(pixels[i * 4 + 1], 1e-6), max(pixels[i * 4 + 2], 1e-6)) } }
+        let light = channel { r, g, b in max(log2((0.2289746 * r + 0.6917385 * g + 0.0792869 * b) / 0.18), -8) }
+        let red = channel { r, g, _ in log2(r / g) }, blue = channel { _, g, b in log2(b / g) }
+        func sigma(_ v: [Float]) -> Double {
+            var responses: [Float] = []
+            responses.reserveCapacity(width * height)
+            for y in 1..<height - 1 {
+                // Not in black, where log values are only noise of the encoding.
+                for x in 1..<width - 1 where light[y * width + x] > -6 {
+                    let a = y * width + x, up = a - width, down = a + width
+                    responses.append(abs(v[up - 1] - 2 * v[up] + v[up + 1] - 2 * v[a - 1] + 4 * v[a] - 2 * v[a + 1] + v[down - 1] - 2 * v[down] + v[down + 1]))
+                }
+            }
+            guard responses.count > 100 else { return 0 }
+            responses.sort()
+            let s = Double(responses[responses.count / 4]) / 0.3186 / 6
+            return s.isFinite ? s : 0
+        }
+        return (sigma(light), (sigma(red) + sigma(blue)) / 2)
     }
 
     /// What Vision thinks the photo shows, only for the labels Auto has rules for.
