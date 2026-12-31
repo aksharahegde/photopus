@@ -1,21 +1,31 @@
 # Photopus
 
-A native photo editor for Apple Silicon Macs that edits parts of a photo separately, and never changes the original file.
+**The Snapseed alternative I couldn't find for the Mac.**
 
-Pick the subject, paint an area or drag a gradient, and give each one its own light and colour. Everything runs on your Mac: no account, no uploads.
+I wanted what Snapseed does on a phone: open a photo, brighten just the face, blur the background, go black & white, done. I couldn't find that for the Mac, so I built it.
+
+Photopus is a native Mac app, free and open source. Make as many local edits as you like, on RAW and HDR photos too, and come back to change them later. There is no account, nothing leaves your Mac, and your original photo is never touched.
 
 > **Status: 0.9.** It works, but few people have used it yet. There is no download so far, so you build it yourself.
 
 ## What it does
 
-- **Local edits.** Subject, background, brush, linear and radial gradients. Use as many as you like, each with its own adjustments and opacity.
-- **Light, colour and detail.** Exposure to blacks, temperature to vibrance, colour wheels for shadows, midtones and highlights, clarity and sharpening.
-- **Lens blur.** Click what should be in focus and a depth model works out the rest, or place a radial or linear focus area yourself.
-- **Black & white, vignette and crop.** Five black & white styles with a channel mix, and straightening up to 45°.
-- **HDR.** Opens HDR photos, shows them in HDR on screens that can, and exports files that look right on both kinds of screen.
-- **Export.** JPEG, HEIF, PNG and 16-bit TIFF, in Display P3 or sRGB. The location is left out unless you ask for it.
+| | You can | How it works |
+|:-:|---|---|
+| 🎯 | **Edit just one part** | Pick the subject or the background in one click, paint an area, or drag a gradient. Each gets its own look. |
+| ☀️ | **Fix the light** | Exposure, contrast, highlights, shadows, whites and blacks. |
+| 🎨 | **Shape the colour** | Temperature, tint, saturation and vibrance, plus colour wheels for shadows, midtones and highlights. |
+| 🔍 | **Bring out detail** | Clarity and sharpening, on the whole photo or only where you want it. |
+| 📷 | **Blur the background** | Click what should stay sharp. Photopus works out the depth, or you place the focus area yourself. |
+| 🎞️ | **Go black & white** | Five styles, from clean to noir to sepia, with a red, green and blue mix to adjust. |
+| ✂️ | **Crop and straighten** | Common shapes from square to 16:9, or any shape you like. |
+| 🔦 | **Add a vignette** | Darken or lighten the edges. It stays centred after you crop. |
+| ✨ | **Keep the HDR** | Open, edit and export HDR photos that also look right on ordinary screens. |
+| ↩️ | **Change your mind** | Undo any step, hold `M` to see the original, and pick up where you left off next time. |
 
-It opens JPEG, HEIF, PNG, TIFF, WebP and other common formats, and RAW files from cameras that macOS supports.
+**Opens** JPEG, HEIF, PNG, TIFF, WebP and more, and RAW from cameras that macOS supports.
+
+**Exports** JPEG, HEIF, PNG and 16-bit TIFF, in Display P3 or sRGB. The location is left out unless you ask for it.
 
 ## What it needs
 
