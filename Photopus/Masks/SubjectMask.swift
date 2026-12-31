@@ -71,6 +71,8 @@ final class SubjectMask: Sendable {
     /// Where to focus first. Nil when there is no subject.
     var focus: CGPoint? { found.withLock { $0?.focus } }
 
+    var count: Int { found.withLock { $0.map { max($0.single.count, 1) } ?? 0 } }
+
     /// Which subject is at this point: -1 when there is only one, nil when there is none.
     func instance(at p: CGPoint) -> Int? {
         found.withLock { found in

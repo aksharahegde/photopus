@@ -2,7 +2,7 @@
 
 **Goal:** one click looks at the photo and makes the edits it needs, as ordinary edits you can change, switch off or undo.
 
-In progress: Step 1 is done. The research, tests and sources behind it are in [auto-edit-research.md](../auto-edit-research.md). [plan.md](../plan.md) keeps the summary.
+In progress: Steps 1 and 2 are done. The research, tests and sources behind it are in [auto-edit-research.md](../auto-edit-research.md). [plan.md](../plan.md) keeps the summary.
 
 ## What you will see
 
@@ -67,12 +67,19 @@ Useful even if Auto is never finished.
 - [x] Lens blur refines on every step while Falloff is dragged, which went from 17 to 20 ms a frame. So a drag stays in 16-bit, back at 17 ms, and the exact edges come when it ends.
 
 ### Step 2. Look and decide
-- [ ] New `Model/AutoEdit.swift`: `AutoFacts`, the kind of photo, and `plan`. Light, portrait and subject only.
-- [ ] New `Masks/AutoLook.swift`: collects the facts. It reuses `photo.subject` and `photo.depth`, adds Vision's face and person requests, and measures brightness and sharpness on a small copy.
-- [ ] `SubjectMask` says how many subjects it found.
-- [ ] Scale the whole background treatment by the size of the subject. In the prototype only part of it was scaled.
-- [ ] No clarity on people, and no value beyond the limits in the research, section 5.4.
-- [ ] A test that writes before/after pairs of everything in `TestPhotos` to `build/auto`, for judging by eye. It is skipped when the folder is missing, as on GitHub.
+- [x] New `Model/AutoEdit.swift`: `AutoFacts`, the kind of photo, and `plan`. Light, portrait and subject only.
+- [x] New `Masks/AutoLook.swift`: collects the facts. It reuses `photo.subject` and `photo.depth`, adds Vision's face and person requests, and measures brightness and sharpness on a small copy.
+- [x] `SubjectMask` says how many subjects it found.
+- [x] Scale the whole background treatment, and the vignette, by the size of the subject.
+- [x] No clarity on people, and no value beyond the limits in the research, section 5.4.
+- [x] A test that writes before/after pairs of the real photos, for judging by eye, when `PHOTOPUS_AUTO_PAIRS` names a folder. Like the photos, that folder must be outside Documents.
+
+**First look** (11 phone photos and one RAW, by eye, small)
+- The flower stands out clearly. It is the only photo that gets lens blur, as intended.
+- The three portraits change very little. The close one gets a slightly greyer background, which is not clearly better.
+- The boats and the houseboat count as a subject and get a duller sky and water. They need the landscape rule from Step 4.
+- A dark RAW photo of an aurora is brightened gently, without losing the night.
+- Looking takes 0.2 to 0.7 s in a debug build. Not measured in a release build yet.
 
 ### Step 3. The button
 - [ ] `Editor.auto()`: look in the background, then apply with one `change("Auto")`, so the menu says "Undo Auto".
@@ -114,11 +121,11 @@ Useful even if Auto is never finished.
 ## Tests
 
 **Rules** (fast, no photos)
-- [ ] Each kind of photo is recognised from its numbers, including values just either side of every limit.
-- [ ] A well-exposed photo gets no exposure change.
-- [ ] Two people: no lens blur. A soft background: no lens blur. No depth: no lens blur.
-- [ ] People never get clarity.
-- [ ] Whatever the numbers, including zero, enormous and not-a-number, every result already lies within the app's limits: `plan == plan.checked`.
+- [x] Each kind of photo is recognised from its numbers, including values just either side of every limit.
+- [x] A well-exposed photo gets no exposure change.
+- [x] Two people: no lens blur. A soft background: no lens blur. No depth: no lens blur.
+- [x] People never get clarity.
+- [x] Whatever the numbers, including zero, enormous and not-a-number, every result already lies within the app's limits: `plan == plan.checked`.
 
 **Editor**
 - [ ] One undo returns exactly the earlier edits, and redo brings Auto back.

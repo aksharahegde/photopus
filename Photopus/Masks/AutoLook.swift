@@ -1,0 +1,67 @@
+import CoreImage
+import Vision
+
+extension AutoFacts {
+    /// Looks at the unedited photo, so the answer never depends on the edits. Takes about 0.2 s, not on the main thread.
+    static func look(at photo: Photo) async -> AutoFacts {
+        async let hasSubject = photo.subject.find(in: photo)
+        async let hasDepth = photo.depth.find(in: photo)
+        async let hasPerson = person(in: photo)
+        let found = await (subject: hasSubject, depth: hasDepth, person: hasPerson)
+        var facts = measure(photo, hasSubject: found.subject, depth: found.depth ? photo.depth.found : nil)
+        facts.hasPerson = found.person
+        return facts
+    }
+
+    /// A small copy with the photo's own shape.
+    private static func small(_ photo: Photo, longEdge: CGFloat) -> CIImage {
+        let plain = photo.plain(fullSize: false), scale = min(1, longEdge / max(plain.extent.width, plain.extent.height))
+        let width = max((plain.extent.width * scale).rounded(), 1), height = max((plain.extent.height * scale).rounded(), 1)
+        return plain.transformed(by: .init(scaleX: width / plain.extent.width, y: height / plain.extent.height), highQualityDownsample: true)
+            .cropped(to: CGRect(x: 0, y: 0, width: width, height: height))
+    }
+
+    private static func person(in photo: Photo) async -> Bool {
+        let image = small(photo, longEdge: 1024)
+        guard let picture = Renderer.shared.export.createCGImage(image, from: image.extent, format: .RGBA8, colorSpace: CGColorSpace(name: CGColorSpace.sRGB)!) else { return false }
+        let handler = ImageRequestHandler(picture)
+        if let faces = try? await handler.perform(DetectFaceRectanglesRequest()), !faces.isEmpty { return true }
+        return (try? await handler.perform(DetectHumanRectanglesRequest()))?.isEmpty == false
+    }
+
+    private static func measure(_ photo: Photo, hasSubject: Bool, depth: DepthMap.Found?) -> AutoFacts {
+        let image = small(photo, longEdge: 512), width = Int(image.extent.width), height = Int(image.extent.height), context = Renderer.shared.export
+        var pixels = [Float](repeating: 0, count: width * height * 4)
+        context.render(image, toBitmap: &pixels, rowBytes: width * 16, bounds: image.extent, format: .RGBAf, colorSpace: Renderer.workingSpace)
+        // The same brightness as in the tone kernel.
+        let light = (0..<width * height).map { i in
+            log2(max(0.2289746 * pixels[i * 4] + 0.6917385 * pixels[i * 4 + 1] + 0.0792869 * pixels[i * 4 + 2], 1e-4) / 0.18)
+        }
+        let sorted = light.sorted()
+        func level(_ part: Double) -> Double { Double(sorted[Int(Double(sorted.count - 1) * part)]) }
+        var facts = AutoFacts(dark: level(0.05), middle: level(0.5), bright: level(0.95))
+
+        guard hasSubject, let mask = photo.subject.small(-1) else { return facts }
+        var covered = [Float](repeating: 0, count: width * height)
+        context.render(mask.transformed(by: .init(scaleX: image.extent.width / mask.extent.width, y: image.extent.height / mask.extent.height)),
+                       toBitmap: &covered, rowBytes: width * 4, bounds: image.extent, format: .Rf, colorSpace: nil)
+        // The edge belongs to neither.
+        let on = covered.indices.filter { covered[$0] > 0.8 }, around = covered.indices.filter { covered[$0] < 0.05 }
+        (facts.subjects, facts.focus) = (photo.subject.count, photo.subject.focus)
+        facts.subjectShare = Double(on.count) / Double(covered.count)
+        guard !on.isEmpty, !around.isEmpty else { return facts }
+
+        func middle(_ values: [Float]) -> Double { values.isEmpty ? 0 : Double(values.sorted()[values.count / 2]) }
+        func detail(_ area: [Int]) -> Double {
+            middle(area.filter { $0 % width > 0 && $0 % width < width - 1 && $0 >= width && $0 < light.count - width }
+                .map { abs(4 * light[$0] - light[$0 - 1] - light[$0 + 1] - light[$0 - width] - light[$0 + width]) })
+        }
+        facts.subjectLight = middle(on.map { light[$0] }) - middle(around.map { light[$0] })
+        facts.backgroundDetail = detail(around) / max(detail(on), 0.001)
+        if let depth {
+            func distance(_ area: [Int]) -> Double { middle(area.map { depth.values[$0 / width * depth.height / height * depth.width + $0 % width * depth.width / width] }) }
+            facts.subjectDepth = distance(on) - distance(around)
+        }
+        return facts
+    }
+}
