@@ -38,6 +38,15 @@ struct CanvasTests {
         #expect(abs(border[0] - 0.01298) < 0.002 && abs(border[0] - border[2]) < 0.001)
     }
 
+    /// Metal textures stop at 16384 pixels, and panoramas do not.
+    @Test @MainActor func aVeryWidePhotoDrawsAtFullSize() throws {
+        let url = Fixtures.folder.appending(path: "wide.jpg")
+        try Renderer.shared.export.writeJPEGRepresentation(of: Fixtures.color(0.5, 0.05, 0.05).cropped(to: CGRect(x: 0, y: 0, width: 17000, height: 400)),
+                                                           to: url, colorSpace: Renderer.displayP3)
+        let t = try draw(Photo(url: url), .init(), Viewport(zoom: 1), CGSize(width: 800, height: 600)).texture
+        #expect(read(t, 400, 300)[0] > 0.4)
+    }
+
     @Test(arguments: [Fixtures.hdr] + Fixtures.real.prefix(1) + Fixtures.real.filter { $0.pathExtension == "nef" })
     @MainActor func speed(_ url: URL) throws {
         let photo = try Photo(url: url), size = CGSize(width: 2560, height: 1600)

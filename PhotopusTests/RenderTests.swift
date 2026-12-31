@@ -156,7 +156,7 @@ struct PhotoTests {
     @Test func hdrPhotoSurvivesARoundTrip() throws {
         let photo = try Photo(url: Fixtures.hdr), url = Fixtures.folder.appending(path: "round.jpg")
         #expect(photo.isHDR)
-        try Renderer.shared.exportHDRJPEG(photo, state(photo), to: url)
+        try Renderer.shared.exportJPEG(photo, state(photo), to: url)
         let again = try Photo(url: url)
         #expect(again.isHDR)
         let highlight = again.full(for: state(again)).pixel(0.8, 0.72)[1]
@@ -172,7 +172,7 @@ struct PhotoTests {
         let photo = try Photo(url: Fixtures.hdr), s = state(photo, .strong), size = CGSize(width: 150, height: 100)
         let tiff = Fixtures.folder.appending(path: "graded.tiff"), jpeg = Fixtures.folder.appending(path: "graded.jpg")
         try Renderer.shared.exportTIFF(photo, s, to: tiff)
-        try Renderer.shared.exportHDRJPEG(photo, s, to: jpeg)
+        try Renderer.shared.exportJPEG(photo, s, to: jpeg)
         let sdr = Renderer.shared.finished(photo, s, fullSize: true, headroom: 1).pixels(fit: size)
         let hdr = Renderer.shared.finished(photo, s, fullSize: true, headroom: nil).pixels(fit: size)
         for (name, file, expected) in [("tiff", CIImage(contentsOf: tiff), sdr), ("jpeg", CIImage(contentsOf: jpeg), sdr),

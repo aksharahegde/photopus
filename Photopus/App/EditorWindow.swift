@@ -1,0 +1,117 @@
+import SwiftUI
+import UniformTypeIdentifiers
+
+/// One window: the welcome screen, or one photo.
+struct EditorWindow: View {
+    let url: URL?
+
+    @State private var editor = Editor()
+    @State private var isDropTarget = false
+    @State private var isSlow = false
+    @AppStorage("showsInspector") private var showsInspector = true
+    @Environment(\.openWindow) private var openWindow
+
+    var body: some View {
+        CanvasView(editor: editor)
+            .accessibilityLabel(editor.photo == nil ? "Empty canvas" : "Photo")
+            .overlay { if editor.photo == nil, !editor.isLoading { welcome } }
+            .overlay { if isSlow { ProgressView() } }
+            .overlay { if isDropTarget { Rectangle().strokeBorder(Color.accentColor, lineWidth: 3) } }
+            .overlay(alignment: .top) { badge }
+            .frame(minWidth: 500, minHeight: 500)
+            .inspector(isPresented: .init(get: { showsInspector && editor.photo != nil }, set: { if editor.photo != nil { showsInspector = $0 } })) {
+                InspectorView(editor: editor).inspectorColumnWidth(min: 270, ideal: 300, max: 360)
+            }
+            .toolbar(id: "editor") { EditorToolbar(editor: editor, showsInspector: $showsInspector) }
+            .frame(minWidth: 900, minHeight: 600)
+            .preferredColorScheme(.dark)
+            .navigationTitle(editor.url?.lastPathComponent ?? "Photopus")
+            .navigationSubtitle(editor.isEdited ? "Edited" : "")
+            .focusedSceneValue(\.editor, editor)
+            .dropDestination(for: URL.self) { urls, _ in
+                PhotoOpener.open(urls, from: editor, openWindow)
+                return !urls.isEmpty
+            } isTargeted: { isDropTarget = $0 }
+            // An open window takes files from Finder. Otherwise macOS makes an extra empty window for each one.
+            .handlesExternalEvents(preferring: ["*"], allowing: ["*"])
+            .onOpenURL { PhotoOpener.open([$0], from: editor, openWindow) }
+            .task(id: url) { if let url { await editor.load(url) } }
+            .task(id: editor.isLoading) {
+                isSlow = false
+                try? await Task.sleep(for: .seconds(0.5))
+                isSlow = editor.isLoading && !Task.isCancelled
+            }
+            .alert(editor.notice?.title ?? "", isPresented: .init(get: { editor.notice != nil }, set: { if !$0 { editor.notice = nil } }),
+                   presenting: editor.notice) { notice in
+                switch notice.choice {
+                case .acknowledge: Button("OK") {}
+                case .otherPhoto(let saved):
+                    Button("Start Fresh") { editor.startFresh() }.keyboardShortcut(.defaultAction)
+                    Button("Apply Anyway") { editor.applyAnyway(saved) }
+                case .revert:
+                    Button("Revert", role: .destructive) { editor.revert() }
+                    Button("Cancel", role: .cancel) {}
+                }
+            } message: { Text($0.text) }
+    }
+
+    private var welcome: some View {
+        ContentUnavailableView {
+            Label("Open a Photo", systemImage: "photo")
+        } description: {
+            Text("Drag a photo here, or choose one from your Mac.")
+        } actions: {
+            Button("Open…") { PhotoOpener.choose(from: editor, openWindow) }
+                .buttonStyle(.borderedProminent)
+                .controlSize(.large)
+        }
+    }
+
+    @ViewBuilder private var badge: some View {
+        let text = editor.showsOriginal ? "Original" : editor.previewsSDR && editor.isHDR ? "SDR Preview" : nil
+        ZStack {
+            if let text, editor.photo != nil {
+                Text(text)
+                    .font(.callout)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 6)
+                    .glassEffect(.regular, in: .capsule)
+                    .padding(.top, 12)
+                    .transition(.opacity)
+            }
+        }
+        .animation(.easeInOut(duration: 0.15), value: text)
+        .allowsHitTesting(false)
+    }
+}
+
+/// Every way of opening a photo ends here, so each photo has exactly one window.
+@MainActor enum PhotoOpener {
+    static func choose(from editor: Editor?, _ openWindow: OpenWindowAction) {
+        let panel = NSOpenPanel()
+        panel.allowedContentTypes = [.image]
+        panel.allowsMultipleSelection = true
+        if panel.runModal() == .OK { open(panel.urls, from: editor, openWindow) }
+    }
+
+    static func open(_ urls: [URL], from editor: Editor?, _ openWindow: OpenWindowAction) {
+        for url in urls where url.isFileURL { openWindow(value: url.standardizedFileURL) }
+        // An empty welcome window has done its job. SwiftUI brings the window that received the file
+        // forward again right after this, so close it on the next turn.
+        if let editor, editor.url == nil, urls.contains(where: \.isFileURL) {
+            DispatchQueue.main.async { editor.canvas?.window?.close() }
+        }
+    }
+
+    static func export(_ editor: Editor) {
+        guard let url = editor.url else { return }
+        let panel = NSSavePanel()
+        panel.allowedContentTypes = [.jpeg]
+        panel.nameFieldStringValue = url.deletingPathExtension().lastPathComponent + " Edited.jpg"
+        if panel.runModal() == .OK, let target = panel.url { Task { await editor.export(to: target) } }
+    }
+}
+
+extension FocusedValues {
+    @Entry var editor: Editor?
+}

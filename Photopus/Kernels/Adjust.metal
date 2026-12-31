@@ -81,3 +81,10 @@ static float toneCurve(float l, float ev, float contrast, float hi, float sh, fl
     }
     return float4(min(c, target), s.a);
 }
+
+// Marks HDR areas with diagonal stripes. `period` is in screen pixels.
+[[stitchable]] float4 hdrStripes(coreimage::sample_t s, float4 color, float period, coreimage::destination dest) {
+    float2 p = dest.coord();
+    bool stripe = fract((p.x + p.y) / (period * M_SQRT2_F)) < 0.4;
+    return (max(s.r, max(s.g, s.b)) > 1.0 && stripe) ? color : float4(0);
+}

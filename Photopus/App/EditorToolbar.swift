@@ -1,0 +1,66 @@
+import SwiftUI
+
+struct EditorToolbar: CustomizableToolbarContent {
+    @Bindable var editor: Editor
+    @Binding var showsInspector: Bool
+
+    var body: some CustomizableToolbarContent {
+        ToolbarItem(id: "original", placement: .primaryAction) {
+            Toggle("Show Original", systemImage: "square.split.2x1", isOn: $editor.showsOriginal)
+                .help("Show Original (hold M)")
+                .disabled(editor.photo == nil)
+        }
+        ToolbarItem(id: "view", placement: .primaryAction) {
+            Menu("View Options", systemImage: "eye") { HDRViewToggles(editor: editor) }
+                .help("View Options")
+                .disabled(editor.photo == nil)
+        }
+        ToolbarSpacer(.fixed, placement: .primaryAction)
+        ToolbarItem(id: "export", placement: .primaryAction) {
+            Button("Export…", systemImage: "square.and.arrow.up") { PhotoOpener.export(editor) }
+                .help("Export")
+                .disabled(editor.photo == nil || editor.isExporting)
+        }
+        ToolbarSpacer(.fixed, placement: .primaryAction)
+        ToolbarItem(id: "inspector", placement: .primaryAction) {
+            Button("Inspector", systemImage: "sidebar.trailing") { showsInspector.toggle() }
+                .help(showsInspector ? "Hide Inspector" : "Show Inspector")
+                .disabled(editor.photo == nil)
+        }
+        extras
+    }
+
+    /// Only shown if the user adds them with Customize Toolbar.
+    @ToolbarContentBuilder private var extras: some CustomizableToolbarContent {
+        ToolbarItem(id: "undo", placement: .primaryAction) {
+            Button("Undo", systemImage: "arrow.uturn.backward") { editor.undo() }.help("Undo").disabled(editor.undoSteps.isEmpty)
+        }.defaultCustomization(.hidden)
+        ToolbarItem(id: "redo", placement: .primaryAction) {
+            Button("Redo", systemImage: "arrow.uturn.forward") { editor.redo() }.help("Redo").disabled(editor.redoSteps.isEmpty)
+        }.defaultCustomization(.hidden)
+        ToolbarItem(id: "zoom", placement: .primaryAction) {
+            Button("Fit or 100%", systemImage: "arrow.up.left.and.down.right.magnifyingglass") { editor.canvas?.toggleFit() }.help("Fit or 100%")
+        }.defaultCustomization(.hidden)
+        ToolbarItem(id: "revert", placement: .primaryAction) {
+            Button("Revert to Original", systemImage: "arrow.counterclockwise") { editor.askToRevert() }
+                .help("Revert to Original")
+                .disabled(!editor.canEdit || !editor.isEdited)
+        }.defaultCustomization(.hidden)
+    }
+}
+
+/// Shared by the toolbar menu and the View menu.
+struct HDRViewToggles: View {
+    @Bindable var editor: Editor
+
+    var body: some View {
+        Toggle("Show HDR Overlay", isOn: $editor.showsHDROverlay).disabled(!editor.isHDR)
+        Toggle("Preview in SDR", isOn: $editor.previewsSDR).disabled(!editor.isHDR)
+    }
+}
+
+extension Editor {
+    func askToRevert() {
+        notice = Notice(title: "Revert to the original photo?", text: "You can undo this until you close the photo.", choice: .revert)
+    }
+}

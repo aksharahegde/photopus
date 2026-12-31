@@ -30,6 +30,8 @@ final class Renderer: Sendable {
     /// Renders now, so later edits do not repeat the decoding and scaling.
     func bake(_ image: CIImage) -> CIImage {
         let extent = image.extent.integral
+        // The largest texture Metal allows. Wider panoramas stay undecoded: slower, but they work.
+        guard max(extent.width, extent.height) <= 16384 else { return image }
         let descriptor = MTLTextureDescriptor.texture2DDescriptor(
             pixelFormat: .rgba16Float, width: Int(extent.width), height: Int(extent.height), mipmapped: false)
         descriptor.usage = [.shaderRead, .shaderWrite]
@@ -52,11 +54,14 @@ final class Renderer: Sendable {
 
     /// The finished image for a given headroom: 1.0 for SDR, the screen's for the canvas, nil for all the photo has.
     func finished(_ photo: Photo, _ state: EditDocumentState, fullSize: Bool, headroom: Double?) -> CIImage {
-        let proxy = photo.proxy(for: state)
-        let graded = RenderGraph.build(state, source: fullSize ? photo.full(for: state) : proxy.image, isDecodedRAW: photo.isRAW)
-        let peak = Self.peak(state, source: proxy.peak, isDecodedRAW: photo.isRAW)
+        let peak = Self.peak(state, source: photo.proxy(for: state).peak, isDecodedRAW: photo.isRAW)
         let target = state.dynamicRange == .hdr ? min(headroom ?? peak, peak) : 1
-        return RenderGraph.output(graded, target: target, peak: peak)
+        return RenderGraph.output(graded(photo, state, fullSize: fullSize), target: target, peak: peak)
+    }
+
+    /// Every edit applied, before the roll-off, so highlights can still be above 1.0.
+    func graded(_ photo: Photo, _ state: EditDocumentState, fullSize: Bool) -> CIImage {
+        RenderGraph.build(state, source: fullSize ? photo.full(for: state) : photo.proxy(for: state).image, isDecodedRAW: photo.isRAW)
     }
 
     /// Predicts the brightest value after grading, so the roll-off grows smoothly with the edit.
@@ -73,12 +78,24 @@ final class Renderer: Sendable {
                                            format: .RGBA16, colorSpace: Self.displayP3)
     }
 
-    /// An SDR JPEG plus a gain map, so the same file looks right on both kinds of screen.
-    func exportHDRJPEG(_ photo: Photo, _ state: EditDocumentState, to url: URL) throws {
-        let sdr = finished(photo, state, fullSize: true, headroom: 1)
-        let hdr = finished(photo, state, fullSize: true, headroom: nil)
-        try export.writeJPEGRepresentation(of: sdr, to: url, colorSpace: Self.displayP3, options: [
-            .hdrImage: hdr, kCGImageDestinationLossyCompressionQuality as CIImageRepresentationOption: 0.95,
-        ])
+    /// A normal JPEG. HDR photos also get a gain map, so the same file looks right on both kinds of screen.
+    func exportJPEG(_ photo: Photo, _ state: EditDocumentState, to url: URL, original: URL? = nil) throws {
+        // Two names can lead to the same file, so compare the files themselves.
+        func identity(_ url: URL) -> (any NSObjectProtocol)? { try? url.resolvingSymlinksInPath().resourceValues(forKeys: [.fileResourceIdentifierKey]).fileResourceIdentifier }
+        if let a = identity(url), let b = original.flatMap(identity), a.isEqual(b) { throw ExportError.wouldReplaceOriginal }
+
+        var options: [CIImageRepresentationOption: Any] = [.init(rawValue: kCGImageDestinationLossyCompressionQuality as String): 0.95]
+        if state.dynamicRange == .hdr { options[.hdrImage] = finished(photo, state, fullSize: true, headroom: nil).settingProperties([:]) }
+        // Write beside the target first, so a failed export never leaves a broken file.
+        let folder = try FileManager.default.url(for: .itemReplacementDirectory, in: .userDomainMask, appropriateFor: url, create: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let temporary = folder.appending(path: url.lastPathComponent)
+        // Core Image would copy the photo's metadata, including where it was taken. Phase 8 makes this a choice.
+        let image = finished(photo, state, fullSize: true, headroom: 1).settingProperties([:])
+        try export.writeJPEGRepresentation(of: image, to: temporary,
+                                           colorSpace: Self.displayP3, options: options)
+        _ = try FileManager.default.replaceItemAt(url, withItemAt: temporary)
     }
 }
+
+enum ExportError: Error { case wouldReplaceOriginal }

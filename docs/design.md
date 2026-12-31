@@ -218,7 +218,7 @@ Exposure                    +0.35     .callout, value right-aligned
 | Right-click | Reset [Name] |
 | VoiceOver | Name, value and unit: "Exposure, plus 0.35 stops" |
 
-A system slider may consume the double-click before we see it. Test this first in Phase 3. If it does, wrap `NSSlider` and keep its look.
+Double-click works on the system slider on macOS 27. [Measured] Check it on 26 before release.
 
 **Ranges** [Choice; tune in Phase 2]
 
@@ -479,7 +479,8 @@ Use an alert only when the user must make a choice or something failed. Say what
 | Damaged file | "IMG_2041.jpg" can't be opened. | The file may be damaged. | OK |
 | Edits belong to a different photo | These edits were made for a different version of this photo. | Applying them may give unexpected results. | Start Fresh (default), Apply Anyway |
 | Edits from a newer app | These edits were made with a newer version of Photopus. | Update Photopus to change them. Your edits have not been changed. | OK |
-| Cannot save edits | Unable to save changes. | Photopus can't write to the folder "Holiday". | Choose Another Folder…, Not Now |
+| Cannot save edits | Unable to save changes. | Photopus can't write to the folder "Holiday". | OK. Shown only if saving in Application Support also fails. |
+| Damaged edits | The saved edits for this photo can't be read. | The file may be damaged. A copy has been kept, and you can start again from the original photo. | OK |
 | Disk full | Unable to export the photo. | There isn't enough free space on "Macintosh HD". | OK |
 | Revert to Original | Revert to the original photo? | You can undo this until you close the photo. | Revert, Cancel |
 

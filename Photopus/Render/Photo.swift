@@ -20,6 +20,10 @@ final class Photo: Sendable {
     let isHDR: Bool
     private let headroom: Double
 
+    /// Reused, because opening the RAW file again takes about 50 ms and changing a setting takes 3.
+    private struct RAW { var filter: CIRAWFilter, temperature, tint: Double }
+    private let raw: Mutex<RAW?>
+
     private struct Version: Equatable { var range: DynamicRange, exposure, temperature, tint: Double }
     private struct Cached { var proxy: CIImage, peak: Double }
     private let cache = Mutex<[(Version, Cached)]>([])
@@ -38,6 +42,8 @@ final class Photo: Sendable {
             }
             size = image.extent.size
             isHDR = false
+            nonisolated(unsafe) let opened = RAW(filter: raw, temperature: Double(raw.neutralTemperature), tint: Double(raw.neutralTint))
+            self.raw = Mutex(opened)
             headroom = 16 // RAW files do not say; the measured value is used.
         } else {
             guard let source = CGImageSourceCreateWithURL(url as CFURL, nil), CGImageSourceGetCount(source) > 0,
@@ -48,17 +54,17 @@ final class Photo: Sendable {
             size = image.extent.size
             headroom = Double(image.contentHeadroom)
             isHDR = headroom > 1
+            raw = Mutex(nil)
         }
     }
 
-    /// The whole photo at full size, lazily decoded, with its corner at zero.
+    /// The whole photo at full size, decoded into memory, with its corner at zero.
     func full(for state: EditDocumentState) -> CIImage {
         let wanted = version(for: state)
-        guard wanted.range == .hdr || isRAW else { return decode(wanted, scale: 1) }
         // Core Image tone-maps lazily loaded HDR files whenever the destination is SDR, which would make
-        // exports darker than the preview. Decoding into memory first avoids that, and RAW files are too
-        // slow to decode on every frame.
-        // ponytail: 8 bytes per pixel, so 400 MB at 50 MP. Decode in tiles if that becomes a problem.
+        // exports darker than the preview. Decoding into memory first avoids that, and decoding on every
+        // frame would be too slow at 100% zoom anyway.
+        // ponytail: 8 bytes per pixel, so 400 MB at 50 MP while zoomed in. Decode in tiles if that becomes a problem.
         return fullBaked.withLock { cached in
             if let (version, image) = cached, version == wanted { return image }
             let image = Renderer.shared.bake(decode(wanted, scale: 1))
@@ -66,6 +72,15 @@ final class Photo: Sendable {
             return image
         }
     }
+
+    /// False when `full` would have to decode the file again.
+    func hasFull(for state: EditDocumentState) -> Bool {
+        let wanted = version(for: state)
+        return fullBaked.withLock { $0?.0 == wanted }
+    }
+
+    /// Frees the memory `full` holds.
+    func releaseFull() { fullBaked.withLock { $0 = nil } }
 
     /// The preview-size photo, already rendered into memory, and its brightest value.
     func proxy(for state: EditDocumentState) -> (image: CIImage, peak: Double) {
@@ -89,13 +104,16 @@ final class Photo: Sendable {
 
     private func decode(_ version: Version, scale: CGFloat) -> CIImage {
         var image: CIImage
-        if isRAW, let raw = CIRAWFilter(imageURL: url) {
-            raw.scaleFactor = Float(scale)
-            raw.exposure = Float(version.exposure)
-            raw.neutralTemperature = Float(WhiteBalance.shifted(Double(raw.neutralTemperature), by: version.temperature))
-            raw.neutralTint += Float(version.tint)
-            raw.extendedDynamicRangeAmount = version.range == .hdr ? 1 : 0
-            image = raw.outputImage ?? .empty()
+        if isRAW {
+            image = raw.withLock { raw in
+                guard let raw else { return .empty() }
+                raw.filter.scaleFactor = Float(scale)
+                raw.filter.exposure = Float(version.exposure)
+                raw.filter.neutralTemperature = Float(WhiteBalance.shifted(raw.temperature, by: version.temperature))
+                raw.filter.neutralTint = Float(raw.tint + version.tint)
+                raw.filter.extendedDynamicRangeAmount = version.range == .hdr ? 1 : 0
+                return raw.filter.outputImage ?? .empty()
+            }
         } else {
             image = Self.load(url, version.range) ?? .empty()
             if scale < 1 {

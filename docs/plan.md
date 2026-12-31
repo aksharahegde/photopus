@@ -4,6 +4,7 @@ Builds the app described in [prd.md](prd.md). Technical reasons for the choices 
 
 ## How the plan works
 
+- **Each phase gets its own detailed plan first**, in `docs/phases/`, checked against the PRD and design.md so nothing is missed. This file keeps the overview.
 - **Riskiest first.** Lens blur and mask edges could force design changes, so they are prototyped before the app is built.
 - **Every phase ends with something you can try.** "Done when" lists what must be true before moving on.
 - **Core before interface.** The render engine works and is tested before the inspector is built on it.
@@ -211,26 +212,28 @@ For Release timings add `-configuration Release ENABLE_TESTABILITY=YES ENABLE_HA
 
 **Goal:** a small but genuinely usable editor. This is the first version worth using daily.
 
-- [ ] Check first that double-click reset works on the system slider. If not, wrap `NSSlider` (design.md §9.1).
-- [ ] Three-zone dark window, toolbar and hideable inspector with Adjust, Effects and Crop tabs, following [design.md](design.md). Effects and Crop stay hidden until Phases 6 and 7 fill them.
-- [ ] Menu bar commands and shortcuts for everything built so far, including Undo and Redo.
-- [ ] One reusable slider: number readout, centre detent, double-click reset, keyboard control.
-- [ ] Light, Color, Detail and three-way grading sections, wired to the global grade.
-- [ ] Undo and redo, one step per finished drag.
-- [ ] HDR/SDR setting per photo, and an SDR preview toggle. Explain in the interface when the screen cannot show HDR.
-- [ ] HDR overlay: a toggle marking areas above 1.0, measured on the graded image before the roll-off. Updates live while dragging, and works on SDR screens.
-- [ ] Show the original by holding `M` or `Space`, or with the toolbar button.
-- [ ] Reset one slider, one section or the whole photo.
-- [ ] Open by dialog, drag and drop, and Finder's Open With.
-- [ ] Sidecar save and load, with schema version and source fingerprint.
-- [ ] Autosave after each finished change, off the main thread.
+**Detailed plan:** [phases/phase-3.md](phases/phase-3.md)
+
+- [x] Check first that double-click reset works on the system slider. If not, wrap `NSSlider` (design.md §9.1).
+- [x] Three-zone dark window, toolbar and hideable inspector following [design.md](design.md). The Adjust, Effects and Crop tabs appear once Phases 6 and 7 fill the other two.
+- [x] Menu bar commands and shortcuts for everything built so far, including Undo and Redo.
+- [x] One reusable slider: number readout, centre detent, double-click reset, keyboard control.
+- [x] Light, Color, Detail and three-way grading sections, wired to the global grade.
+- [x] Undo and redo, one step per finished drag.
+- [x] HDR/SDR setting per photo, and an SDR preview toggle. Explain in the interface when the screen cannot show HDR.
+- [x] HDR overlay: a toggle marking areas above 1.0, measured on the graded image before the roll-off. Updates live while dragging, and works on SDR screens.
+- [x] Show the original by holding `M` or `Space`, or with the toolbar button.
+- [x] Reset one slider, one section or the whole photo.
+- [x] Open by dialog, drag and drop, and Finder's Open With.
+- [x] Sidecar save and load, with schema version and source fingerprint.
+- [x] Autosave after each finished change, off the main thread.
 
 **Tests**
-- [ ] Sidecar round trip gives an identical state.
-- [ ] An unknown future schema version is refused with a message and never overwritten.
-- [ ] A mismatched fingerprint warns instead of applying the edits.
-- [ ] A long drag creates exactly one undo step.
-- [ ] The HDR overlay marks a 1.5 patch and leaves a 0.9 patch alone, and never appears in an export.
+- [x] Sidecar round trip gives an identical state.
+- [x] An unknown future schema version is refused with a message and never overwritten.
+- [x] A mismatched fingerprint warns instead of applying the edits.
+- [x] A long drag creates exactly one undo step.
+- [x] The HDR overlay marks a 1.5 patch and leaves a 0.9 patch alone, and never appears in an export.
 
 **Done when**
 - You can open a photo, grade it, quit, reopen it and carry on.
@@ -421,4 +424,4 @@ None at the moment.
 
 ## Next step
 
-Phase 3.
+Your check of Phase 3 by eye, listed in [phases/phase-3.md](phases/phase-3.md). Then a detailed plan for Phase 4.

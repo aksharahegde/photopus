@@ -19,6 +19,7 @@ enum Kernels {
     static let guidedCoefficients = load("guidedCoefficients")
     static let clarity = load("clarity")
     static let rollOff = load("rollOff")
+    static let hdrStripes = load("hdrStripes")
     static let sharpen: CIKernel = {
         do { return try CIKernel(functionName: "sharpen", fromMetalLibraryData: library) }
         catch { fatalError("Kernel sharpen failed to load: \(error)") }
