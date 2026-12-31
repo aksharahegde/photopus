@@ -16,7 +16,8 @@ Photopus is a native Mac app, free and open source. Make as many local edits as 
 
 | | You can | How it works |
 |:-:|---|---|
-| 🎯 | **Edit just one part** | Pick the subject or the background in one click, paint an area, or drag a gradient. Each gets its own look. |
+| 🪄 | **Start with one click** | Auto looks at the photo and makes the edits it needs. They are ordinary edits, so change what you like, or undo them all at once. |
+| 🎯 | **Edit just one part** | Pick the subject, background, sky or water in one click, paint an area, or drag a gradient. Each gets its own look. |
 | ☀️ | **Fix the light** | Exposure, contrast, highlights, shadows, whites and blacks. |
 | 🎨 | **Shape the colour** | Temperature, tint, saturation and vibrance, plus colour wheels for shadows, midtones and highlights. |
 | 🔍 | **Bring out detail** | Clarity and sharpening, on the whole photo or only where you want it. |
@@ -92,7 +93,7 @@ Edits do not sync between Macs. To use the result somewhere else, export the pho
 
 ## How it works
 
-SwiftUI for the window, Core Image and Metal for the picture, Apple's Vision for subject masks and Core ML for depth. There are no package dependencies.
+SwiftUI for the window, Core Image and Metal for the picture, Apple's Vision for subject masks and Core ML for depth, sky and water. There are no package dependencies.
 
 The preview and the export run the same edit steps, and a test compares the two. Speed measurements, including what is still slow, are in [phase 10](docs/phases/phase-10.md).
 

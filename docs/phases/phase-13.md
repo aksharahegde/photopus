@@ -133,9 +133,21 @@ Useful even if Auto is never finished.
 - **Not judged by eye:** cloud, sunset, night, and forests or mountains without sky. The rules are tested, but none of the test photos is one of these.
 
 ### Step 6. Finish
-- [ ] Measure: a click with models loaded, the first click after starting the app, and the first ever.
-- [ ] Memory with all three models, after 20 large photos.
-- [ ] Update prd.md §3 and §4, design.md §8, §9.3, §11.4 and §12, the readme, `Read Me First.txt` if the size changes much, and the changelog.
+- [x] Measure: a click with models loaded, the first click after starting the app, and the first ever.
+- [x] Memory with all three models, after 20 large photos.
+- [x] Update prd.md §3 and §4, design.md §8, §9.3, §11.4 and §12, the readme, `Read Me First.txt` if the size changes much, and the changelog.
+
+**Measured** on this Mac with the Release app, from the click until the edits are in the document. Drawing them comes on top and was not timed.
+
+| Click | Time |
+|---|---|
+| Models loaded, 50-megapixel photos | 0.20 to 0.26 s |
+| First after starting the app | 0.35 s |
+| First ever | 4.6 s, measured once |
+
+- **First ever:** macOS prepares the models for this Mac and keeps the result. A new copy of the app had to do it again, so an update may too; that was not tested. The models are **not** loaded in advance: that would cost everyone memory, including people who never click Auto, to save one wait. The button shows a spinner meanwhile.
+- **Memory,** opening, editing and closing 20 photos of 50 megapixels one after another: 0.6 to 0.7 GB before each click, with no growth from the 3rd photo to the 20th. 0.5 GB with all photos closed. The highest moment was 2.1 GB.
+- **A trap when measuring:** an app started by a script and never brought to the front is slowed down by macOS after about 20 seconds, and clicks then take 0.4 to 0.6 s. The times above are from a run where the app asked macOS not to do that.
 
 ## Tests
 

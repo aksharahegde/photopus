@@ -17,7 +17,7 @@ A lightweight, high-throughput, non-destructive photo editor for macOS built nat
 
 * **UI Layer:** SwiftUI (controls, sidebars, inspector panels, crop overlay, toolbar).
 * **Canvas & Rendering:** `MTKView` wrapped in `NSViewRepresentable` driven by Metal and Core Image.
-* **On-Device ML / Vision:** Apple `Vision` framework (`GenerateForegroundInstanceMaskRequest`) for foreground/background isolation; Core ML (Depth Anything V2 Small, 16-bit `.mlpackage`, about 50 MB) for monocular depth estimation.
+* **On-Device ML / Vision:** Apple `Vision` framework (`GenerateForegroundInstanceMaskRequest`) for foreground/background isolation; Core ML (Depth Anything V2 Small, 16-bit `.mlpackage`, about 50 MB) for monocular depth estimation, and Core ML (DETR ResNet-50, 8-bit, about 43 MB) to find sky, water and land.
 * **RAW & Image I/O:** `CIRAWFilter` for RAW decoding; `CGImageDestination` / `CIContext` for HEIF, JPEG, PNG, and 16-bit TIFF export.
 
 ### 2.2 Color & Precision Pipeline
@@ -57,6 +57,7 @@ Beyond the global grade, users can add any number of **local edits**. Each local
 
 * **Subject Mask (Auto):** One-click foreground isolation via Apple Vision. Run once on image open (asynchronously) and cache the result, shared by every Subject and Background edit.
 * **Background Mask (Auto):** Logical inverse of the subject mask (`CIColorInvert`).
+* **Sky and Water Masks (Auto):** Found by one run of DETR, only when first needed, and cached like the subject mask. A **Land** mask (everything that is neither sky nor water) is made only by Auto (section 3.8), and is not in the Add menu.
 * **Manual Brush Mask:** Interactive soft-edge brush allowing users to paint or erase. Strokes are saved as data in the edit state (section 4) and drawn into a GPU-backed `.r16Float` Metal texture (`MTLTexture`) by an ordinary render pass: each stroke is a line with round ends, so it is smooth at any size and cannot build up within itself. The texture is only a cache and can always be rebuilt from the strokes. Configurable brush size, hardness/feather, and opacity.
 * **Area / Gradient Mask:** Linear and radial gradient masks with draggable handles on the canvas to isolate sky, foreground, or localized regions.
 * **Edge Refinement:** Take the low-resolution Vision mask (`generateMask`, not the pre-scaled version) and upsample it with `CIGuidedFilter`, using the source image as the guide, then clamp to 0–1. The filter has no effect on a mask that is already full size, and has no typed Swift API, so create it by name. Use radius 4 and epsilon 0.001, and clamp the result between slightly shrunk and grown copies of the original mask so that only the edge changes (tested, see research.md). Brush masks are not refined in v1, because that would move edges the user painted.
@@ -114,6 +115,16 @@ The **Global** grade and every **local edit** use the same adjustment stack:
 * **SDR Preview:** A View Options toggle shows the SDR version of an HDR photo. On screens without HDR support, the canvas always shows the SDR version and says so.
 * **HDR Overlay:** A toggle that marks every area brighter than SDR white (above 1.0 before the output roll-off), so highlights can be judged on a screen without HDR. Available for photos set to HDR. Uses a different color from the mask overlay, and never appears in exports.
 
+### 3.8 Auto
+
+* **One click:** Look at the photo, then make the edits it needs. The result is ordinary edits in the same edit state, so everything shows in the inspector and can be changed.
+* **How it chooses:** Fixed rules work from measurements of the photo: brightness, faces, subject, depth, sky and water. No AI model chooses a value, so the same photo always gets the same edits.
+* **What it may change:** Light and color for the whole photo; separate edits for subject and background, or for sky, water and land; lens blur; and a vignette. It never changes the crop, black & white or HDR setting.
+* **One Undo Step:** A single undo removes everything Auto did.
+* **Clicking Again:** Updates the edits Auto made earlier and leaves the user's own local edits alone.
+* **Speed:** Under half a second once the models are loaded.
+* **Privacy:** Everything runs on the Mac.
+
 ---
 
 ## 4. Non-Destructive Data Model Specification
@@ -137,9 +148,13 @@ LocalEdit
 ├── name
 ├── isEnabled
 ├── opacity
+├── isAuto (optional: made by Auto, which may update it)
 ├── mask (one of)
 │   ├── subject
 │   ├── background
+│   ├── sky
+│   ├── water
+│   ├── land (only from Auto)
 │   ├── brush (strokes: [BrushStroke])
 │   ├── linearGradient (startPoint, endPoint, feather)
 │   └── radialGradient (center, radii, rotation, feather, inverted)
@@ -153,10 +168,12 @@ BrushStroke
 └── mode (paint / erase)
 ```
 
+**Schema version:** Saved as 1, or as 2 when a sky, water or land mask is used. Version 0.9 cannot read those masks, so it leaves such a file alone and says it is newer.
+
 **Kept outside this struct**, so they never create undo steps or enter the sidecar:
 
 * **View state:** selected local edit, open panel, zoom, and visibility of the mask overlay, HDR overlay, and SDR preview.
-* **Caches:** subject mask, depth map, brush textures. All can be rebuilt from the source image and edit state.
+* **Caches:** subject mask, sky, water and land masks, depth map, brush textures. All can be rebuilt from the source image and edit state.
 
 All mask geometry is stored in source-image coordinates. Canvas handles and brush input convert through the inverse of the crop and rotation transform.
 
@@ -167,10 +184,10 @@ All mask geometry is stored in source-image coordinates. Canvas handles and brus
 The full specification is in [design.md](design.md). If the two disagree on appearance or interaction, design.md wins.
 
 * **Layout:** Three-zone, always-dark window built from standard macOS controls.
-* **Top Toolbar:** File name; Adjust / Effects / Crop tabs; Show Original; a View Options menu (Show Mask, Show HDR Overlay, Preview in SDR); Export; Show/Hide Inspector. Open, Undo/Redo (with standard shortcuts) and Revert to Original are menu commands. Undo, Redo and Revert can also be added to the toolbar by customizing it.
+* **Top Toolbar:** File name; Adjust / Effects / Crop tabs; Auto; Show Original; a View Options menu (Show Mask, Show HDR Overlay, Preview in SDR); Export; Show/Hide Inspector. Open, Undo/Redo (with standard shortcuts) and Revert to Original are menu commands. Undo, Redo and Revert can also be added to the toolbar by customizing it.
 * **Center Canvas:** Uncluttered image viewport with pinch-to-zoom, pan, double-click to fit/100%, and interactive overlays for Crop, Manual Brush, Gradient Handles, and Depth Focus Point.
 * **Right Inspector Panel:** Can be hidden, with one tab per kind of edit:
-  1. **Adjust** (applies to the selected edit): Edit List (Global always first, then local edits, with an Add button: Subject / Background / Brush / Linear Gradient / Radial Gradient), mask options, Light, Color, Color Grading (Shadows / Midtones / Highlights), Detail. A bar of labelled icons above them opens a section and scrolls to it.
+  1. **Adjust** (applies to the selected edit): Edit List (Global always first, then local edits, with an Add button: Subject / Background / Sky / Water / Brush / Linear Gradient / Radial Gradient), mask options, Light, Color, Color Grading (Shadows / Midtones / Highlights), Detail. A bar of labelled icons above them opens a section and scrolls to it.
   2. **Effects** (whole photo): Lens Blur, Black & White, Vignette
   3. **Crop** (whole photo): Straighten, Orientation, Aspect
 * **Visual Design:** A fixed neutral dark grey canvas (to prevent color perception bias while grading). Liquid Glass comes from the system toolbar, inspector, menus and sheets; the only custom `glassEffect` is a small status label on the canvas. No glass on the photo or on inspector rows. Title case for section names, buttons and menus; sentence case for messages and tooltips.
