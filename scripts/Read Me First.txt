@@ -15,8 +15,8 @@ Photopus is not checked by Apple, so macOS blocks it once. To allow it:
 Only do this if you got this file directly from someone you trust.
 
 Where your edits are
-Your photo is never changed. Edits are saved in a small file beside it, for example IMG_2041.jpg.photopus. Keep the two together.
-If the folder cannot be written to, the edits are in your Library folder under Application Support/Photopus/Edits.
+Your photo is never changed. Edits are saved in your Library folder, under Application Support/Photopus/Edits. Nothing is added to your photo folders.
+You can rename and move photos: Photopus finds their edits again. To use the edits on another Mac, export the photo.
 
 Privacy
 Nothing leaves your Mac. Exports leave out the location unless you turn on Include Location.

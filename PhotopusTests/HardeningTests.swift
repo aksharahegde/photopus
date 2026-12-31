@@ -85,7 +85,7 @@ struct KeptPictureTests {
     /// The real canvas makes it by itself, drops it after an edit, and frees it at Fit.
     @Test func theCanvasKeepsIt() async throws {
         let editor = Editor()
-        await editor.load(Fixtures.hdr, fallbackFolder: Fixtures.folder.appending(path: UUID().uuidString))
+        await editor.load(Fixtures.hdr, editsFolder: Fixtures.folder.appending(path: UUID().uuidString))
         let window = ActiveWindow(contentRect: CGRect(x: 0, y: 0, width: 700, height: 500), styleMask: [.titled], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
         window.contentView = EagerView(rootView: AnyView(CanvasView(editor: editor).frame(width: 700, height: 500)))
@@ -141,7 +141,7 @@ struct RandomUseTests {
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         try FileManager.default.copyItem(at: start % 2 == 0 ? Fixtures.hdr : Fixtures.jpeg, to: url)
         let editor = Editor(), canvas = CGSize(width: 480, height: 320), original = try Data(contentsOf: url)
-        await editor.load(url, fallbackFolder: folder)
+        await editor.load(url, editsFolder: folder)
         let photo = try #require(editor.photo), clean = editor.state
         func random(_ range: ClosedRange<Double>) -> Double { Double.random(in: range, using: &dice) }
         func point() -> CGPoint { CGPoint(x: random(-0.2...1.2), y: random(-0.2...1.2)) }
@@ -194,7 +194,7 @@ struct RandomUseTests {
             if step % 250 == 249 {
                 let saved = editor.state, again = Editor()
                 Sidecar.waitForSaves()
-                await again.load(url, fallbackFolder: folder)
+                await again.load(url, editsFolder: folder)
                 #expect(again.state == saved && again.notice == nil, "step \(step)")
                 let out = folder.appending(path: "out.jpg")
                 await editor.export(to: out, ExportSettings(size: .custom, customEdge: 400))

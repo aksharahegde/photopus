@@ -21,6 +21,9 @@ Each of these could change the design, so they come before any interface work.
 - [x] Reset one slider, one section, one wheel or the whole photo. All can be undone.
 
 ### Step 3. Saved edits
+
+*Since [Phase 12](phase-12.md), all edits are in one folder and never beside the photo.*
+
 - [x] Sidecar beside the photo, `IMG_2041.jpg.photopus`, JSON, written in one atomic step.
 - [x] Fingerprint: SHA-256 of the whole file. No file paths are stored.
 - [x] Save after every finished change, in order, off the main thread. Quitting waits for the last save.

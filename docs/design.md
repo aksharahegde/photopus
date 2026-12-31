@@ -498,7 +498,7 @@ Use an alert only when the user must make a choice or something failed. Say what
 | Damaged file | "IMG_2041.jpg" can't be opened. | The file may be damaged. | OK |
 | Edits belong to a different photo | These edits were made for a different version of this photo. | Applying them may give unexpected results. | Start Fresh (default), Apply Anyway |
 | Edits from a newer app | These edits were made with a newer version of Photopus. | Update Photopus to change them. Your edits have not been changed. | OK |
-| Cannot save edits | Unable to save changes. | Photopus can't write to the folder "Holiday". | OK. Shown only if saving in Application Support also fails. |
+| Cannot save edits | Unable to save changes. | Photopus can't write to its folder in Application Support. Check that there is free space on your Mac. | OK |
 | Damaged edits | The saved edits for this photo can't be read. | The file may be damaged. A copy has been kept, and you can start again from the original photo. | OK |
 | Disk full | Unable to export the photo. | There isn't enough free space on "Macintosh HD". | OK |
 | Revert to Original | Revert to the original photo? | You can undo this until you close the photo. | Revert, Cancel |

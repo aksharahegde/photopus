@@ -118,7 +118,7 @@ final class Editor {
 
     // MARK: Opening
 
-    func load(_ url: URL, fallbackFolder: URL = Sidecar.fallbackFolder) async {
+    func load(_ url: URL, editsFolder: URL = Sidecar.folder) async {
         guard url != self.url else { return }
         self.url = url
         isLoading = true
@@ -130,7 +130,7 @@ final class Editor {
                 var state = EditDocumentState()
                 state.dynamicRange = photo.isHDR ? .hdr : .sdr
                 state.source = SourceInfo(fingerprint: print, width: Int(photo.size.width), height: Int(photo.size.height))
-                let sidecar = Sidecar(photo: url, fingerprint: print, fallbackFolder: fallbackFolder)
+                let sidecar = Sidecar(photo: url, fingerprint: print, folder: editsFolder).withPast()
                 let found = sidecar.load()
                 // Draw the preview image now, so the window does not stall when it first appears.
                 if case .edits(let saved) = found { _ = photo.proxy(for: saved) } else { _ = photo.proxy(for: state) }
@@ -158,7 +158,7 @@ final class Editor {
                                 text: "The file may be damaged. A copy has been kept, and you can start again from the original photo.")
             }
             NSDocumentController.shared.noteNewRecentDocumentURL(url)
-            keepsPicture = fallbackFolder == Sidecar.fallbackFolder
+            keepsPicture = editsFolder == Sidecar.folder
             keepPicture()
             Task { subject = await photo.subject.find(in: photo) ? .found : .missing }
             findDepth()
@@ -272,22 +272,22 @@ final class Editor {
         keepPicture()
         sidecar?.save(state) { [weak self] in
             Task { @MainActor in
-                guard let self, let url = self.url else { return }
+                guard let self, self.url != nil else { return }
                 self.notice = Notice(title: "Unable to save changes.",
-                                     text: "Photopus can’t write to the folder “\(url.deletingLastPathComponent().lastPathComponent)”.")
+                                     text: "Photopus can’t write to its folder in Application Support. Check that there is free space on your Mac.")
             }
         }
     }
 
     // MARK: Moved photos
 
-    /// If the photo is no longer where it was, finds it again. Its edits follow.
+    /// If the photo is no longer where it was, finds it again. From then on its edits are saved for the new place.
     func followPhoto() {
         guard let url, let sidecar, let bookmark, !FileManager.default.fileExists(atPath: url.path) else { return }
         var isStale = false, place = FileManager.URLRelationship.other
         guard let new = try? URL(resolvingBookmarkData: bookmark, options: [.withoutUI, .withoutMounting], bookmarkDataIsStale: &isStale).standardizedFileURL,
               FileManager.default.fileExists(atPath: new.path) else { return }
-        // In the Trash it counts as deleted: edits go to Application Support.
+        // In the Trash it counts as deleted, and keeps its old place.
         try? FileManager.default.getRelationship(&place, of: .trashDirectory, in: [], toItemAt: new)
         guard place != .contains else { return }
         self.sidecar = sidecar.moved(to: new)

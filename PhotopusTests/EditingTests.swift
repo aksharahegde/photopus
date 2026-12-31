@@ -12,7 +12,7 @@ struct EditingTests {
         let url = folder.appending(path: source.lastPathComponent)
         try FileManager.default.copyItem(at: source, to: url)
         let editor = Editor()
-        await editor.load(url, fallbackFolder: folder)
+        await editor.load(url, editsFolder: folder)
         return editor
     }
 
@@ -44,7 +44,7 @@ struct EditingTests {
 
         Sidecar.waitForSaves()
         let again = Editor()
-        await again.load(editor.url!, fallbackFolder: editor.url!.deletingLastPathComponent())
+        await again.load(editor.url!, editsFolder: editor.url!.deletingLastPathComponent())
         #expect(again.state == editor.state)
     }
 

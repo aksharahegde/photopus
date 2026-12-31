@@ -43,7 +43,7 @@ struct FastExportTests {
     /// The sheet starts the work, and closing it frees the memory.
     @MainActor @Test func theSheetPrepares() async throws {
         let editor = Editor()
-        await editor.load(Fixtures.hdr, fallbackFolder: Fixtures.folder.appending(path: UUID().uuidString))
+        await editor.load(Fixtures.hdr, editsFolder: Fixtures.folder.appending(path: UUID().uuidString))
         let photo = try #require(editor.photo)
         editor.showsExport = true
         for _ in 0..<60 where !photo.isPrepared { try await Task.sleep(for: .milliseconds(50)) }

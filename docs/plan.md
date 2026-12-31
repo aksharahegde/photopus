@@ -435,6 +435,17 @@ For Release timings add `-configuration Release ENABLE_TESTABILITY=YES ENABLE_HA
 
 ---
 
+## Phase 12: One folder for all edits
+
+**Goal:** Photopus never writes anything next to your photos, and edits still find their photo after it is renamed or moved.
+
+**Detailed plan and results:** [phases/phase-12.md](phases/phase-12.md)
+
+- [x] All edits in Application Support, found by the photo's contents and place.
+- [x] Copies of a photo keep separate edits.
+
+---
+
 ## Risks
 
 | Risk | Phase | Early sign | Fallback |

@@ -126,7 +126,7 @@ struct CropRenderTests {
     /// The Crop tab's picture has to sit under its frame.
     @Test @MainActor func theCropTabMatchesItsFrame() async throws {
         let editor = Editor()
-        await editor.load(Fixtures.jpeg, fallbackFolder: Fixtures.folder)
+        await editor.load(Fixtures.jpeg, editsFolder: Fixtures.folder)
         editor.change("c") { $0.crop = turnedCrop }
         let view = CGSize(width: 900, height: 700), canvas = CGSize(width: 1800, height: 1400), plain = CanvasMetalView.compose(editor.photo, editor.visibleState, viewport: Viewport(), canvas: canvas, margin: 48, headroom: 1)
         let before = try #require(editor.map(view: view, backing: 2)), spot = CGPoint(x: 0.4, y: 0.5)
@@ -171,7 +171,7 @@ struct CropEditingTests {
         let url = folder.appending(path: "scene.jpg")
         try FileManager.default.copyItem(at: Fixtures.jpeg, to: url)
         let editor = Editor()
-        await editor.load(url, fallbackFolder: folder)
+        await editor.load(url, editsFolder: folder)
         return editor
     }
 
@@ -222,7 +222,7 @@ struct CropEditingTests {
         #expect(editor.visibleState.crop == kept, "the original keeps the crop")
         Sidecar.waitForSaves()
         let again = Editor()
-        await again.load(editor.url!, fallbackFolder: editor.url!.deletingLastPathComponent())
+        await again.load(editor.url!, editsFolder: editor.url!.deletingLastPathComponent())
         #expect(again.state == editor.state)
     }
 
@@ -231,7 +231,7 @@ struct CropEditingTests {
         editor.change("c") { $0.crop.normalizedRect = CGRect(x: 3, y: 0, width: -1, height: 0) }
         Sidecar.waitForSaves()
         let again = Editor()
-        await again.load(editor.url!, fallbackFolder: editor.url!.deletingLastPathComponent())
+        await again.load(editor.url!, editsFolder: editor.url!.deletingLastPathComponent())
         #expect(again.state.crop == Crop() && again.photo != nil && again.notice == nil)
     }
 

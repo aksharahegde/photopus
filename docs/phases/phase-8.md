@@ -156,6 +156,8 @@ The high memory was not a leak. macOS takes a few seconds to take the memory bac
 
 ## Decided with you
 
+*Decision 1 was changed in [Phase 12](phase-12.md): edits now follow a photo that was moved while closed.*
+
 1. **Moving a photo in Finder while it is closed.** Edits live in a file beside it, so moving only the photo leaves them behind. It stays that way. A second copy of all edits elsewhere could show up on duplicates of a photo.
 2. **Cancel.** It hides the export and throws the result away, instead of really stopping it.
 

@@ -10,17 +10,20 @@ struct EditorTests {
     private struct Place {
         let folder = Fixtures.folder.appending(path: UUID().uuidString)
         var photo: URL { folder.appending(path: "scene.jpg") }
-        var sidecar: URL { folder.appending(path: "scene.jpg.photopus") }
-        var fallback: URL { folder.appending(path: "fallback") }
+        /// Beside the private folder, not in it.
+        var edits: URL { folder.appendingPathExtension("edits") }
+        var sidecar: URL { sidecar(for: (try? Data(contentsOf: photo)) ?? Data()) }
+        func sidecar(for data: Data) -> URL { Sidecar(photo: photo, fingerprint: Sidecar.fingerprint(of: data), folder: edits).file }
         init(_ source: URL = Fixtures.jpeg) throws {
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            try FileManager.default.createDirectory(at: edits, withIntermediateDirectories: true)
             try FileManager.default.copyItem(at: source, to: photo)
         }
-        func files() throws -> [String] { try FileManager.default.contentsOfDirectory(atPath: folder.path).sorted() }
+        func files(_ folder: URL? = nil) throws -> [String] { try FileManager.default.contentsOfDirectory(atPath: (folder ?? self.folder).path).sorted() }
         func lock(_ locked: Bool) throws { try FileManager.default.setAttributes([.posixPermissions: locked ? 0o555 : 0o755], ofItemAtPath: folder.path) }
-        @MainActor func open() async -> Editor {
+        @MainActor func open(_ name: String = "scene.jpg") async -> Editor {
             let editor = Editor()
-            await editor.load(photo, fallbackFolder: fallback)
+            await editor.load(folder.appending(path: name), editsFolder: edits)
             return editor
         }
     }
@@ -30,14 +33,15 @@ struct EditorTests {
         let first = await place.open()
         #expect(first.photo != nil && !first.isEdited)
         Sidecar.waitForSaves()
-        #expect(try place.files() == ["scene.jpg"], "opening a photo must not write anything")
+        #expect(try place.files() == ["scene.jpg"] && place.files(place.edits).isEmpty, "opening a photo must not write anything")
 
         first.change("Everything") { $0.globalAdjustments = .strong }
         Sidecar.waitForSaves()
         let second = await place.open()
         #expect(second.state == first.state && second.isEdited && second.notice == nil)
         #expect(try Data(contentsOf: place.photo) == original)
-        #expect(try !String(contentsOf: place.sidecar, encoding: .utf8).contains(place.folder.lastPathComponent), "no file paths in the sidecar")
+        #expect(try place.files() == ["scene.jpg"], "nothing is ever written beside a photo")
+        #expect(try place.files(place.edits) == [place.sidecar.lastPathComponent])
     }
 
     @Test func aLongDragIsOneUndoStep() async throws {
@@ -53,7 +57,7 @@ struct EditorTests {
         #expect(editor.state == end && editor.redoSteps.isEmpty)
         // The saved file follows undo and redo.
         Sidecar.waitForSaves()
-        #expect(Sidecar(photo: editor.url!, fingerprint: end.source!.fingerprint).load() == .edits(end))
+        #expect(Sidecar(photo: editor.url!, fingerprint: end.source!.fingerprint, folder: editor.url!.deletingLastPathComponent().appendingPathExtension("edits")).load() == .edits(end))
     }
 
     @Test func aDragBackToTheStartIsNoStep() async throws {
@@ -93,13 +97,15 @@ struct EditorTests {
         other.source = SourceInfo(fingerprint: "something else", width: 1, height: 1)
         other.globalAdjustments.exposure = 2
         let data = try JSONEncoder().encode(other)
-        try data.write(to: place.sidecar)
+        // The photo in this place had other contents when it was edited.
+        let old = place.sidecar(for: Data("other".utf8))
+        try data.write(to: old)
 
         let fresh = await place.open()
         guard case .otherPhoto(let saved)? = fresh.notice?.choice else { Issue.record("no question asked"); return }
         #expect(!fresh.isEdited)
         fresh.startFresh()
-        #expect(try Data(contentsOf: place.sidecar.appendingPathExtension("backup")) == data)
+        #expect(try Data(contentsOf: old.appendingPathExtension("backup")) == data)
 
         fresh.applyAnyway(saved)
         Sidecar.waitForSaves()
@@ -112,20 +118,100 @@ struct EditorTests {
         try "{ not json".write(to: place.sidecar, atomically: true, encoding: .utf8)
         let editor = await place.open()
         #expect(editor.canEdit && !editor.isEdited && editor.notice != nil)
-        #expect(try place.files() == ["scene.jpg", "scene.jpg.photopus.backup"])
+        #expect(try place.files(place.edits) == [place.sidecar.lastPathComponent + ".backup"])
     }
 
-    @Test func aReadOnlyFolderFallsBack() async throws {
+    @Test func aReadOnlyPhotoFolderIsFine() async throws {
         let place = try Place()
-        try FileManager.default.createDirectory(at: place.fallback, withIntermediateDirectories: true)
         try place.lock(true)
         defer { try? place.lock(false) }
         let first = await place.open()
         first.change("Exposure") { $0.globalAdjustments.exposure = 1.5 }
         Sidecar.waitForSaves()
-        #expect(try !place.files().contains("scene.jpg.photopus") && first.notice == nil)
-        let second = await place.open()
-        #expect(second.state == first.state)
+        #expect(first.notice == nil)
+        #expect(await place.open().state == first.state)
+    }
+
+    @Test func anEditsFolderThatCannotBeWrittenSaysSo() async throws {
+        let place = try Place(), editor = await place.open()
+        try FileManager.default.removeItem(at: place.edits)
+        try Data().write(to: place.edits)
+        editor.change("Exposure") { $0.globalAdjustments.exposure = 1.5 }
+        Sidecar.waitForSaves()
+        for _ in 0..<50 where editor.notice == nil { try await Task.sleep(for: .milliseconds(10)) }
+        #expect(editor.notice?.title == "Unable to save changes." && editor.state.globalAdjustments.exposure == 1.5)
+    }
+
+    /// Everything that can happen to a photo in Finder while it is closed.
+    @Test func editsFindTheirPhoto() async throws {
+        let place = try Place(), files = FileManager.default
+        func at(_ name: String) -> URL { place.folder.appending(path: name) }
+        func edit(_ name: String, _ value: Double) async {
+            let editor = await place.open(name)
+            editor.change("Exposure") { $0.globalAdjustments.exposure = value }
+            Sidecar.waitForSaves()
+        }
+        func exposure(_ name: String) async -> Double {
+            let editor = await place.open(name)
+            #expect(editor.notice == nil && editor.isEdited == (editor.state.globalAdjustments.exposure != 0))
+            return editor.state.globalAdjustments.exposure
+        }
+        await edit("scene.jpg", 1)
+
+        // A copy has edits of its own.
+        try files.copyItem(at: at("scene.jpg"), to: at("copy.jpg"))
+        #expect(await exposure("copy.jpg") == 0)
+        await edit("copy.jpg", -1)
+        #expect(await exposure("scene.jpg") == 1)
+
+        // Renamed, changed there, and renamed back.
+        try files.createDirectory(at: at("sub"), withIntermediateDirectories: true)
+        try files.moveItem(at: at("scene.jpg"), to: at("sub/b.jpg"))
+        #expect(await exposure("sub/b.jpg") == 1)
+        await edit("sub/b.jpg", 2)
+        #expect(await exposure("sub/b.jpg") == 2)
+        try files.moveItem(at: at("sub/b.jpg"), to: at("scene.jpg"))
+        #expect(await exposure("scene.jpg") == 2)
+
+        // The copy is deleted. Its newer edits are not the original's.
+        await edit("copy.jpg", -2)
+        try files.removeItem(at: at("copy.jpg"))
+        #expect(await exposure("scene.jpg") == 2)
+
+        // Only capitals changed.
+        try files.moveItem(at: at("scene.jpg"), to: at("Scene.JPG"))
+        #expect(await exposure("Scene.JPG") == 2)
+        await edit("Scene.JPG", 3)
+
+        // Another photo takes the old place.
+        try files.moveItem(at: at("Scene.JPG"), to: at("c.jpg"))
+        try files.copyItem(at: Fixtures.hdr, to: at("Scene.JPG"))
+        #expect(await exposure("c.jpg") == 3)
+        guard case .otherPhoto? = await place.open("Scene.JPG").notice?.choice else { Issue.record("no question asked"); return }
+    }
+
+    /// The folder with a photo and its copy is renamed.
+    @Test func copiesMoveTogether() async throws {
+        let place = try Place(), a = place.folder.appending(path: "old/a.jpg"), b = place.folder.appending(path: "old/b.jpg")
+        try FileManager.default.createDirectory(at: a.deletingLastPathComponent(), withIntermediateDirectories: true)
+        for (url, value) in [(a, 1.0), (b, 2)] {
+            try FileManager.default.copyItem(at: place.photo, to: url)
+            let editor = await place.open("old/" + url.lastPathComponent)
+            editor.change("Exposure") { $0.globalAdjustments.exposure = value }
+            Sidecar.waitForSaves()
+        }
+        try FileManager.default.moveItem(at: a.deletingLastPathComponent(), to: place.folder.appending(path: "new"))
+        #expect(await place.open("new/a.jpg").state.globalAdjustments.exposure == 1)
+        #expect(await place.open("new/b.jpg").state.globalAdjustments.exposure == 2)
+    }
+
+    /// Opening looks through the names in the folder.
+    @Test func manyEditedPhotos() throws {
+        let place = try Place()
+        for i in 0..<10_000 { #expect(FileManager.default.createFile(atPath: place.edits.appending(path: Sidecar.fingerprint(of: Data("\(i)".utf8)) + "-0123456789abcdef.photopus").path, contents: nil)) }
+        let t = ContinuousClock.now
+        #expect(Sidecar(photo: place.photo, fingerprint: "x", folder: place.edits).load() == .nothing)
+        print("time 10,000 edited photos: \((ContinuousClock.now - t) / .milliseconds(1)) ms")
     }
 
     @Test func exportCannotReplaceTheOriginal() async throws {

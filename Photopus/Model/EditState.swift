@@ -23,6 +23,9 @@ struct SourceInfo: Codable, Equatable, Sendable {
     var height: Int
     var colorSpace: String?
     var hasEmbeddedDepth = false
+    /// Everywhere the photo has been, the latest last, and its number on disk. Only in the saved file, so moving a photo never counts as an edit.
+    var places: [String]?
+    var fileNumber: UInt64?
 }
 
 /// Exposure is in stops. Sharpening is 0...100. Everything else is -100...100. Zero is neutral.

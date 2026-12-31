@@ -229,7 +229,7 @@ A 120 fps frame is 8.3 ms and a 60 fps frame is 16.7 ms. The proxy approach ther
 - **View state.** `activeMaskTarget` and `maskCacheFlags` are UI and cache state. Inside the snapshot, switching tabs would create an undo step. Move both out.
 - **Undo grouping.** Record one step per completed drag, not per slider tick.
 - **Sidecar.** Add a schema version, and a fingerprint of the source file so an edit is not applied to the wrong photo. Avoid relying on an absolute `fileURL`, which breaks when the file moves.
-- **Sandboxing.** Not needed: the app is a direct download (decided), so it can write sidecars beside photos. Keep an app-managed folder as fallback for read-only locations.
+- **Sandboxing.** Not needed: the app is a direct download (decided), so it can open photos anywhere. Edits are in an app-managed folder (since Phase 12).
 
 ### 4.7 Pipeline order
 

@@ -40,9 +40,9 @@ struct SecurityTests {
         let json = try JSONSerialization.jsonObject(with: encoder.encode(state))
         for only in [nil, 0, 1, 2] as [Int?] {
             seen = 0
-            try JSONSerialization.data(withJSONObject: spoil(json, only)).write(to: url.appendingPathExtension("photopus"))
+            try JSONSerialization.data(withJSONObject: spoil(json, only)).write(to: Sidecar(photo: url, fingerprint: Sidecar.fingerprint(of: data), folder: folder).file)
             let editor = Editor()
-            await editor.load(url, fallbackFolder: folder)
+            await editor.load(url, editsFolder: folder)
             let photo = try #require(editor.photo)
             #expect(editor.state.localEdits.count == 5, "the file was read")
             _ = await photo.subject.find(in: photo)
@@ -63,29 +63,29 @@ struct SecurityTests {
     }
 
     @Test func tooManyEdits() throws {
-        let folder = try Self.folder(), url = folder.appending(path: "a.jpg"), sidecar = Sidecar(photo: url, fingerprint: "x", fallbackFolder: folder)
+        let folder = try Self.folder(), url = folder.appending(path: "a.jpg"), sidecar = Sidecar(photo: url, fingerprint: "x", folder: folder)
         let edit = LocalEdit(name: "", mask: .subject)
         var state = EditDocumentState(localEdits: [edit, edit])
-        try JSONEncoder().encode(state).write(to: sidecar.beside)
+        try JSONEncoder().encode(state).write(to: sidecar.file)
         guard case .otherPhoto(let two) = sidecar.load() else { Issue.record("not read"); return }
         #expect(Set(two.localEdits.map(\.id)).count == 2, "no two edits with one id")
         state.localEdits = Array(repeating: edit, count: EditDocumentState.mostEdits + 1)
-        try JSONEncoder().encode(state).write(to: sidecar.beside)
+        try JSONEncoder().encode(state).write(to: sidecar.file)
         #expect(sidecar.load() == .damaged)
     }
 
     /// Reading any of these to the end would hang the app or fill the memory.
     @Test(.timeLimit(.minutes(1))) func endlessFiles() throws {
-        let folder = try Self.folder(), photo = folder.appending(path: "a.jpg"), sidecar = Sidecar(photo: photo, fingerprint: "x", fallbackFolder: folder)
-        for link in [photo, sidecar.beside] { try FileManager.default.createSymbolicLink(at: link, withDestinationURL: URL(filePath: "/dev/zero")) }
+        let folder = try Self.folder(), photo = folder.appending(path: "a.jpg"), sidecar = Sidecar(photo: photo, fingerprint: "x", folder: folder)
+        for link in [photo, sidecar.file] { try FileManager.default.createSymbolicLink(at: link, withDestinationURL: URL(filePath: "/dev/zero")) }
         #expect(sidecar.load() == .damaged)
         #expect(throws: PhotoError.damaged) { try Photo(url: photo) }
-        for file in [photo, sidecar.beside] { try FileManager.default.removeItem(at: file); #expect(mkfifo(file.path, 0o600) == 0) }
+        for file in [photo, sidecar.file] { try FileManager.default.removeItem(at: file); #expect(mkfifo(file.path, 0o600) == 0) }
         #expect(sidecar.load() == .damaged)
         #expect(throws: PhotoError.damaged) { try Photo(url: photo) }
-        try FileManager.default.removeItem(at: sidecar.beside)
-        #expect(FileManager.default.createFile(atPath: sidecar.beside.path, contents: nil))
-        #expect(truncate(sidecar.beside.path, off_t(Sidecar.mostBytes) + 1) == 0)
+        try FileManager.default.removeItem(at: sidecar.file)
+        #expect(FileManager.default.createFile(atPath: sidecar.file.path, contents: nil))
+        #expect(truncate(sidecar.file.path, off_t(Sidecar.mostBytes) + 1) == 0)
         #expect(sidecar.load() == .damaged)
     }
 
@@ -94,12 +94,12 @@ struct SecurityTests {
         let folder = try Self.folder(), photo = folder.appending(path: "a.jpg"), victim = folder.appending(path: "victim")
         try Data().write(to: photo)
         try Data("precious".utf8).write(to: victim)
-        let sidecar = Sidecar(photo: photo, fingerprint: "x", fallbackFolder: folder)
-        try FileManager.default.createSymbolicLink(at: sidecar.beside, withDestinationURL: victim)
+        let sidecar = Sidecar(photo: photo, fingerprint: "x", folder: folder)
+        try FileManager.default.createSymbolicLink(at: sidecar.file, withDestinationURL: victim)
         sidecar.save(EditDocumentState())
         Sidecar.waitForSaves()
         #expect(try Data(contentsOf: victim) == Data("precious".utf8))
-        #expect(try Data(contentsOf: sidecar.beside).count > 100)
+        #expect(try Data(contentsOf: sidecar.file).count > 100)
     }
 
     /// A small file that claims billions of pixels is refused from its header alone.

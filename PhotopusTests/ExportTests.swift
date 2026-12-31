@@ -156,11 +156,11 @@ struct ExportEditorTests {
             try FileManager.default.createDirectory(at: folder.appending(path: "other"), withIntermediateDirectories: true)
             try FileManager.default.copyItem(at: source, to: photo)
         }
-        var fallback: URL { folder.appending(path: "fallback") }
+        var edits: URL { folder.appending(path: "edits") }
         func has(_ path: String) -> Bool { FileManager.default.fileExists(atPath: folder.appending(path: path).path) }
         @MainActor func open(_ url: URL? = nil) async -> Editor {
             let editor = Editor()
-            await editor.load(url ?? photo, fallbackFolder: fallback)
+            await editor.load(url ?? photo, editsFolder: edits)
             return editor
         }
     }
@@ -178,10 +178,8 @@ struct ExportEditorTests {
         await editor.export(to: after)
         #expect(editor.notice == nil && editor.url?.lastPathComponent == new.lastPathComponent)
         #expect(try Data(contentsOf: before) == Data(contentsOf: after))
-        #expect(!place.has("photo.\(ext).photopus") && place.has("other/new name.\(ext).photopus"))
         editor.change("Contrast") { $0.globalAdjustments.contrast = 10 }
         Sidecar.waitForSaves()
-        #expect(!place.has("photo.\(ext).photopus") && !place.has("fallback"))
         #expect(await place.open(new).state == editor.state)
         // The original is protected in its new place too.
         await editor.export(to: new)
@@ -195,7 +193,7 @@ struct ExportEditorTests {
         editor.change("Exposure") { $0.globalAdjustments.exposure = 1 }
         await editor.export(to: place.folder.appending(path: "out.jpg"))
         Sidecar.waitForSaves()
-        #expect(editor.notice == nil && place.has("out.jpg") && !place.has("photo.jpg.photopus"))
+        #expect(editor.notice == nil && place.has("out.jpg"))
         // Put back, for example from the Trash.
         try data.write(to: place.photo)
         #expect(await place.open().state == editor.state)

@@ -152,7 +152,7 @@ struct EffectsEditingTests {
         }
         defer { if scale > 1 { try? FileManager.default.removeItem(at: url) } }
         let editor = Editor(), canvas = CGSize(width: 2560, height: 1600), view = CGSize(width: 1280, height: 800)
-        await editor.load(url, fallbackFolder: Fixtures.folder.appending(path: UUID().uuidString))
+        await editor.load(url, editsFolder: Fixtures.folder.appending(path: UUID().uuidString))
         let photo = try #require(editor.photo)
         _ = await photo.subject.find(in: photo)
         guard await photo.depth.find(in: photo) else { return }
@@ -202,7 +202,6 @@ struct EffectsEditingTests {
             }
         }
         Sidecar.waitForSaves()
-        for saved in [Sidecar(photo: url, fingerprint: "").beside] { try? FileManager.default.removeItem(at: saved) }
     }
 
     @Test func stylesAndSteps() async throws {
@@ -211,7 +210,7 @@ struct EffectsEditingTests {
         let url = folder.appending(path: "scene.jpg")
         try FileManager.default.copyItem(at: Fixtures.jpeg, to: url)
         let editor = Editor()
-        await editor.load(url, fallbackFolder: folder)
+        await editor.load(url, editsFolder: folder)
         editor.tab = .effects
         let map = try #require(editor.map(view: CGSize(width: 900, height: 700), backing: 2))
         let actions: [(String, () -> Void)] = [
@@ -242,7 +241,7 @@ struct EffectsEditingTests {
         #expect(!editor.showsVignettePoint && editor.state.vignette.intensity == -50)
         Sidecar.waitForSaves()
         let again = Editor()
-        await again.load(url, fallbackFolder: folder)
+        await again.load(url, editsFolder: folder)
         #expect(again.state == editor.state)
     }
 }

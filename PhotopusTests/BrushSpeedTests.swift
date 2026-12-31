@@ -76,12 +76,11 @@ struct BrushSpeedTests {
             return stroke
         }))])
         s.source = SourceInfo(fingerprint: "x", width: 1, height: 1)
-        let photo = Fixtures.folder.appending(path: "many.jpg"), sidecar = Sidecar(photo: photo, fingerprint: "x", fallbackFolder: Fixtures.folder)
-        try Data().write(to: photo) // edits go beside a photo only while it is there
+        let photo = Fixtures.folder.appending(path: "many.jpg"), sidecar = Sidecar(photo: photo, fingerprint: "x", folder: Fixtures.folder)
         sidecar.save(s)
         var t = ContinuousClock.now
         Sidecar.waitForSaves()
-        let saving = (ContinuousClock.now - t) / .milliseconds(1), bytes = try Data(contentsOf: sidecar.beside).count
+        let saving = (ContinuousClock.now - t) / .milliseconds(1), bytes = try Data(contentsOf: sidecar.file).count
         t = .now
         #expect(sidecar.load() == .edits(s))
         print("time 300 strokes saved: \(bytes / 1024) KB, write \(saving) ms, read \((ContinuousClock.now - t) / .milliseconds(1)) ms")

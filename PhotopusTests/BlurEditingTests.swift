@@ -12,7 +12,7 @@ struct BlurEditingTests {
         let url = folder.appending(path: "scene.jpg")
         try FileManager.default.copyItem(at: Fixtures.jpeg, to: url)
         let editor = Editor()
-        await editor.load(url, fallbackFolder: folder)
+        await editor.load(url, editsFolder: folder)
         return editor
     }
 
@@ -43,7 +43,7 @@ struct BlurEditingTests {
         #expect(editor.state.lensBlur.manualGeometry?.handles.contains(.softStart) == true)
         Sidecar.waitForSaves()
         let again = Editor()
-        await again.load(editor.url!, fallbackFolder: editor.url!.deletingLastPathComponent())
+        await again.load(editor.url!, editsFolder: editor.url!.deletingLastPathComponent())
         #expect(again.state == editor.state)
         try await waitForDepth(editor)
     }

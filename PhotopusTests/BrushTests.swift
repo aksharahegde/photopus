@@ -141,7 +141,7 @@ struct BrushEditingTests {
         try FileManager.default.copyItem(at: source, to: url)
         let editor = Editor()
         editor.brush = BrushSettings(defaults: UserDefaults(suiteName: "PhotopusTests-\(UUID())")!) // never the user's own
-        await editor.load(url, fallbackFolder: folder)
+        await editor.load(url, editsFolder: folder)
         return editor
     }
 
@@ -177,7 +177,7 @@ struct BrushEditingTests {
 
         Sidecar.waitForSaves()
         let again = Editor()
-        await again.load(editor.url!, fallbackFolder: editor.url!.deletingLastPathComponent())
+        await again.load(editor.url!, editsFolder: editor.url!.deletingLastPathComponent())
         #expect(again.state == editor.state)
 
         editor.toggleEdit(try #require(editor.selectedID))
@@ -239,10 +239,10 @@ struct BrushEditingTests {
     @Test func opensFilesSavedBefore() throws {
         var s = EditDocumentState(localEdits: fourEdits)
         s.source = SourceInfo(fingerprint: "x", width: 1, height: 1)
-        let photo = Fixtures.folder.appending(path: "old.jpg"), sidecar = Sidecar(photo: photo, fingerprint: "x", fallbackFolder: Fixtures.folder)
+        let photo = Fixtures.folder.appending(path: "old.jpg"), sidecar = Sidecar(photo: photo, fingerprint: "x", folder: Fixtures.folder)
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-        try encoder.encode(s).write(to: sidecar.beside)
+        try encoder.encode(s).write(to: sidecar.file)
         #expect(sidecar.load() == .edits(s))
     }
 

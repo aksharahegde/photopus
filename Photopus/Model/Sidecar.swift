@@ -1,8 +1,8 @@
 import CryptoKit
 import Foundation
 
-/// Saves edits as a small JSON file beside the photo: `IMG_2041.jpg.photopus`.
-/// If that folder is read-only, the file goes to Application Support, named by the photo's fingerprint.
+/// Saves the edits of a photo as a small JSON file in one folder for all photos. Nothing is written beside the photo.
+/// The name says which photo it belongs to: `<fingerprint of its contents>-<fingerprint of its path>.photopus`.
 struct Sidecar: Sendable {
     enum Found: Equatable {
         case nothing
@@ -14,7 +14,7 @@ struct Sidecar: Sendable {
         case damaged
     }
 
-    static let fallbackFolder = URL.applicationSupportDirectory.appending(path: "Photopus/Edits")
+    static let folder = URL.applicationSupportDirectory.appending(path: "Photopus/Edits")
     /// One queue for the whole app, so saves finish in order and quitting can wait for them.
     private static let queue = DispatchQueue(label: "Photopus.sidecar", qos: .utility)
 
@@ -23,32 +23,78 @@ struct Sidecar: Sendable {
 
     let fingerprint: String
     let photo: URL
-    let beside: URL
-    let fallback: URL
+    let folder: URL
+    /// Where saving goes.
+    let file: URL
+    private let path: String, place: String
+    /// Where the photo was before.
+    private var earlier: [String] = []
 
-    init(photo: URL, fingerprint: String, fallbackFolder: URL = Self.fallbackFolder) {
-        (self.fingerprint, self.photo) = (fingerprint, photo)
-        beside = photo.appendingPathExtension("photopus")
-        fallback = fallbackFolder.appending(path: fingerprint + ".photopus")
+    init(photo: URL, fingerprint: String, folder: URL = Self.folder) {
+        (self.fingerprint, self.photo, self.folder) = (fingerprint, photo, folder)
+        path = photo.resolvingSymlinksInPath().path
+        place = String(Self.fingerprint(of: Data(path.utf8)).prefix(16))
+        file = folder.appending(path: "\(fingerprint)-\(place).photopus")
     }
 
     static func fingerprint(of photo: Data) -> String { SHA256.hash(data: photo).map { String(format: "%02x", $0) }.joined() }
 
-    /// For a photo that is now somewhere else. Takes the edits along if they were left behind.
-    func moved(to photo: URL) -> Sidecar {
-        Self.waitForSaves()
-        let new = Sidecar(photo: photo, fingerprint: fingerprint, fallbackFolder: fallback.deletingLastPathComponent())
-        // Fails when the edits were moved too, which is fine.
-        try? FileManager.default.moveItem(at: beside, to: new.beside)
+    /// What a file says about its photo.
+    private struct Saved: Decodable {
+        struct Source: Decodable { var fingerprint: String, places: [String]?, fileNumber: UInt64? }
+        var source: Source?
+
+        init?(_ file: URL) {
+            guard let data = Data(contentsOfRegularFile: file, atMost: mostBytes), let saved = try? JSONDecoder().decode(Saved.self, from: data) else { return nil }
+            self = saved
+        }
+    }
+
+    /// The file with this photo's edits: its own, or else what is left from before the photo was moved or changed.
+    private var current: URL? {
+        let names = ((try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? []).filter { $0.hasSuffix(".photopus") }
+        func newest(_ files: [URL]) -> URL? { files.max { date($0) < date($1) } }
+        let hasOwn = names.contains(file.lastPathComponent), number = fileNumber
+        var same: [URL] = []
+        let moved = names.filter { $0.hasPrefix(fingerprint + "-") && $0 != file.lastPathComponent }.map { folder.appending(path: $0) }.filter { other in
+            guard let source = Saved(other)?.source, let places = source.places, let last = places.last, hasLeft(last) else { return false }
+            // Back in an old place: later edits count only if they were made to this photo, not to a copy of it.
+            guard !hasOwn || places.contains(path) else { return false }
+            if !hasOwn, let number, source.fileNumber == number { same.append(other) }
+            return true
+        }
+        // If a photo and its copy have both moved, the file's number tells which is which.
+        return newest(same) ?? newest(moved + (hasOwn ? [file] : [])) ?? newest(names.filter { $0.hasSuffix("-\(place).photopus") }.map { folder.appending(path: $0) })
+    }
+
+    /// Stays the same when a file is renamed, or moved on the same disk.
+    private var fileNumber: UInt64? { try? FileManager.default.attributesOfItem(atPath: path)[.systemFileNumber] as? UInt64 }
+
+    private func date(_ url: URL) -> Date {
+        (try? FileManager.default.attributesOfItem(atPath: url.path)[.modificationDate] as? Date) ?? .distantPast
+    }
+
+    /// Whether this photo is no longer at `old`. If it is still there, ours is a copy with edits of its own.
+    private func hasLeft(_ old: String) -> Bool {
+        let keys: Set<URLResourceKey> = [.fileSizeKey, .fileResourceIdentifierKey]
+        guard let old = try? URL(filePath: old).resourceValues(forKeys: keys), let ours = try? URL(filePath: path).resourceValues(forKeys: keys) else { return true }
+        // Another photo took its place, or only capitals in the name changed.
+        return old.fileSize != ours.fileSize || old.fileResourceIdentifier?.isEqual(ours.fileResourceIdentifier) == true
+    }
+
+    /// Adds where the photo has been, as its saved edits tell.
+    func withPast() -> Sidecar {
+        guard let source = current.flatMap({ Saved($0) })?.source, source.fingerprint == fingerprint else { return self }
+        var new = self
+        new.earlier = source.places ?? []
         return new
     }
 
-    /// The newest of the two possible files.
-    private var current: URL? {
-        func date(_ url: URL) -> Date? {
-            try? FileManager.default.attributesOfItem(atPath: url.path)[.modificationDate] as? Date
-        }
-        return [beside, fallback].compactMap { url in date(url).map { (url, $0) } }.max { $0.1 < $1.1 }?.0
+    /// The same photo, now somewhere else.
+    func moved(to photo: URL) -> Sidecar {
+        var new = Sidecar(photo: photo, fingerprint: fingerprint, folder: folder)
+        new.earlier = earlier + [path]
+        return new
     }
 
     func load() -> Found {
@@ -58,25 +104,23 @@ struct Sidecar: Sendable {
         guard let data = Data(contentsOfRegularFile: current, atMost: Self.mostBytes),
               let version = try? JSONDecoder().decode(Version.self, from: data) else { return .damaged }
         guard version.schemaVersion <= EditDocumentState.currentSchemaVersion else { return .newer }
-        guard let state = try? JSONDecoder().decode(EditDocumentState.self, from: data), state.localEdits.count <= EditDocumentState.mostEdits else { return .damaged }
+        guard var state = try? JSONDecoder().decode(EditDocumentState.self, from: data), state.localEdits.count <= EditDocumentState.mostEdits else { return .damaged }
+        state.source?.places = nil
+        state.source?.fileNumber = nil
         return state.source?.fingerprint == fingerprint ? .edits(state.checked) : .otherPhoto(state.checked)
     }
 
-    /// Saves in the background. `failed` runs only if neither place can be written.
+    /// Saves in the background. `failed` runs if the folder cannot be written to.
     func save(_ state: EditDocumentState, failed: @escaping @Sendable () -> Void = {}) {
         Self.queue.async {
             do {
+                var state = state
+                state.source?.places = earlier.filter { $0 != path } + [path]
+                state.source?.fileNumber = fileNumber
                 let encoder = JSONEncoder()
                 encoder.outputFormatting = .sortedKeys
-                let data = try encoder.encode(state)
-                do {
-                    // No edits beside a photo that is gone.
-                    guard FileManager.default.fileExists(atPath: photo.path) else { throw CocoaError(.fileNoSuchFile) }
-                    try data.write(to: beside, options: .atomic)
-                } catch {
-                    try FileManager.default.createDirectory(at: fallback.deletingLastPathComponent(), withIntermediateDirectories: true)
-                    try data.write(to: fallback, options: .atomic)
-                }
+                try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+                try encoder.encode(state).write(to: file, options: .atomic)
             } catch {
                 failed()
             }
@@ -91,7 +135,6 @@ struct Sidecar: Sendable {
             target = current.appendingPathExtension("backup\(n)")
             n += 1
         }
-        // In a read-only folder this fails and the old file simply stays where it is.
         try? FileManager.default.moveItem(at: current, to: target)
     }
 
