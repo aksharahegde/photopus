@@ -6,6 +6,10 @@ I wanted what Snapseed does on a phone: open a photo, brighten just the face, bl
 
 Photopus is a native Mac app, free and open source. Make as many local edits as you like, on RAW and HDR photos too, and come back to change them later. There is no account, nothing leaves your Mac, and your original photo is never touched.
 
+![Photopus with a photo of a fox. The fox is brightened and the background darkened, each as its own edit in the list on the right.](docs/screenshot.png)
+
+<sub>Photo: Alaska Region U.S. Fish & Wildlife Service, public domain</sub>
+
 > **Status: 0.9.** It works, but few people have used it yet. **[Download the DMG](https://github.com/aksharahegde/photopus/releases/latest)**, or [build it yourself](#build-it).
 
 ## What it does
