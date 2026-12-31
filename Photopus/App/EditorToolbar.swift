@@ -26,7 +26,7 @@ struct EditorToolbar: CustomizableToolbarContent {
         }
         ToolbarSpacer(.fixed, placement: .primaryAction)
         ToolbarItem(id: "export", placement: .primaryAction) {
-            Button("Export…", systemImage: "square.and.arrow.up") { PhotoOpener.export(editor) }
+            Button("Export…", systemImage: "square.and.arrow.up") { editor.showsExport = true }
                 .help("Export")
                 .disabled(editor.photo == nil || editor.isExporting)
         }

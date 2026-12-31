@@ -6,7 +6,7 @@ struct PhotopusApp: App {
 
     var body: some Scene {
         WindowGroup(for: URL.self) { $url in
-            EditorWindow(url: url)
+            EditorWindow(url: $url)
         }
         .defaultSize(width: 1280, height: 800)
         .windowResizability(.contentMinSize)
@@ -24,6 +24,18 @@ struct PhotopusApp: App {
 }
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
+    /// Finishes exports first. If one fails, the app stays open to say so.
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        let running = Array(Editor.exports.values)
+        guard !running.isEmpty else { return .terminateNow }
+        Task {
+            var isFine = true
+            for export in running { if case .failure(let error) = await export.result, !(error is CancellationError) { isFine = false } }
+            sender.reply(toApplicationShouldTerminate: isFine)
+        }
+        return .terminateLater
+    }
+
     func applicationWillTerminate(_ notification: Notification) { Sidecar.waitForSaves() }
 }
 
@@ -95,7 +107,7 @@ private struct ExportCommand: View {
     @FocusedValue(\.editor) private var editor
 
     var body: some View {
-        Button("Export…") { if let editor { PhotoOpener.export(editor) } }
+        Button("Export…") { editor?.showsExport = true }
             .keyboardShortcut("e", modifiers: [.command, .shift])
             .disabled(editor?.photo == nil || editor?.isExporting == true)
     }

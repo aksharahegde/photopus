@@ -67,6 +67,11 @@ enum Fixtures {
     }()
 }
 
+extension Renderer {
+    func exportJPEG(_ photo: Photo, _ state: EditDocumentState, to url: URL) throws { try write(photo, state, ExportSettings(quality: 95), to: url) }
+    func exportTIFF(_ photo: Photo, _ state: EditDocumentState, to url: URL) throws { try write(photo, state, ExportSettings(format: .tiff), to: url) }
+}
+
 extension CIImage {
     /// Linear Display P3 pixels, four floats each. `size` averages the image down first.
     func pixels(fit size: CGSize? = nil) -> [Float] {

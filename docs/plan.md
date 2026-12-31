@@ -364,20 +364,22 @@ For Release timings add `-configuration Release ENABLE_TESTABILITY=YES ENABLE_HA
 
 **Goal:** reliable output and saved work.
 
-- [ ] Export dialog: JPEG, HEIF, PNG, 16-bit TIFF; quality; Display P3 or sRGB; maximum dimension.
-- [ ] HDR toggle for JPEG and HEIF, writing the SDR version plus an ISO gain map. Disabled for PNG and TIFF.
-- [ ] Correct colour profile embedded in every format.
-- [ ] Copy camera metadata, with an option to remove location.
-- [ ] Progress and cancel for large exports.
-- [ ] Write to a temporary file, then move it into place, so a failed export never leaves a broken file.
-- [ ] Never overwrite the original photo.
-- [ ] Handle a moved photo, a read-only folder and a full disk with clear messages.
+**Detailed plan:** [phases/phase-8.md](phases/phase-8.md)
+
+- [x] Export dialog: JPEG, HEIF, PNG, 16-bit TIFF; quality; Display P3 or sRGB; maximum dimension.
+- [x] HDR toggle for JPEG and HEIF, writing the SDR version plus an ISO gain map. Disabled for PNG and TIFF.
+- [x] Correct colour profile embedded in every format.
+- [x] Copy camera metadata, with an option to remove location.
+- [x] Progress and cancel for large exports.
+- [x] Write to a temporary file, then move it into place, so a failed export never leaves a broken file.
+- [x] Never overwrite the original photo.
+- [x] Handle a moved photo, a read-only folder and a full disk with clear messages.
 
 **Tests**
-- [ ] Each format reopens at the right size, bit depth and profile.
-- [ ] HDR exports reopen with the expected headroom, and their SDR version matches the SDR export.
-- [ ] The original file is byte-for-byte unchanged after editing and exporting.
-- [ ] Exporting ten large files in a row leaves memory where it started.
+- [x] Each format reopens at the right size, bit depth and profile.
+- [x] HDR exports reopen with the expected headroom, and their SDR version matches the SDR export.
+- [x] The original file is byte-for-byte unchanged after editing and exporting.
+- [x] Exporting ten large files in a row leaves memory where it started.
 
 **Done when**
 - Exports look the same in Preview, Photos and a browser as they do in the app.
@@ -435,4 +437,4 @@ None at the moment.
 
 ## Next step
 
-Write the detailed plan for Phase 8 (export and file handling). Still open: your checks by eye, listed in the phase 3, 4, 5, 6 and [7](phases/phase-7.md) documents.
+Write the detailed plan for Phase 9 (hardening and release). Still open: your checks by eye, listed in the phase 3, 4, 5, 6, 7 and [8](phases/phase-8.md) documents.

@@ -3,7 +3,7 @@ import UniformTypeIdentifiers
 
 /// One window: the welcome screen, or one photo.
 struct EditorWindow: View {
-    let url: URL?
+    @Binding var url: URL?
 
     @State private var editor = Editor()
     @State private var isDropTarget = false
@@ -35,7 +35,9 @@ struct EditorWindow: View {
             .preferredColorScheme(.dark)
             .navigationTitle(editor.url?.lastPathComponent ?? "Photopus")
             .navigationSubtitle(editor.isEdited ? "Edited" : "")
-            .focusedSceneValue(\.editor, editor)
+            // Menu commands rest while the export sheet is open.
+            .focusedSceneValue(\.editor, editor.showsExport ? nil : editor)
+            .sheet(isPresented: $editor.showsExport) { ExportSheet(editor: editor).interactiveDismissDisabled() }
             .dropDestination(for: URL.self) { urls, _ in
                 PhotoOpener.open(urls, from: editor, openWindow)
                 return !urls.isEmpty
@@ -44,12 +46,15 @@ struct EditorWindow: View {
             .handlesExternalEvents(preferring: ["*"], allowing: ["*"])
             .onOpenURL { PhotoOpener.open([$0], from: editor, openWindow) }
             .task(id: url) { if let url { await editor.load(url) } }
+            // After a move, this window still belongs to the same photo.
+            .onChange(of: editor.url) { if let new = editor.url { url = new } }
+            .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in editor.followPhoto() }
             .task(id: editor.isLoading) {
                 isSlow = false
                 try? await Task.sleep(for: .seconds(0.5))
                 isSlow = editor.isLoading && !Task.isCancelled
             }
-            .alert(editor.notice?.title ?? "", isPresented: .init(get: { editor.notice != nil }, set: { if !$0 { editor.notice = nil } }),
+            .alert(editor.notice?.title ?? "", isPresented: .init(get: { editor.notice != nil && !editor.showsExport }, set: { if !$0 { editor.notice = nil } }),
                    presenting: editor.notice) { notice in
                 switch notice.choice {
                 case .acknowledge: Button("OK") {}
@@ -109,14 +114,6 @@ struct EditorWindow: View {
         if let editor, editor.url == nil, urls.contains(where: \.isFileURL) {
             DispatchQueue.main.async { editor.canvas?.window?.close() }
         }
-    }
-
-    static func export(_ editor: Editor) {
-        guard let url = editor.url else { return }
-        let panel = NSSavePanel()
-        panel.allowedContentTypes = [.jpeg]
-        panel.nameFieldStringValue = url.deletingPathExtension().lastPathComponent + " Edited.jpg"
-        if panel.runModal() == .OK, let target = panel.url { Task { await editor.export(to: target) } }
     }
 }
 

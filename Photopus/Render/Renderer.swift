@@ -105,34 +105,4 @@ final class Renderer: Sendable {
         let start = photo.cached(below, size) { bake(build(below)) }
         return RenderGraph.apply(state.localEdits[index...], to: start, mask: mask)
     }
-
-    // MARK: Export (basic versions; Phase 8 adds options)
-
-    func exportTIFF(_ photo: Photo, _ state: EditDocumentState, to url: URL) throws {
-        try export.writeTIFFRepresentation(of: finished(photo, state, size: .full, headroom: 1), to: url,
-                                           format: .RGBA16, colorSpace: Self.displayP3)
-    }
-
-    /// A normal JPEG. HDR photos also get a gain map, so the same file looks right on both kinds of screen.
-    func exportJPEG(_ photo: Photo, _ state: EditDocumentState, to url: URL, original: URL? = nil) throws {
-        // Two names can lead to the same file, so compare the files themselves.
-        func identity(_ url: URL) -> (any NSObjectProtocol)? { try? url.resolvingSymlinksInPath().resourceValues(forKeys: [.fileResourceIdentifierKey]).fileResourceIdentifier }
-        if let a = identity(url), let b = original.flatMap(identity), a.isEqual(b) { throw ExportError.wouldReplaceOriginal }
-
-        var options: [CIImageRepresentationOption: Any] = [.init(rawValue: kCGImageDestinationLossyCompressionQuality as String): 0.95]
-        if state.dynamicRange == .hdr { options[.hdrImage] = finished(photo, state, size: .full, headroom: nil).settingProperties([:]) }
-        // Write beside the target first, so a failed export never leaves a broken file.
-        let folder = try FileManager.default.url(for: .itemReplacementDirectory, in: .userDomainMask, appropriateFor: url, create: true)
-        defer { try? FileManager.default.removeItem(at: folder) }
-        let temporary = folder.appending(path: url.lastPathComponent)
-        // Core Image would copy the photo's metadata, including where it was taken. Phase 8 makes this a choice.
-        var image = finished(photo, state, size: .full, headroom: 1).settingProperties([:])
-        // Smooth changes over a clear sky would show as rings with only 256 levels.
-        if state.lensBlur.enabled || state.vignette.isActive { image = Kernels.dither(image) }
-        try export.writeJPEGRepresentation(of: image, to: temporary,
-                                           colorSpace: Self.displayP3, options: options)
-        _ = try FileManager.default.replaceItemAt(url, withItemAt: temporary)
-    }
 }
-
-enum ExportError: Error { case wouldReplaceOriginal }

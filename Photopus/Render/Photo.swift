@@ -13,7 +13,8 @@ final class Photo: Sendable {
     /// Long edge of the preview image. Zooming in further switches to the full-size source.
     static let proxyLongEdge: CGFloat = 2560
 
-    let url: URL
+    /// The whole file, read once. The photo can then be moved, renamed or deleted while it is open.
+    let data: Data
     let size: CGSize
     let isRAW: Bool
     /// True when the file holds highlights brighter than SDR white.
@@ -50,11 +51,11 @@ final class Photo: Sendable {
         guard let type = UTType(filenameExtension: url.pathExtension), type.conforms(to: .image) else {
             throw PhotoError.unsupported
         }
-        self.url = url
+        do { data = try Data(contentsOf: url) } catch { throw PhotoError.damaged }
         isRAW = type.conforms(to: .rawImage)
 
         if isRAW {
-            guard let raw = CIRAWFilter(imageURL: url), let image = raw.outputImage, !image.extent.isEmpty else {
+            guard let raw = CIRAWFilter(imageData: data, identifierHint: type.identifier), let image = raw.outputImage, !image.extent.isEmpty else {
                 throw PhotoError.unsupported
             }
             size = image.extent.size
@@ -63,9 +64,9 @@ final class Photo: Sendable {
             self.raw = Mutex(opened)
             headroom = 16 // RAW files do not say; the measured value is used.
         } else {
-            guard let source = CGImageSourceCreateWithURL(url as CFURL, nil), CGImageSourceGetCount(source) > 0,
+            guard let source = CGImageSourceCreateWithData(data as CFData, nil), CGImageSourceGetCount(source) > 0,
                   CGImageSourceCreateImageAtIndex(source, 0, nil) != nil,
-                  let image = CIImage(contentsOf: url, options: [.applyOrientationProperty: true, .expandToHDR: true]), !image.extent.isEmpty, !image.extent.isInfinite else {
+                  let image = CIImage(data: data, options: [.applyOrientationProperty: true, .expandToHDR: true]), !image.extent.isEmpty, !image.extent.isInfinite else {
                 throw PhotoError.damaged
             }
             size = image.extent.size
@@ -182,7 +183,7 @@ final class Photo: Sendable {
                 return raw.filter.outputImage ?? .empty()
             }
         } else {
-            image = Self.load(url, version.range) ?? .empty()
+            image = Self.load(data, version.range) ?? .empty()
             if scale < 1 {
                 image = image.clampedToExtent()
                     .applyingFilter("CILanczosScaleTransform", parameters: [kCIInputScaleKey: scale])
@@ -192,8 +193,8 @@ final class Photo: Sendable {
         return image.transformed(by: .init(translationX: -image.extent.minX, y: -image.extent.minY))
     }
 
-    private static func load(_ url: URL, _ range: DynamicRange) -> CIImage? {
-        let image = CIImage(contentsOf: url, options: [.applyOrientationProperty: true, .expandToHDR: range == .hdr])
+    private static func load(_ data: Data, _ range: DynamicRange) -> CIImage? {
+        let image = CIImage(data: data, options: [.applyOrientationProperty: true, .expandToHDR: range == .hdr])
         // JPEG decoding can land slightly outside 0...1. Clip it, as Preview does.
         return range == .hdr ? image : image?.applyingFilter("CIColorClamp")
     }

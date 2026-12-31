@@ -28,6 +28,9 @@ final class Editor {
     /// Edits from a newer version of the app are never changed.
     private(set) var isLocked = false
     private(set) var isExporting = false
+    var showsExport = false
+    private(set) var hasLocation = false
+    @ObservationIgnored private var exportTask: Task<Void, any Error>?
     /// A slider or wheel is being dragged.
     private(set) var isDragging = false
     private(set) var undoSteps: [Step] = []
@@ -79,6 +82,8 @@ final class Editor {
 
     @ObservationIgnored weak var canvas: CanvasMetalView?
     @ObservationIgnored private var sidecar: Sidecar?
+    /// Finds the photo after it is moved or renamed.
+    @ObservationIgnored private var bookmark: Data?
     @ObservationIgnored private var untouched = EditDocumentState()
     @ObservationIgnored private var beforeChange: EditDocumentState? {
         didSet { if beforeChange == nil, isDragging { (isDragging, isAdjustingMask) = (false, false) } }
@@ -113,9 +118,9 @@ final class Editor {
         isLoading = true
         defer { isLoading = false }
         do {
-            let (photo, untouched, sidecar, found) = try await Task.detached(priority: .userInitiated) {
+            let (photo, untouched, sidecar, found, hasLocation) = try await Task.detached(priority: .userInitiated) {
                 let photo = try Photo(url: url)
-                let print = try Sidecar.fingerprint(of: url)
+                let print = Sidecar.fingerprint(of: photo.data)
                 var state = EditDocumentState()
                 state.dynamicRange = photo.isHDR ? .hdr : .sdr
                 state.source = SourceInfo(fingerprint: print, width: Int(photo.size.width), height: Int(photo.size.height))
@@ -123,9 +128,11 @@ final class Editor {
                 let found = sidecar.load()
                 // Draw the preview image now, so the window does not stall when it first appears.
                 if case .edits(let saved) = found { _ = photo.proxy(for: saved) } else { _ = photo.proxy(for: state) }
-                return (photo, state, sidecar, found)
+                return (photo, state, sidecar, found, photo.hasLocation)
             }.value
             (self.photo, self.untouched, self.sidecar, state) = (photo, untouched, sidecar, untouched)
+            (self.hasLocation, bookmark) = (hasLocation, try? url.bookmarkData(options: .minimalBookmark))
+            Self.open.add(self)
 
             switch found {
             case .nothing: break
@@ -241,6 +248,7 @@ final class Editor {
     }
 
     private func save() {
+        followPhoto()
         sidecar?.save(state) { [weak self] in
             Task { @MainActor in
                 guard let self, let url = self.url else { return }
@@ -250,29 +258,62 @@ final class Editor {
         }
     }
 
-    // MARK: Export (basic; Phase 8 adds the full sheet)
+    // MARK: Moved photos
 
-    func export(to target: URL) async {
-        guard let photo, let url, !isExporting else { return }
+    /// If the photo is no longer where it was, finds it again. Its edits follow.
+    func followPhoto() {
+        guard let url, let sidecar, let bookmark, !FileManager.default.fileExists(atPath: url.path) else { return }
+        var isStale = false, place = FileManager.URLRelationship.other
+        guard let new = try? URL(resolvingBookmarkData: bookmark, options: [.withoutUI, .withoutMounting], bookmarkDataIsStale: &isStale).standardizedFileURL,
+              FileManager.default.fileExists(atPath: new.path) else { return }
+        // In the Trash it counts as deleted: edits go to Application Support.
+        try? FileManager.default.getRelationship(&place, of: .trashDirectory, in: [], toItemAt: new)
+        guard place != .contains else { return }
+        self.sidecar = sidecar.moved(to: new)
+        self.url = new
+        self.bookmark = try? new.bookmarkData(options: .minimalBookmark)
+    }
+
+    // MARK: Export
+
+    /// Every export still being written, in all windows. Quitting waits for them.
+    private(set) static var exports: [UUID: Task<Void, any Error>] = [:]
+    /// Originals of open photos, which an export must not replace.
+    private static let open = NSHashTable<Editor>.weakObjects()
+
+    /// Exports the edits as they are now. Later changes do not get in.
+    func export(to target: URL, _ settings: ExportSettings = ExportSettings()) async {
+        guard let photo, !isExporting else { return }
+        Self.open.allObjects.forEach { $0.followPhoto() }
         isExporting = true
-        defer {
-            isExporting = false
-            canvas?.needsDisplay = true // drawing frees the full-size images the export needed
+        let state = state, originals = Self.open.allObjects.compactMap(\.url), earlier = Array(Self.exports.values), id = UUID()
+        let task = Task.detached(priority: .userInitiated) {
+            // One at a time, because each needs a lot of memory.
+            for export in earlier { _ = await export.result }
+            try Task.checkCancellation()
+            // Without this, exporting right after opening would miss the subject.
+            if state.localEdits.contains(where: \.mask.needsSubject) { _ = await photo.subject.find(in: photo) }
+            if state.lensBlur.isActive, state.lensBlur.mode == .auto {
+                _ = await photo.depth.find(in: photo)
+                _ = await photo.subject.find(in: photo)
+            }
+            try Renderer.shared.write(photo, state, settings, to: target, protecting: originals)
         }
-        let state = state
-        do {
-            try await Task.detached(priority: .userInitiated) {
-                // Without this, exporting right after opening would miss the subject.
-                if state.localEdits.contains(where: \.mask.needsSubject) { _ = await photo.subject.find(in: photo) }
-                if state.lensBlur.isActive, state.lensBlur.mode == .auto {
-                    _ = await photo.depth.find(in: photo)
-                    _ = await photo.subject.find(in: photo)
-                }
-                try Renderer.shared.exportJPEG(photo, state, to: target, original: url)
-            }.value
-        } catch {
-            notice = Notice(title: "Unable to export the photo.", text: error is ExportError
-                            ? "The original photo can’t be replaced. Choose a different name." : error.localizedDescription)
+        (exportTask, Self.exports[id]) = (task, task)
+        let result = await task.result
+        Self.exports[id] = nil
+        canvas?.needsDisplay = true // drawing frees the full-size images the export needed
+        guard exportTask == task else { return } // cancelled
+        (exportTask, isExporting) = (nil, false)
+        switch result {
+        case .success: showsExport = false
+        case .failure(let error): notice = Notice(title: "Unable to export the photo.", text: ExportError.text(error, target: target))
         }
+    }
+
+    /// Closes the sheet at once. Core Image cannot stop halfway, so the result is thrown away when it is ready.
+    func cancelExport() {
+        exportTask?.cancel()
+        (exportTask, isExporting, showsExport) = (nil, false, false)
     }
 }

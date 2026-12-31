@@ -146,7 +146,7 @@ struct EditingTests {
         editor.showsMask = true
         let target = editor.url!.deletingLastPathComponent().appending(path: "out.jpg"), plain = editor.url!.deletingLastPathComponent().appending(path: "plain.jpg")
         await editor.export(to: target)
-        try Renderer.shared.exportJPEG(photo, .init(), to: plain)
+        try Renderer.shared.write(photo, .init(), .init(), to: plain)
         #expect(try Data(contentsOf: target) == Data(contentsOf: plain))
     }
 

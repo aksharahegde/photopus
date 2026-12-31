@@ -19,18 +19,25 @@ struct Sidecar: Sendable {
     private static let queue = DispatchQueue(label: "Photopus.sidecar", qos: .utility)
 
     let fingerprint: String
+    let photo: URL
     let beside: URL
     let fallback: URL
 
     init(photo: URL, fingerprint: String, fallbackFolder: URL = Self.fallbackFolder) {
-        self.fingerprint = fingerprint
+        (self.fingerprint, self.photo) = (fingerprint, photo)
         beside = photo.appendingPathExtension("photopus")
         fallback = fallbackFolder.appending(path: fingerprint + ".photopus")
     }
 
-    static func fingerprint(of photo: URL) throws -> String {
-        let data = try Data(contentsOf: photo, options: .mappedIfSafe)
-        return SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
+    static func fingerprint(of photo: Data) -> String { SHA256.hash(data: photo).map { String(format: "%02x", $0) }.joined() }
+
+    /// For a photo that is now somewhere else. Takes the edits along if they were left behind.
+    func moved(to photo: URL) -> Sidecar {
+        Self.waitForSaves()
+        let new = Sidecar(photo: photo, fingerprint: fingerprint, fallbackFolder: fallback.deletingLastPathComponent())
+        // Fails when the edits were moved too, which is fine.
+        try? FileManager.default.moveItem(at: beside, to: new.beside)
+        return new
     }
 
     /// The newest of the two possible files.
@@ -59,6 +66,8 @@ struct Sidecar: Sendable {
                 encoder.outputFormatting = .sortedKeys
                 let data = try encoder.encode(state)
                 do {
+                    // No edits beside a photo that is gone.
+                    guard FileManager.default.fileExists(atPath: photo.path) else { throw CocoaError(.fileNoSuchFile) }
                     try data.write(to: beside, options: .atomic)
                 } catch {
                     try FileManager.default.createDirectory(at: fallback.deletingLastPathComponent(), withIntermediateDirectories: true)

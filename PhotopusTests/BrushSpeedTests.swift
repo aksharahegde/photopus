@@ -76,7 +76,8 @@ struct BrushSpeedTests {
             return stroke
         }))])
         s.source = SourceInfo(fingerprint: "x", width: 1, height: 1)
-        let sidecar = Sidecar(photo: Fixtures.folder.appending(path: "many.jpg"), fingerprint: "x", fallbackFolder: Fixtures.folder)
+        let photo = Fixtures.folder.appending(path: "many.jpg"), sidecar = Sidecar(photo: photo, fingerprint: "x", fallbackFolder: Fixtures.folder)
+        try Data().write(to: photo) // edits go beside a photo only while it is there
         sidecar.save(s)
         var t = ContinuousClock.now
         Sidecar.waitForSaves()

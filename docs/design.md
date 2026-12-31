@@ -454,7 +454,9 @@ A standard sheet on the window, about 420 pt wide, with a grouped form.
 - A line of `.secondary` text shows the final pixel size.
 - **Cancel** and **Export…** are at the bottom right. Export is the default button, and the ellipsis is there because a save panel follows.
 - The suggested file name is "IMG_2041 Edited".
-- Exports longer than one second show a progress bar with Cancel in the same sheet.
+- Exports longer than one second show a moving bar without a percentage, with Cancel in the same sheet.
+- A failed export shows its message on the sheet, which stays open for another try.
+- Large is 4,096 px on the longest edge and Medium 2,048. Photos are never enlarged.
 - Success closes the sheet with no message. Remember the last settings.
 
 ### 11.2 Welcome screen
