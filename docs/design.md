@@ -248,6 +248,10 @@ Double-click works on the system slider on macOS 27. [Measured]
 
 Photos also has a checkmark that turns a section off temporarily. We leave it out, because it would need a new on/off value for each section in the saved file.
 
+### 9.2a Auto Amount (Adjust tab, above Edits)
+
+Right after Auto, an "Auto" section with one slider, **Amount**, 0–100%, sits at the top of the Adjust tab. The percentage is on the right in secondary text. Dragging blends between the photo before Auto and Auto's whole result. Each change is its own undo step ("Auto Amount"), so Undo goes back to the whole of Auto. The section goes as soon as anything else changes. VoiceOver reads "Auto Amount" with the percentage and steps by 10%.
+
 ### 9.3 Edit list (Adjust tab)
 
 | Property | Spec |

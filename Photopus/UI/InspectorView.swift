@@ -87,6 +87,9 @@ struct InspectorView: View {
     private var form: some View {
         let selected = editor.selectedID
         return Form {
+            if let amount = editor.autoAmount {
+                Section("Auto") { AutoAmountSlider(amount: amount, editor: editor) }
+            }
             Section(isExpanded: $edits) {
                 EditList(editor: editor)
             } header: {
@@ -255,5 +258,41 @@ extension LayerAdjustment {
             if let path = part as? WritableKeyPath<LayerAdjustment, Double> { self[keyPath: path] = 0 }
             if let path = part as? WritableKeyPath<LayerAdjustment, ToneGrade> { self[keyPath: path] = ToneGrade() }
         }
+    }
+}
+
+/// How much of the latest Auto applies. Only there until something else changes.
+private struct AutoAmountSlider: View {
+    let amount: Double
+    let editor: Editor
+
+    var body: some View {
+        VStack(spacing: 2) {
+            HStack {
+                Text("Amount")
+                Spacer()
+                Text(amount, format: .percent.precision(.fractionLength(0))).monospacedDigit().foregroundStyle(.secondary)
+            }
+            .font(.callout)
+            Slider(value: .init(get: { amount }, set: { editor.setAutoAmount($0, isDone: false) }), in: 0...1) {
+                Text("Auto Amount")
+            } onEditingChanged: { dragging in
+                if !dragging { editor.setAutoAmount(editor.autoAmount ?? amount, isDone: true) }
+            }
+            .labelsHidden()
+            .controlSize(.small)
+            // Arrow keys end no drag, so each press is its own step.
+            .onKeyPress(keys: [.leftArrow, .rightArrow, .upArrow, .downArrow]) { press in
+                let up = press.key == .rightArrow || press.key == .upArrow
+                editor.setAutoAmount(((amount + (press.modifiers.contains(.shift) ? 0.1 : 0.01) * (up ? 1 : -1)) * 100).rounded() / 100, isDone: true)
+                return .handled
+            }
+            .accessibilityValue(Text(amount, format: .percent.precision(.fractionLength(0))))
+            // Each step its own undo step, as no drag ends it.
+            .accessibilityAdjustableAction { direction in
+                editor.setAutoAmount(amount + (direction == .increment ? 0.1 : -0.1), isDone: true)
+            }
+        }
+        .help("How much of Auto's edit applies")
     }
 }

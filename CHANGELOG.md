@@ -7,6 +7,7 @@ What people using Photopus will notice. Before 1.0, anything may still change, b
 - Auto Crop, in the Crop tab: straightens a tilted horizon or wall and suggests a crop by the rules photographers use, such as the rule of thirds and room in front of a face. It keeps the whole photo when no crop is clearly better.
 - Auto also straightens a photo you have not cropped, but only when it is sure. It still never crops.
 - Auto measures the light inside your crop, and puts less warmth and tint on landscapes with people in them.
+- After Auto, an Amount slider at the top of the Adjust tab sets how strong its edit is, from none to all of it.
 - Auto lifts a face in shadow, such as one against a bright window or under a hat, with a soft Face edit you can move or delete. Faces in even light are left as they are, whatever the skin tone.
 - Auto knows the scene. It keeps snow bright and white, keeps night photos dark instead of bringing out noise, warms food a little, and fixes only the light of a scanned page.
 - Auto learns your taste. If you keep making its edits brighter or warmer, it starts doing that on similar photos. Turn it off or make it forget in the Image menu. What it learns stays on your Mac.
