@@ -572,7 +572,7 @@ Single-letter keys follow Photos where it has one. They are ignored while typing
 - Undo names the action: "Undo Exposure", "Undo Brush Stroke". [Apple]
 - Commands that need more input end with an ellipsis. [Apple]
 - Use menu symbols sparingly. In any group, give every item a symbol or none. macOS 27 hides them by default. [Apple]
-- No Settings window in v1. Nothing needs one.
+- **Settings (⌘,)** has one pane, **AI** (Phase 28): Provider (Off, Ollama, LM Studio, OpenAI, OpenRouter, Custom), URL, API Key, Model with a menu of the provider's models and a refresh button, and Test. A problem with the settings shows as the section's footer. A remote URL shows an orange note that scanned photos are sent to that host.
 
 **Tooltips** are one short sentence: "Adjust the overall lightness of the image." No full stop for bare names such as "Show Original".
 

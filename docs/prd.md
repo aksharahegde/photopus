@@ -145,7 +145,7 @@ The **Global** grade and every **local edit** use the same adjustment stack:
 * **Taste:** What a preset changed is left out of what Auto learns, because a look is not taste.
 * **Clicking Again:** Updates the edits Auto made earlier and leaves the user's own local edits alone.
 * **Speed:** Under half a second once the models are loaded.
-* **Privacy:** Everything runs on the Mac.
+* **Privacy:** Everything runs on the Mac, unless you connect a remote AI provider in Settings and scan a photo with it. Settings says so while a remote provider is set.
 
 ---
 

@@ -2,6 +2,10 @@
 
 What people using Photopus will notice. Before 1.0, anything may still change, but edits you have saved should keep opening.
 
+## Unreleased
+
+- Settings (⌘,), with an AI pane: connect Ollama, LM Studio, OpenAI, OpenRouter or any OpenAI-compatible vision model, and press Test to check it works. It is off until you choose one, and without one nothing leaves your Mac. Nothing uses it yet: Scan with AI comes next.
+
 ## 1.2 (1 January 2027)
 
 - Dehaze, in Detail: brings back the depth and colour that haze takes from distant hills, a city in smog or a misty shore. Negative adds haze. Auto sets it when the far part of a landscape is clearly hazier than the near part, and leaves fog that covers everything, pale sand and portraits alone. Edits that use Dehaze need this version or later.

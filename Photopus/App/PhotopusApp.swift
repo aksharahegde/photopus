@@ -22,6 +22,7 @@ struct PhotopusApp: App {
             ToolbarCommands()
             InspectorCommands()
         }
+        Settings { SettingsView() }
     }
 }
 

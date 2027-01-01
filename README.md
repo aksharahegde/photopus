@@ -81,6 +81,10 @@ In `~/Library/Application Support/Photopus/Edits`, one small JSON file per photo
 
 Edits do not sync between Macs. To use the result somewhere else, export the photo.
 
+## AI provider (optional)
+
+Photopus works fully without one. To scan photos with a vision model (coming in a later version), open **Photopus ▸ Settings ▸ AI**, choose Ollama, LM Studio, OpenAI, OpenRouter or any OpenAI-compatible URL, pick a vision model and press **Test**. With a local provider nothing leaves your Mac. With a remote one, the photos you scan are sent to it, and Settings says so. API keys are kept in the Keychain. Because Photopus is not signed by Apple, macOS may ask once after an update before Photopus can read a saved key.
+
 ## Known limits
 
 - One photo per window. There is no library, batch editing or copying of edits between photos.
