@@ -2,7 +2,7 @@
 
 What people using Photopus will notice. Before 1.0, anything may still change, but edits you have saved should keep opening.
 
-## Unreleased
+## 1.5 (2 January 2027)
 
 - Describe an Edit (Image ▸ Describe an Edit…, ⌘K): type what you want, such as "make the sky bluer and the trees greener" or "darken the background a lot", and Photopus makes the edits: sliders for the whole photo, and Sky, Plants, Background and other edits for the parts you name. It is one undo step, and everything it sets is an ordinary slider you can move after. It uses Apple Intelligence on your Mac, and only your words, never the photo.
 
