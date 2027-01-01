@@ -66,8 +66,8 @@ final class Photo: Sendable {
     let layersCache = Mutex<(LayersKey, BlurLayers)?>(nil)
 
     /// What has been found so far. A kept picture is outdated when more is known.
-    struct Known: Equatable { var subject, areas, depth: Bool }
-    var known: Known { Known(subject: subject.isFound, areas: areas.isFound, depth: depth.found != nil) }
+    struct Known: Equatable { var subject, areas, parts, depth: Bool }
+    var known: Known { Known(subject: subject.isFound, areas: areas.isFound, parts: areas.arePartsFound, depth: depth.found != nil) }
 
     enum RenderSize {
         /// Half the preview's size, for drags that would otherwise stutter.
@@ -218,7 +218,7 @@ final class Photo: Sendable {
         return decode(wanted, scale: 1)
     }
 
-    /// A mask stretched over `extent`. Nil when there is no subject, sky or water, it has not been found yet, or nothing is painted.
+    /// A mask stretched over `extent`. Nil when there is no subject, or none of that part of the scene, it has not been found yet, or nothing is painted.
     /// `isLive`: see `BrushMasks.image`.
     func mask(_ mask: Mask, in extent: CGRect, isLive: Bool = false) -> CIImage? {
         let isFull = max(extent.width, extent.height) > Self.proxyLongEdge
@@ -234,7 +234,7 @@ final class Photo: Sendable {
         case .subject, .background:
             guard let image = subject.image(for: self, fullSize: isFull) else { return nil }
             return mask == .background ? Kernels.invertMask(stretch(image)) : stretch(image)
-        case .sky, .water, .land: return areas.image(mask, for: self, fullSize: isFull).map(stretch)
+        case .sky, .water, .land, .plants, .buildings, .ground: return areas.image(mask, for: self, fullSize: isFull).map(stretch)
         }
     }
 

@@ -58,6 +58,9 @@ extension Mask {
         case .sky: "Sky"
         case .water: "Water"
         case .land: "Land"
+        case .plants: "Plants"
+        case .buildings: "Buildings"
+        case .ground: "Ground"
         case .brush: "Brush"
         case .linearGradient: "Linear Gradient"
         case .radialGradient: "Radial Gradient"
@@ -71,6 +74,9 @@ extension Mask {
         case .sky: "cloud.sun.fill"
         case .water: "water.waves"
         case .land: "mountain.2.fill"
+        case .plants: "leaf.fill"
+        case .buildings: "building.2.fill"
+        case .ground: "road.lanes"
         case .brush: "paintbrush.pointed.fill"
         case .linearGradient: "square.tophalf.filled"
         case .radialGradient: "circle.circle"
@@ -78,7 +84,8 @@ extension Mask {
     }
 
     var needsSubject: Bool { self == .subject || self == .background }
-    var needsAreas: Bool { self == .sky || self == .water || self == .land }
+    var needsAreas: Bool { [.sky, .water, .land, .plants, .buildings, .ground].contains(self) }
+    var needsParts: Bool { [.plants, .buildings, .ground].contains(self) }
     /// For "Finding the subject" and "No sky found".
     var wanted: String { needsSubject ? "subject" : title.lowercased() }
 
@@ -106,16 +113,26 @@ extension Editor {
     func search(for mask: Mask) -> Search {
         if mask.needsSubject { return subject }
         guard mask.needsAreas else { return .found }
-        return areas == .found && photo?.areas.share(mask) == 0 ? .missing : areas
+        if areas == .found && photo?.areas.share(mask) == 0 { return .missing }
+        return mask.needsParts && areas == .found ? parts : areas
     }
 
-    /// Only when an edit needs them, because most photos never do.
+    /// Only when an edit needs them, because most photos never do. The same for plants, buildings and ground.
     func findAreas() {
-        guard let photo, !isLookingForAreas, outline.edits.contains(where: \.mask.needsAreas) else { return }
-        isLookingForAreas = true
-        Task {
-            let isFound = await photo.areas.find(in: photo)
-            if self.photo === photo { areas = isFound ? .found : .missing }
+        guard let photo else { return }
+        if !isLookingForAreas, outline.edits.contains(where: \.mask.needsAreas) {
+            isLookingForAreas = true
+            Task {
+                let isFound = await photo.areas.find(in: photo)
+                if self.photo === photo { areas = isFound ? .found : .missing }
+            }
+        }
+        if !isLookingForParts, outline.edits.contains(where: \.mask.needsParts) {
+            isLookingForParts = true
+            Task {
+                let isFound = await photo.areas.findParts(in: photo)
+                if self.photo === photo { parts = isFound ? .found : .missing }
+            }
         }
     }
 

@@ -33,7 +33,7 @@ struct Outline: Equatable {
 private extension Mask {
     var kind: Mask {
         switch self {
-        case .subject, .background, .sky, .water, .land: self
+        case .subject, .background, .sky, .water, .land, .plants, .buildings, .ground: self
         case .brush: .newBrush
         case .linearGradient: .newLinear
         case .radialGradient: .newRadial

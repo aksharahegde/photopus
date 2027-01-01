@@ -3,30 +3,51 @@ import CoreML
 import Synchronization
 import Vision
 
-/// Finds a photo's sky and water once, and keeps their masks. Land is everything else.
+/// Finds a photo's sky, water, plants, buildings and ground once, and keeps their masks. Land is everything but sky and water.
 /// DETR finds *which* areas there are and roughly where. Vision's iterative segmenter, seeded with DETR's boxes, draws
-/// their edges, and the subject keeps its own edge. See docs/phases/phase-27.md.
+/// their edges, and the subject keeps its own edge. See docs/phases/phase-27.md and phase-30.md.
+///
+/// Areas are numbered 0 sky, 1 water, 2 the rest of the land, 3 plants, 4 buildings, 5 ground.
 final class AreaMasks: Sendable {
     private struct Found {
-        /// Sky, then water, as DETR sees them. Nil when there is none.
+        /// Each area as DETR sees it, by number. Nil when there is none, and always for the rest of the land.
         var small: [CIImage?]
         /// Vision's edge for each, at the preview size. Nil when Vision could not draw it: then DETR's label is refined.
-        var drawn: [CIImage?] = [nil, nil]
-        var preview: [CIImage?] = [nil, nil], full: [CIImage?] = [nil, nil]
-        /// How much of the photo is sky, water and land.
+        var drawn: [CIImage?] = AreaMasks.none
+        var preview = AreaMasks.none, full = AreaMasks.none
+        /// How much of the photo each area is. The rest of the land's share is all of land: everything but sky and water.
         var shares: [Double]
         var nature: Double
+        /// DETR's areas after islands, top row first, for drawing the parts later.
+        var areas: [Int], width: Int, height: Int
+        /// Plants, buildings and ground are drawn only when an edit first needs them: drawing them with sky and water
+        /// made every search, Auto's included, 0.2 to 0.7 s slower. See docs/phases/phase-30.md.
+        var arePartsDrawn: Bool
     }
 
     private let found = Mutex<Found?>(nil)
-    private let task = Mutex<Task<Bool, Never>?>(nil)
+    private let task = Mutex<Task<Bool, Never>?>(nil), partsTask = Mutex<Task<Bool, Never>?>(nil)
 
     var isFound: Bool { found.withLock { $0 != nil } }
+    var arePartsFound: Bool { found.withLock { $0?.arePartsDrawn == true } }
 
     /// Apple's Core ML version of DETR, from scripts/get-model.sh.
     private static let model = Mutex<MLModel?>(.bundled("DETRResnet50SemanticSegmentationF16P8"))
     /// The model's numbers for its 200 kinds of things. Water is river, sea and other water.
     private static let sky: Set<Int32> = [187], water: Set<Int32> = [148, 155, 178]
+    /// Tree, grass, flower and potted plant.
+    private static let plants: Set<Int32> = [184, 193, 119, 64]
+    /// House, building, roof, walls, door, windows, stairs, bridge and tent.
+    private static let buildings: Set<Int32> = [128, 197, 151, 171, 175, 176, 177, 199, 112, 180, 181, 161, 95, 166]
+    /// Sand, snow, dirt, gravel, rock, mountain, road, pavement, railroad, platform, playing field, floors and rug.
+    private static let ground: Set<Int32> = [154, 159, 194, 125, 198, 192, 149, 191, 147, 144, 145, 118, 190, 200]
+
+    static let none = [CIImage?](repeating: nil, count: 6)
+    /// The areas with masks of their own: all but the rest of the land.
+    static let drawable = [0, 1, 3, 4, 5], parts = [3, 4, 5]
+    static func area(of kind: Int32) -> Int {
+        sky.contains(kind) ? 0 : water.contains(kind) ? 1 : plants.contains(kind) ? 3 : buildings.contains(kind) ? 4 : ground.contains(kind) ? 5 : 2
+    }
 
     /// Sand, snow, trees, mountains, grass, dirt and rock.
     private static let nature: Set<Int32> = [154, 159, 184, 192, 193, 194, 198]
@@ -53,39 +74,80 @@ final class AreaMasks: Sendable {
         guard let result = Self.model.withLock({ $0?.look(at: guide) })?.multiArrayValue, result.dataType == .int32, result.shape.count == 2 else { return false }
         let height = result.shape[0].intValue, width = result.shape[1].intValue, row = result.strides[0].intValue, column = result.strides[1].intValue
         let kinds = result.withUnsafeBufferPointer(ofType: Int32.self) { kinds in (0..<width * height).map { kinds[$0 / width * row + $0 % width * column] } }
-        let raw = kinds.map { Self.sky.contains($0) ? 0 : Self.water.contains($0) ? 1 : 2 }
-        let areas = Self.withoutIslands(raw, width)
-        var drawn: [CIImage?] = [nil, nil]
-        for area in 0..<2 { drawn[area] = await Self.draw(area, areas, width, height, on: guide) }
-        set(raw, width, height, nature: Double(kinds.count(where: Self.nature.contains)) / Double(kinds.count), drawn: drawn)
+        let raw = kinds.map(Self.area(of:))
+        let areas = Self.areas(raw, width)
+        var drawn = Self.none
+        for area in [0, 1] { drawn[area] = await Self.draw(area, areas, width, height, on: guide) }
+        set(raw, width, height, nature: Double(kinds.count(where: Self.nature.contains)) / Double(kinds.count), drawn: drawn, arePartsDrawn: false)
         return true
     }
 
-    /// `raw` is 0 for sky, 1 for water and 2 for land, top row first. `drawn` is Vision's edge for each, at the preview size.
-    func set(_ raw: [Int], _ width: Int, _ height: Int, nature: Double = 0, drawn: [CIImage?] = [nil, nil]) {
-        let areas = Self.withoutIslands(raw, width)
-        let shares = (0..<3).map { area in Double(areas.count { $0 == area }) / Double(areas.count) }
-        let small = (0..<2).map { area -> CIImage? in
-            guard shares[area] > 0 else { return nil }
+    /// Plants, buildings and ground, with Vision's edges. False if the areas can't be found. Later calls wait for, or reuse, the first one.
+    func findParts(in photo: Photo) async -> Bool {
+        guard await find(in: photo) else { return false }
+        let task = partsTask.withLock { task in
+            if let task { return task }
+            let new = Task.detached(priority: .userInitiated) { await self.drawParts(photo) }
+            task = new
+            return new
+        }
+        return await task.value
+    }
+
+    private func drawParts(_ photo: Photo) async -> Bool {
+        guard let kept = found.withLock({ $0 }) else { return false }
+        guard !kept.arePartsDrawn else { return true }
+        let guide = photo.plain(fullSize: false)
+        var drawn = kept.drawn
+        for area in Self.parts where kept.small[area] != nil { drawn[area] = await Self.draw(area, kept.areas, kept.width, kept.height, on: guide) }
+        found.withLock { found in
+            guard var kept = found else { return }
+            (kept.drawn, kept.arePartsDrawn) = (drawn, true)
+            for area in Self.parts { (kept.preview[area], kept.full[area]) = (nil, nil) }
+            found = kept
+        }
+        return true
+    }
+
+    /// `raw` is each pixel's area by number, top row first. `drawn` is Vision's edge for each, at the preview size.
+    func set(_ raw: [Int], _ width: Int, _ height: Int, nature: Double = 0, drawn: [CIImage?] = AreaMasks.none, arePartsDrawn: Bool = true) {
+        let areas = Self.areas(raw, width)
+        var shares = (0..<6).map { area in Double(areas.count { $0 == area }) / Double(areas.count) }
+        shares[2] = 1 - shares[0] - shares[1]
+        let small = (0..<6).map { area -> CIImage? in
+            guard area != 2, shares[area] > 0 else { return nil }
             let values = areas.map { $0 == area ? Float(1) : 0 }
             return Renderer.shared.bake(CIImage(bitmapData: values.withUnsafeBytes { Data($0) }, bytesPerRow: width * 4, size: CGSize(width: width, height: height),
                                                 format: .Rf, colorSpace: nil), format: .r16Float)
         }
-        found.withLock { $0 = Found(small: small, drawn: (0..<2).map { shares[$0] > 0 ? drawn[$0] : nil }, shares: shares, nature: nature) }
+        found.withLock {
+            $0 = Found(small: small, drawn: (0..<6).map { small[$0] != nil ? drawn[$0] : nil }, shares: shares, nature: nature,
+                       areas: areas, width: width, height: height, arePartsDrawn: arePartsDrawn)
+        }
+    }
+
+    /// Islands joined in two passes. Sky and water come out exactly as they did before plants, buildings and ground had
+    /// areas of their own: a small house on the horizon, now its own patch, must not join the sky around it.
+    static func areas(_ raw: [Int], _ width: Int) -> [Int] {
+        let open = withoutIslands(raw.map { min($0, 2) }, width)
+        // Land keeps its part. A sky or water island that became land starts as the rest of the land.
+        let parts = zip(open, raw).map { open, raw in open == 2 ? max(raw, 2) : open }
+        return withoutIslands(parts, width, leaving: [0, 1])
     }
 
     /// Patches under 0.5% of the photo are mostly mistakes. They join the area that surrounds most of them.
-    static func withoutIslands(_ raw: [Int], _ width: Int) -> [Int] {
+    /// Areas in `leaving` are neither joined nor joined to.
+    static func withoutIslands(_ raw: [Int], _ width: Int, leaving: Set<Int> = []) -> [Int] {
         var areas = raw, isSeen = [Bool](repeating: false, count: raw.count)
-        for start in areas.indices where !isSeen[start] {
+        for start in areas.indices where !isSeen[start] && !leaving.contains(areas[start]) {
             let area = areas[start]
-            var patch = [start], around = [0, 0, 0], next = 0
+            var patch = [start], around = [Int](repeating: 0, count: 6), next = 0
             isSeen[start] = true
             while next < patch.count {
                 let i = patch[next], x = i % width
                 next += 1
                 for (isInside, n) in [(x > 0, i - 1), (x < width - 1, i + 1), (i >= width, i - width), (i < areas.count - width, i + width)] where isInside {
-                    if areas[n] != area { around[areas[n]] += 1 } else if !isSeen[n] { isSeen[n] = true; patch.append(n) }
+                    if areas[n] != area { if !leaving.contains(areas[n]) { around[areas[n]] += 1 } } else if !isSeen[n] { isSeen[n] = true; patch.append(n) }
                 }
             }
             if patch.count * 200 < areas.count, let most = around.max(), most > 0 { for i in patch { areas[i] = around.firstIndex(of: most)! } }
@@ -177,23 +239,31 @@ final class AreaMasks: Sendable {
         return isReady == true
     }
 
-    /// How much of the photo a Sky, Water or Land mask covers, 0...1.
+    /// How much of the photo an area's mask covers, 0...1.
     func share(_ mask: Mask) -> Double {
         guard let area = mask.area else { return 0 }
         return found.withLock { $0?.shares[area] ?? 0 }
     }
 
-    /// Nil when the photo has no such area, or they have not been found yet.
+    /// Nil when the photo has no such area, or they have not been found yet: for plants, buildings and ground, see `findParts`.
     func image(_ mask: Mask, for photo: Photo, fullSize: Bool) -> CIImage? {
-        guard let area = mask.area, share(mask) > 0 else { return nil }
-        let parts = (0..<2).map { refined($0, photo, fullSize) }
+        guard let area = mask.area, share(mask) > 0, area <= 2 || arePartsFound else { return nil }
+        // Sky and water are all land needs. A land part also needs the other parts.
+        let wanted = area <= 2 ? [0, 1] : Self.drawable
+        let parts = (0..<6).map { wanted.contains($0) ? refined($0, photo, fullSize) : nil }
+        // Land, with neither sky nor water, is the whole photo.
         guard let extent = parts.compactMap({ $0?.extent }).first else { return CIImage.white.cropped(to: photo.plain(fullSize: fullSize).extent) }
         let none = CIImage.black.cropped(to: extent)
         let subject = photo.subject.image(for: photo, fullSize: fullSize).map {
             $0.transformed(by: .init(scaleX: extent.width / $0.extent.width, y: extent.height / $0.extent.height)).cropped(to: extent)
         } ?? none
         let shares = (0..<2).map { Kernels.areaShare(parts[$0] ?? none, parts[1 - $0] ?? none, subject) }
-        return area < 2 ? shares[area] : Kernels.landMask(shares[0], shares[1])
+        if area < 2 { return shares[area] }
+        let land = Kernels.landMask(shares[0], shares[1])
+        guard area > 2 else { return land }
+        // Sky and water come first, so they stay exactly as they are. The parts share what is left of the land.
+        let others = [3, 4, 5].filter { $0 != area }.map { parts[$0] ?? none }
+        return Kernels.partShare(parts[area] ?? none, others[0], others[1], land, subject)
     }
 
     private func refined(_ area: Int, _ photo: Photo, _ fullSize: Bool) -> CIImage? {
@@ -217,7 +287,7 @@ final class AreaMasks: Sendable {
             .applyingFilter("CIColorClamp").cropped(to: extent)
     }
 
-    func releaseFull() { found.withLock { $0?.full = [nil, nil] } }
+    func releaseFull() { found.withLock { $0?.full = Self.none } }
 }
 
 private extension Mask {
@@ -226,6 +296,9 @@ private extension Mask {
         case .sky: 0
         case .water: 1
         case .land: 2
+        case .plants: 3
+        case .buildings: 4
+        case .ground: 5
         default: nil
         }
     }

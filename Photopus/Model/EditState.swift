@@ -3,9 +3,9 @@ import Foundation
 /// Everything that describes an edit. A plain value, so undo, saving and tests stay simple.
 struct EditDocumentState: Codable, Equatable, Sendable {
     static let currentSchemaVersion = 1
-    /// Files say 2 only if an edit uses Sky, Water or Land, 3 only if one uses Noise Reduction, and 4 only if one uses
-    /// Dehaze, so older versions still open all others, and refuse rather than drop what they can't show. See `Sidecar.save`.
-    static let newestSchemaVersion = 4
+    /// Files say 2 only if an edit uses Sky, Water or Land, 3 only if one uses Noise Reduction, 4 only if one uses
+    /// Dehaze, and 5 only if one uses Plants, Buildings or Ground, so older versions still open all others, and refuse rather than drop what they can't show. See `Sidecar.save`.
+    static let newestSchemaVersion = 5
 
     var schemaVersion = currentSchemaVersion
     var source: SourceInfo?
@@ -102,6 +102,8 @@ enum Mask: Codable, Equatable, Sendable {
     case water
     /// Everything that is neither. Only Auto makes these.
     case land
+    /// Parts of the land. See docs/phases/phase-30.md.
+    case plants, buildings, ground
     case brush(strokes: [BrushStroke])
     case linearGradient(start: CGPoint, end: CGPoint, feather: Double)
     case radialGradient(center: CGPoint, radii: CGSize, rotation: Double, feather: Double, inverted: Bool)
@@ -222,7 +224,7 @@ private extension LayerAdjustment {
 private extension Mask {
     var checked: Mask {
         switch self {
-        case .subject, .background, .sky, .water, .land: self
+        case .subject, .background, .sky, .water, .land, .plants, .buildings, .ground: self
         case .brush(let strokes):
             .brush(strokes: strokes.map {
                 BrushStroke(points: $0.points.map(\.checked), size: $0.size.limited(0...100), hardness: $0.hardness.limited(0...1), opacity: $0.opacity.limited(0...1), mode: $0.mode)
