@@ -10,7 +10,7 @@ Photopus is a native Mac app, free and open source. Make as many local edits as 
 
 <sub>Photo: Alaska Region U.S. Fish & Wildlife Service, public domain</sub>
 
-> **Status: 1.0.** **[Download the DMG](https://github.com/aksharahegde/photopus/releases/latest)**, or [build it yourself](#build-it).
+> **Status: 1.1.** **[Download the DMG](https://github.com/aksharahegde/photopus/releases/latest)**, or [build it yourself](#build-it).
 
 ## What it does
 
