@@ -16,6 +16,8 @@ final class Editor {
         var name: String, before, after: EditDocumentState
         /// Set on an Auto step: what Auto learns from while the step can be undone.
         var learningFrom: Taste.Base?
+        /// Set on an Auto Amount step: how much of the Auto before it applies.
+        var amount: Double?
     }
 
     private(set) var url: URL?
@@ -45,6 +47,7 @@ final class Editor {
     /// A slider or wheel is being dragged.
     private(set) var isDragging = false
     private(set) var undoSteps: [Step] = []
+    private var draggingAmount: Double?
     private(set) var redoSteps: [Step] = []
     var notice: Notice?
 
@@ -105,7 +108,10 @@ final class Editor {
     @ObservationIgnored private var pictureTask: Task<Void, Never>?
     @ObservationIgnored private var untouched = EditDocumentState()
     @ObservationIgnored private var beforeChange: EditDocumentState? {
-        didSet { if beforeChange == nil, isDragging { (isDragging, isAdjustingMask) = (false, false) } }
+        didSet {
+            if beforeChange == nil, isDragging { (isDragging, isAdjustingMask) = (false, false) }
+            if beforeChange == nil { draggingAmount = nil }
+        }
     }
     @ObservationIgnored private var lastCommit = ContinuousClock.now
     /// What Auto learns from. The real one for photos whose edits are saved in the real folder, so tests never touch it.
@@ -152,7 +158,7 @@ final class Editor {
                 return (photo, state, sidecar, found, photo.hasLocation)
             }.value
             // Another photo's steps would undo onto this one.
-            (areas, isLookingForAreas, undoSteps, redoSteps) = (.finding, false, [], [])
+            (areas, isLookingForAreas, undoSteps, redoSteps, draggingAmount) = (.finding, false, [], [], nil)
             (self.photo, self.untouched, self.sidecar, state) = (photo, untouched, sidecar, untouched)
             (self.hasLocation, bookmark) = (hasLocation, try? url.bookmarkData(options: .minimalBookmark))
             Self.open.add(self)
@@ -256,6 +262,28 @@ final class Editor {
 
     static let revertName = "Revert to Original"
     func revert() { change(Self.revertName) { $0 = untouched } }
+
+    static let autoName = "Auto", autoAmountName = "Auto Amount"
+
+    /// How much of the latest Auto applies, 0...1, while nothing else has changed since. Nil otherwise.
+    var autoAmount: Double? { autoStep == nil ? nil : draggingAmount ?? undoSteps.last?.amount ?? 1 }
+
+    private var autoStep: Step? {
+        guard let step = undoSteps.last(where: { $0.name != Self.autoAmountName }), step.name == Self.autoName else { return nil }
+        return step
+    }
+
+    /// Live while dragging; `isDone` makes it one undo step, so Undo goes back to the whole of Auto.
+    func setAutoAmount(_ amount: Double, isDone: Bool) {
+        // Not over another drag or stroke, whose live change the blend would throw away.
+        guard canEdit, painting == nil, beforeChange == nil || draggingAmount != nil, let auto = autoStep else { return }
+        let amount = amount.isNaN ? 1 : min(max(amount, 0), 1)
+        update { $0 = AutoEdit.blend(auto.before, auto.after, amount: amount) }
+        guard isDone else { draggingAmount = amount; return }
+        let count = undoSteps.count
+        commit(Self.autoAmountName)
+        if undoSteps.count > count { undoSteps[count].amount = amount }
+    }
 
     func undo() {
         guard painting == nil else { return } // the stroke is not a step yet

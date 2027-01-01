@@ -524,6 +524,19 @@ For Release timings add `-configuration Release ENABLE_TESTABILITY=YES ENABLE_HA
 
 ---
 
+## Phase 20: Auto Amount
+
+**Goal:** One slider after Auto sets how strongly its edit applies.
+
+**Detailed plan:** [phases/phase-20.md](phases/phase-20.md)
+
+- [x] A pure blend between the photo before Auto and Auto's result: sliders, local edits, effects. Straightening stays.
+- [x] Amount slider at the top of the Adjust tab while the last step is Auto; each change is an undo step.
+- [x] Taste learns from the amount you keep.
+- [ ] Checked by hand in the app.
+
+---
+
 ## Risks
 
 | Risk | Phase | Early sign | Fallback |

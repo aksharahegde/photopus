@@ -33,7 +33,7 @@ extension Editor {
         guard new != state else { return showNothingToDo() }
         // Measured against what Auto does by itself on a fresh photo, so taste doesn't count twice.
         let base = Taste.Base(facts: facts, auto: AutoEdit.plan(facts, for: EditDocumentState()).globalAdjustments, before: before, nudge: estimate, generation: taste.generation)
-        change("Auto", learningFrom: base) { $0 = new }
+        change(Self.autoName, learningFrom: base) { $0 = new }
         // So the whole result shows, without a mask or handles over it.
         (selection, showsOriginal) = (nil, false)
         findDepth()

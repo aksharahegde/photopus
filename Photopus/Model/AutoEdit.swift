@@ -217,6 +217,48 @@ enum AutoEdit {
         if a.temperature == 0, a.tint == 0, let white = white(f) { (a.temperature, a.tint) = (white.temperature, white.tint) }
     }
 
+    /// Part of an Auto, from docs/phases/phase-20.md: every slider and effect Auto moved goes `amount` of the way from
+    /// `before` to `full`. Auto's new local edits fade in by opacity. Straightening stays: it corrects rather than looks.
+    static func blend(_ before: EditDocumentState, _ full: EditDocumentState, amount: Double) -> EditDocumentState {
+        let k = amount.isNaN ? 1 : min(max(amount, 0), 1)
+        func mix(_ a: Double, _ b: Double) -> Double { a + k * (b - a) }
+        func mix(_ a: ToneGrade, _ b: ToneGrade) -> ToneGrade { ToneGrade(hue: b.isNeutral ? a.hue : b.hue, saturation: mix(a.saturation, b.saturation), luminance: mix(a.luminance, b.luminance)) }
+        func mix(_ a: LayerAdjustment, _ b: LayerAdjustment) -> LayerAdjustment {
+            var m = b
+            for p in [\LayerAdjustment.exposure, \.contrast, \.highlights, \.shadows, \.whites, \.blacks, \.temperature, \.tint,
+                      \.saturation, \.vibrance, \.clarity, \.sharpening] { m[keyPath: p] = mix(a[keyPath: p], b[keyPath: p]) }
+            (m.shadowGrade, m.midtoneGrade, m.highlightGrade) = (mix(a.shadowGrade, b.shadowGrade), mix(a.midtoneGrade, b.midtoneGrade), mix(a.highlightGrade, b.highlightGrade))
+            return m
+        }
+        var s = full
+        s.globalAdjustments = mix(before.globalAdjustments, full.globalAdjustments)
+        for i in s.localEdits.indices where s.localEdits[i].isAuto == true {
+            if let old = before.localEdits.first(where: { $0.id == s.localEdits[i].id }) {
+                // Auto rebuilds the edits it keeps, so your opacity and on/off come back from before.
+                s.localEdits[i].adjustments = mix(old.adjustments, s.localEdits[i].adjustments)
+                s.localEdits[i].opacity = mix(old.opacity, s.localEdits[i].opacity)
+                if k == 0 { s.localEdits[i].isEnabled = old.isEnabled }
+            } else {
+                s.localEdits[i].opacity *= k
+            }
+        }
+        // The ones this Auto removed fade back out.
+        if k < 1 {
+            for (i, old) in before.localEdits.enumerated() where old.isAuto == true && !s.localEdits.contains(where: { $0.id == old.id }) {
+                var edit = old
+                edit.opacity *= 1 - k
+                s.localEdits.insert(edit, at: min(i, s.localEdits.count))
+            }
+        }
+        if k == 0 {
+            (s.vignette, s.lensBlur) = (before.vignette, before.lensBlur)
+        } else {
+            if full.vignette.enabled { s.vignette.intensity = mix(before.vignette.enabled ? before.vignette.intensity : 0, full.vignette.intensity) }
+            if full.lensBlur.enabled { s.lensBlur.intensity = mix(before.lensBlur.enabled ? before.lensBlur.intensity : 0, full.lensBlur.intensity) }
+        }
+        return s
+    }
+
     /// A guess past 30 on either slider has mistaken the scene's colour for the light's on both.
     static func isLikely(_ guess: AutoFacts.White) -> Bool { abs(guess.temperature) <= 30 && abs(guess.tint) <= 30 }
 
