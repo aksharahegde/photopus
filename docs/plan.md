@@ -498,6 +498,19 @@ For Release timings add `-configuration Release ENABLE_TESTABILITY=YES ENABLE_HA
 
 ---
 
+## Phase 17: Auto knows the scene
+
+**Goal:** Snow stays bright, night stays dark, food gets warmer, and a page gets its light fixed and nothing else.
+
+**Detailed plan:** [phases/phase-17.md](phases/phase-17.md)
+
+- [x] Vision's on-device classifier, and measurements for night.
+- [x] Rules for snow, night, food, sunsets and documents.
+- [x] Public-domain photos of each scene behave as they should, and the 11 test photos are unchanged.
+- [ ] Photos of more scenes (concerts, fireworks, fog, underwater).
+
+---
+
 ## Risks
 
 | Risk | Phase | Early sign | Fallback |

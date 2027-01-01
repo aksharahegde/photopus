@@ -26,6 +26,8 @@ struct AutoFacts: Equatable, Sendable {
     /// Temperature and Tint that would make the light grey, one for each guess in `WhiteLook` that found an answer.
     var whites: [White] = []
     struct White: Equatable, Sendable { var temperature = 0.0, tint = 0.0 }
+    /// Vision's confidence, 0...1, for the labels in `AutoEdit.Scene.labels`.
+    var labels: [String: Double] = [:]
     /// The turn that makes the photo level, when two signals agree on it. See `AutoFrame.level`.
     var level: Double?
 }
@@ -35,7 +37,31 @@ enum AutoEdit {
     enum Kind { case portrait, subject, landscape, other }
     enum Sky { case blue, cloud, sunset, night }
 
+    /// Scenes with rules of their own, from docs/phases/phase-17.md.
+    enum Scene: CaseIterable {
+        case night, snow, food, sunset, document
+        static let labels: Set<String> = ["night_sky", "nightclub", "concert", "fireworks", "candle", "snow", "food", "tableware", "sunset_sunrise", "document", "screenshot"]
+    }
+
+    static func scenes(_ f: AutoFacts) -> Set<Scene> {
+        func sure(_ labels: String...) -> Bool { labels.contains { (f.labels[$0] ?? 0) >= 0.5 } }
+        var s = Set<Scene>()
+        // Vision rarely calls a floodlit street night, so also: a night sky, or deep shadows and a dark middle with lights in it.
+        // Not with a person, which is far more often a backlit portrait that needs its shadows opened, nor under a daylight sky.
+        // A daylight sky is also bright: the sky mask can take a floodlit tower at night for blue sky.
+        let daylight = f.sky > 0.04 && [.blue, .cloud].contains(sky(f)) && f.skyLight > 0
+        let measuredNight = (f.sky > 0.04 && sky(f) == .night) || (f.dark < -4 && f.middle < -1 && f.bright > 0 && !f.hasPerson && !daylight)
+        if sure("night_sky", "nightclub", "concert", "fireworks", "candle") || measuredNight { s.insert(.night) }
+        if sure("snow") { s.insert(.snow) }
+        if sure("food") || (f.labels["tableware"] ?? 0) >= 0.6 { s.insert(.food) }
+        if sure("sunset_sunrise") || (f.sky > 0.04 && sky(f) == .sunset) { s.insert(.sunset) }
+        if sure("document", "screenshot") { s.insert(.document) }
+        return s
+    }
+
     static func kind(_ f: AutoFacts) -> Kind {
+        // A page or a screen wants its light fixed, not a blurred background.
+        if scenes(f).contains(.document) { return .other }
         let hasSubject = f.subjects > 0 && f.subjectShare > 0.02, open = f.sky + f.water
         if hasSubject, f.hasPerson { return .portrait }
         // A boat on a lake is part of a landscape.
@@ -50,12 +76,23 @@ enum AutoEdit {
     /// The edits with Auto's added. Whatever the user already set or added stays as it is. What Auto added earlier is replaced.
     static func plan(_ f: AutoFacts, for state: EditDocumentState) -> EditDocumentState {
         var s = state
-        light(f, &s.globalAdjustments)
-        let edits = switch kind(f) {
+        let scenes = scenes(f), before = state.globalAdjustments
+        light(f, scenes, &s.globalAdjustments)
+        var edits = switch kind(f) {
         case .portrait: subject(f, isPortrait: true, &s)
         case .subject: subject(f, isPortrait: false, &s)
-        case .landscape: landscape(f, &s)
+        case .landscape: landscape(f, snow: scenes.contains(.snow), &s)
         case .other: [(Mask, LayerAdjustment)]()
+        }
+        if scenes.contains(.night) {
+            // Noise lives in the shadows, and clarity and opened shadows bring it out.
+            edits = edits.map { mask, a in var a = a; (a.clarity, a.shadows) = (0, min(a.shadows, 0)); return (mask, a) }
+            if before.clarity == 0 { s.globalAdjustments.clarity = 0 }
+        }
+        if scenes.contains(.food) {
+            // Food looks better warm, so a little on top of any white balance.
+            if before.temperature == 0, before.tint == 0 { s.globalAdjustments.temperature += 4 }
+            if before.vibrance == 0 { s.globalAdjustments.vibrance += 8 }
         }
         for (mask, adjustments) in edits {
             if let i = s.localEdits.firstIndex(where: { $0.mask == mask && $0.isAuto == true }) {
@@ -100,10 +137,11 @@ enum AutoEdit {
     }
 
     /// Cool sky and water against warm land. More colour rather than less light: a sky that only gets darker looks dull.
-    private static func landscape(_ f: AutoFacts, _ s: inout EditDocumentState) -> [(Mask, LayerAdjustment)] {
+    private static func landscape(_ f: AutoFacts, snow: Bool, _ s: inout EditDocumentState) -> [(Mask, LayerAdjustment)] {
         let hasSky = f.sky > 0.04, hasWater = f.water > 0.04, sky = sky(f), isSunset = hasSky && sky == .sunset
         // Land and the whole photo hold any people in it, and skin pushed towards orange or teal is the first thing people notice.
-        let skin = f.hasPerson ? 0.5 : 1, warm = ToneGrade(hue: 0.11, saturation: 0.1 * skin), cool = ToneGrade(hue: 0.53, saturation: 0.1 * skin)
+        // Snow turns yellow with any warmth, so it gets none.
+        let skin = f.hasPerson ? 0.5 : 1, warm = ToneGrade(hue: 0.11, saturation: snow ? 0 : 0.1 * skin), cool = ToneGrade(hue: 0.53, saturation: 0.1 * skin)
         var edits: [(Mask, LayerAdjustment)] = []
         if hasSky {
             switch sky {
@@ -116,7 +154,7 @@ enum AutoEdit {
         if hasWater { edits.append((.water, LayerAdjustment(contrast: 14, vibrance: 22, shadowGrade: isSunset ? ToneGrade() : ToneGrade(hue: 0.53, saturation: 0.1), clarity: 14))) }
         if hasSky || hasWater {
             if 1 - f.sky - f.water > 0.04 {
-                edits.append((.land, LayerAdjustment(exposure: 0.1, contrast: 6, shadows: 18, temperature: 6 * skin, vibrance: 20, highlightGrade: warm, clarity: 14)))
+                edits.append((.land, LayerAdjustment(exposure: 0.1, contrast: 6, shadows: 18, temperature: snow ? 0 : 6 * skin, vibrance: 20, highlightGrade: warm, clarity: 14)))
             }
         } else {
             // Only land, so two tones on the whole photo instead of areas.
@@ -128,24 +166,32 @@ enum AutoEdit {
         return edits
     }
 
-    /// Leaves a photo with normal light alone, and otherwise goes half the way.
-    private static func light(_ f: AutoFacts, _ a: inout LayerAdjustment) {
+    /// Leaves a photo with normal light alone, and otherwise goes half the way. Snow and pages are meant to be bright, and night dark.
+    private static func light(_ f: AutoFacts, _ scenes: Set<Scene>, _ a: inout LayerAdjustment) {
+        let night = scenes.contains(.night)
         if a.exposure == 0 {
-            if f.middle < -1 { a.exposure = limited((-1 - f.middle) / 2, 0...0.7) }
-            if f.middle > 1.2 { a.exposure = limited((1.2 - f.middle) / 2, -0.5...0) * darkening(f) }
+            if scenes.contains(.snow), !night {
+                // A camera makes snow grey. Photographers add +0.7 to +2 stops.
+                if f.middle < 1 { a.exposure = limited((1 - f.middle) / 2, 0...0.7) }
+            } else {
+                if f.middle < -1 { a.exposure = limited((-1 - f.middle) / 2, 0...(night ? 0.2 : 0.7)) }
+                // A page is meant to be white.
+                if f.middle > 1.2, !scenes.contains(.document) { a.exposure = limited((1.2 - f.middle) / 2, -0.5...0) * darkening(f) }
+            }
         }
-        if a.highlights == 0, f.bright > 1.6 { a.highlights = -15 * darkening(f) }
-        if a.shadows == 0, f.dark < -3.2 { a.shadows = 12 }
+        if a.highlights == 0, f.bright > 1.6, !scenes.contains(.document) { a.highlights = -15 * darkening(f) }
+        if a.shadows == 0, f.dark < -3.2, !night { a.shadows = 12 }
+        // At night the two guesses rarely agree, so the colour of the lights stays; a lamp-lit room still loses its cast.
         if a.temperature == 0, a.tint == 0, let white = white(f) { (a.temperature, a.tint) = (white.temperature, white.tint) }
     }
+
+    /// A guess past 30 on either slider has mistaken the scene's colour for the light's on both.
+    static func isLikely(_ guess: AutoFacts.White) -> Bool { abs(guess.temperature) <= 30 && abs(guess.tint) <= 30 }
 
     /// The white balance Auto sets: only where both guesses in `WhiteLook` agree, and three quarters of the smaller.
     /// On the test photos a guess past 30 was the scene's own colour (leaves, a blue boat, a lake), not the light's,
     /// so a big guess means "don't know", and doing nothing is the safe answer. A sunset is never cooled or tinted: its colour is the point.
     // ponytail: two hand-made guesses and a band; a learned estimator (FFCC) would act on more photos.
-    /// A guess past 30 on either slider has mistaken the scene's colour for the light's on both.
-    static func isLikely(_ guess: AutoFacts.White) -> Bool { abs(guess.temperature) <= 30 && abs(guess.tint) <= 30 }
-
     static func white(_ f: AutoFacts) -> AutoFacts.White? {
         guard f.whites.count == 2, f.whites.allSatisfy(isLikely) else { return nil }
         func agreed(_ a: Double, _ b: Double, smallest: Double, largest: Double) -> Double {
@@ -155,7 +201,7 @@ enum AutoEdit {
         }
         var t = agreed(f.whites[0].temperature, f.whites[1].temperature, smallest: 3, largest: 15)
         var n = agreed(f.whites[0].tint, f.whites[1].tint, smallest: 6, largest: 10)
-        if f.sky > 0.04, sky(f) == .sunset { (t, n) = (max(t, 0), 0) }
+        if scenes(f).contains(.sunset) { (t, n) = (max(t, 0), 0) }
         return t == 0 && n == 0 ? nil : AutoFacts.White(temperature: (t * 10).rounded() / 10, tint: (n * 10).rounded() / 10)
     }
 

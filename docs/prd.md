@@ -120,6 +120,12 @@ The **Global** grade and every **local edit** use the same adjustment stack:
 
 * **One click:** Look at the photo, then make the edits it needs. The result is ordinary edits in the same edit state, so everything shows in the inspector and can be changed.
 * **How it chooses:** Fixed rules work from measurements of the photo: brightness, faces, subject, depth, sky and water. No AI model chooses a value, so the same photo always gets the same edits, given the same history of your edits (see Your taste). Light and color are measured inside the crop, because that is what shows.
+* **Scenes:** Vision's on-device classifier and Auto's own measurements recognise five scenes:
+  * **Snow** stays bright: it's never darkened, grey snow goes half the way to +1 EV, and it gets no warm tone.
+  * **Night** stays dark: at most +0.2 EV, no opened shadows and no clarity, which bring out noise.
+  * **Food** gets +4 temperature and +8 vibrance.
+  * **A sunset** is never cooled.
+  * **A document or screenshot** gets its light and white balance fixed and nothing else.
 * **White balance:** Temperature and Tint, only for a clear cast. Two estimates of the light's colour (gray edge, and the nearly grey pixels), leaving out sky, water and faces, must agree, and each must be within ±30. Auto then sets three quarters of the smaller, at most ±15 temperature and ±10 tint. A sunset is never cooled or tinted, and a Temperature or Tint the user set stays.
 * **What it may change:** Light and color for the whole photo; separate edits for subject and background, or for sky, water and land; lens blur; a vignette; and a straightening, when two signals agree that the horizon or the walls are tilted by 0.3° to 8° and the photo has not been cropped or turned. It never crops, and never changes black & white or the HDR setting. Cropping is the Crop tab's Auto (section 3.4).
 * **Your taste:** After Auto, the difference between the whole-photo sliders you keep and Auto's own is remembered for that photo, with the measurements Auto used (not the photo). The next Auto nudges the sliders nobody has set by the average of the most similar photos of the same kind: one photo moves it a third of the way, and five agreeing photos most of it. At most ±0.5 exposure, ±10 temperature and tint, ±15 for the rest. Undoing Auto takes back what it learned from that photo. Image ▸ Auto Learns From My Edits turns it off, and Forget What Auto Learned deletes it. The same photo with the same history always gets the same edits.
