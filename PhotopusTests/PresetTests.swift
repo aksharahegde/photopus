@@ -21,7 +21,7 @@ struct PresetTests {
             if let style = preset.monochrome { #expect(s.monochrome.shown == style) }
         }
         let teal = Preset.named("Teal & Orange")!.apply(to: EditDocumentState()).globalAdjustments
-        #expect(teal.shadowGrade == ToneGrade(hue: 0.53, saturation: 0.18) && teal.contrast == 20)
+        #expect(teal.shadowGrade == ToneGrade(hue: 0.53, saturation: 0.30) && teal.contrast == 20)
     }
 
     /// Your edits stay: a preset adds to them, within each slider's range, and never replaces a wheel you set.

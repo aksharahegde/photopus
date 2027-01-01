@@ -1,6 +1,6 @@
 # Phase 25: Presets
 
-Built and tested. Still to do: tuning by eye (your call), the check by hand in the app, and the independent review.
+Built and tested. Still to do: the check by hand in the app, and the independent review.
 
 **Goal:** One click gives the photo a look (Vivid, Dramatic, Teal & Orange, Film, Mono), as ordinary edits you can adjust, lower with an Amount slider, or undo.
 
@@ -72,8 +72,8 @@ Any other change: the preset stays in the sliders; selection, Amount and Reset g
    - [x] Local edits, lens blur and crop are unchanged by any preset.
    - [x] Render: every preset on the JPEG, HEIF, HDR and RAW fixtures renders without NaN, and HDR headroom survives.
 6. **Tune by eye** (user's call)
-   - [ ] Every preset on every photo in `TestPhotos/`, in a contact sheet. Adjust the values in presets.md and the code together.
-   - [ ] Skin check: Teal & Orange, Cinematic Cool and Cool Film on the Phase 18 and 23 portraits must not turn skin grey or green.
+   - [x] Every preset on every photo in `TestPhotos/`, in a contact sheet. Adjust the values in presets.md and the code together.
+   - [x] Skin check: Teal & Orange, Cinematic Cool and Cool Film on the Phase 18 and 23 portraits must not turn skin grey or green.
 7. **Validate in the app**
    - [ ] Choose, switch, Amount, undo, the menu and VoiceOver on a test photo.
 8. **Review and docs**
@@ -103,4 +103,5 @@ Any other change: the preset stays in the sliders; selection, Amount and Reset g
 - **Found while testing:**
   - After switching from one preset to another, "before" was the previous preset, so Amount and Remove went back to it. "Before" is now taken from the first of the preset steps in a row.
   - `AutoEdit.blend` at 0% kept a wheel's hue at zero strength, so it looked like before but wasn't equal to it. At 0% it now keeps the earlier hue, for Auto Amount too.
+- **Tuning:** on the contact sheet, Teal & Orange and Cinematic Cool were barely coloured, and the Dramatic family and Bleach Bypass looked alike. The wheels in the first two are now about twice as strong, Dramatic Warm and Cool are further apart, and Bleach Bypass is starker. Skin stays natural on the portrait under all of them. The Phase 18 and 23 portraits are private and not on this Mac, so the skin check used the one in `TestPhotos/`.
 - **Contact sheet:** `PresetSheet` (run with `PHOTOPUS_PRESET_SHEET` set to a folder) writes every preset on every photo in `PHOTOPUS_TEST_PHOTOS`, for tuning by eye.

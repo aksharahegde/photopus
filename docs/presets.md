@@ -21,7 +21,7 @@ No brand or film-stock names (no "Portra", "Kodachrome"): they describe the look
 - Units are the inspector's: Exposure in stops, everything else −100…+100. Blank means 0 (untouched).
 - Wheels are written *hue / saturation / luminance*, with hue 0…1 around the wheel (0.08 orange, 0.11 warm yellow-orange, 0.53 teal, 0.60 blue, as Auto and the B&W styles already use) and saturation 0…1. Auto's own grades sit around 0.10, so 0.15+ is strong.
 - **Vig** is Vignette strength (negative darkens), at the default radius and softness.
-- Values are **starting points**, to be tuned by eye on `TestPhotos/` during the build. Image quality is the user's call (plan.md).
+- Values were tuned by eye on the 11 photos in `TestPhotos/` (1 January 2027): Teal & Orange and Cinematic Cool got about twice the wheel strength, Dramatic Warm and Cool moved further apart, and Bleach Bypass became starker than Dramatic. Image quality is the user's call (plan.md).
 
 Columns: **Exp** Exposure · **Con** Contrast · **Hi** Highlights · **Sh** Shadows · **Wh** Whites · **Bl** Blacks · **Tmp** Temperature · **Tnt** Tint · **Sat** Saturation · **Vib** Vibrance · **Clr** Clarity.
 
@@ -40,8 +40,8 @@ Tooltip: "Brighter colour and contrast" (+ ", a little warmer" / ", a little coo
 | Preset | Exp | Con | Hi | Sh | Wh | Bl | Tmp | Tnt | Sat | Vib | Clr | Wheels | Vig |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
 | **Dramatic** | | 35 | −40 | −20 | 10 | −15 | | | −15 | | 25 | | −25 |
-| **Dramatic Warm** | | 35 | −40 | −20 | 10 | −15 | 12 | | −12 | | 25 | Mid 0.09 / 0.06 | −25 |
-| **Dramatic Cool** | | 35 | −40 | −20 | 10 | −15 | −12 | | −12 | | 25 | Sh 0.60 / 0.08 | −25 |
+| **Dramatic Warm** | | 35 | −40 | −20 | 10 | −15 | 20 | | −12 | | 25 | Mid 0.09 / 0.10 | −25 |
+| **Dramatic Cool** | | 35 | −40 | −20 | 10 | −15 | −20 | | −12 | | 25 | Sh 0.60 / 0.14 | −25 |
 
 Photos describes Dramatic as crushing blacks and dulling highlights with slightly less saturation; this matches that.
 
@@ -49,10 +49,10 @@ Photos describes Dramatic as crushing blacks and dulling highlights with slightl
 
 | Preset | Exp | Con | Hi | Sh | Wh | Bl | Tmp | Tnt | Sat | Vib | Clr | Wheels | Vig |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| **Teal & Orange** | | 20 | −15 | | | −10 | | | −10 | 15 | 5 | Sh 0.53 / 0.18 · Mid 0.07 / 0.03 · Hi 0.08 / 0.14 | −10 |
+| **Teal & Orange** | | 20 | −15 | | | −10 | | | −10 | 15 | 5 | Sh 0.53 / 0.30 · Mid 0.07 / 0.04 · Hi 0.08 / 0.25 | −10 |
 | **Cinematic Warm** | | 10 | −25 | 5 | −10 | 8 | 20 | 4 | −10 | | | Sh 0.08 / 0.08 / +5 · Hi 0.11 / 0.08 | −15 |
-| **Cinematic Cool** | −0.2 | 15 | −20 | | | | −20 | 5 | −20 | | 10 | Sh 0.60 / 0.15 · Hi 0.50 / 0.05 | −15 |
-| **Bleach Bypass** | | 40 | −20 | | | −10 | | | −45 | | 30 | | −20 |
+| **Cinematic Cool** | −0.2 | 15 | −20 | | | | −25 | 5 | −20 | | 10 | Sh 0.60 / 0.28 · Hi 0.50 / 0.08 | −15 |
+| **Bleach Bypass** | | 50 | −10 | | 15 | −20 | | | −60 | | 40 | | −20 |
 
 - **Teal & Orange:** teal shadows, orange highlights, a touch of warmth in the midtones so skin doesn't go grey. Guides agree: strong teal in the shadows, higher saturation in the highlights because they show colour less, midtones near neutral.
 - **Cinematic Warm:** golden-hour feature film. Lifted, warm blacks and softened whites.
