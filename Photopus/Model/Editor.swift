@@ -12,7 +12,11 @@ final class Editor {
     }
 
     /// One finished change. Plain snapshots: the state is small, and nothing can fall out of step.
-    struct Step { var name: String, before, after: EditDocumentState }
+    struct Step {
+        var name: String, before, after: EditDocumentState
+        /// Set on an Auto step: what Auto learns from while the step can be undone.
+        var learningFrom: Taste.Base?
+    }
 
     private(set) var url: URL?
     private(set) var photo: Photo?
@@ -104,6 +108,8 @@ final class Editor {
         didSet { if beforeChange == nil, isDragging { (isDragging, isAdjustingMask) = (false, false) } }
     }
     @ObservationIgnored private var lastCommit = ContinuousClock.now
+    /// What Auto learns from. The real one for photos whose edits are saved in the real folder, so tests never touch it.
+    @ObservationIgnored var taste = Taste.Memory(file: nil)
 
     var canEdit: Bool { photo != nil && !isLoading && !isLocked }
     var isEdited: Bool { photo != nil && outline.isEdited }
@@ -145,7 +151,8 @@ final class Editor {
                 if case .edits(let saved) = found { _ = photo.proxy(for: saved) } else { _ = photo.proxy(for: state) }
                 return (photo, state, sidecar, found, photo.hasLocation)
             }.value
-            (areas, isLookingForAreas) = (.finding, false)
+            // Another photo's steps would undo onto this one.
+            (areas, isLookingForAreas, undoSteps, redoSteps) = (.finding, false, [], [])
             (self.photo, self.untouched, self.sidecar, state) = (photo, untouched, sidecar, untouched)
             (self.hasLocation, bookmark) = (hasLocation, try? url.bookmarkData(options: .minimalBookmark))
             Self.open.add(self)
@@ -169,6 +176,7 @@ final class Editor {
             }
             NSDocumentController.shared.noteNewRecentDocumentURL(url)
             keepsPicture = editsFolder == Sidecar.folder
+            if keepsPicture { taste = .shared }
             keepPicture()
             Task { subject = await photo.subject.find(in: photo) ? .found : .missing }
             findDepth()
@@ -206,20 +214,20 @@ final class Editor {
     func showMaskWhileDragging() { if canEdit { isAdjustingMask = true } }
 
     /// Ends a drag as one undo step.
-    func commit(_ name: String) {
+    func commit(_ name: String, learningFrom base: Taste.Base? = nil) {
         guard let before = beforeChange else { return }
         beforeChange = nil
         guard before != state else { return }
-        undoSteps.append(Step(name: name, before: before, after: state))
+        undoSteps.append(Step(name: name, before: before, after: state, learningFrom: base))
         redoSteps = []
         lastCommit = .now
         save()
     }
 
-    func change(_ name: String, _ body: (inout EditDocumentState) -> Void) {
+    func change(_ name: String, learningFrom base: Taste.Base? = nil, _ body: (inout EditDocumentState) -> Void) {
         commit(name)
         update(body)
-        commit(name)
+        commit(name, learningFrom: base)
     }
 
     /// The first click of a double-click already moved the slider and recorded a step.
@@ -246,7 +254,8 @@ final class Editor {
         save()
     }
 
-    func revert() { change("Revert to Original") { $0 = untouched } }
+    static let revertName = "Revert to Original"
+    func revert() { change(Self.revertName) { $0 = untouched } }
 
     func undo() {
         guard painting == nil else { return } // the stroke is not a step yet
@@ -278,7 +287,18 @@ final class Editor {
         }
     }
 
+    /// Keeps how far you are from the latest Auto that can still be undone. Undoing it, or going back to the original, takes back what was learned.
+    private func learn() {
+        guard let photoID = state.source?.fingerprint else { return }
+        guard let i = undoSteps.lastIndex(where: { $0.learningFrom != nil }), let base = undoSteps[i].learningFrom,
+              !undoSteps[i...].contains(where: { $0.name == Self.revertName }) else { return taste.forget(photo: photoID) }
+        // After Forget What Auto Learned, an Auto from before it doesn't count.
+        guard base.generation == taste.generation else { return }
+        taste.keep(Taste.Sample(photo: photoID, features: Taste.features(base.facts), offset: Taste.offset(kept: state.globalAdjustments, base: base)))
+    }
+
     private func save() {
+        learn()
         followPhoto()
         keepPicture()
         sidecar?.save(state) { [weak self] in

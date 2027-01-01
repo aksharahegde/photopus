@@ -485,6 +485,19 @@ For Release timings add `-configuration Release ENABLE_TESTABILITY=YES ENABLE_HA
 
 ---
 
+## Phase 16: Auto learns your taste
+
+**Goal:** When you keep changing Auto's edits the same way, Auto starts doing it on similar photos, on the Mac only.
+
+**Detailed plan:** [phases/phase-16.md](phases/phase-16.md)
+
+- [x] A sample per photo: how far your whole-photo sliders ended up from Auto's, kept while Auto can be undone.
+- [x] The next Auto nudges the sliders you haven't set, by the nearest similar photos, shrunk while few agree and limited.
+- [x] On by default, with Learn and Forget in the Image menu.
+- [ ] Used by people on their own photos for a few weeks.
+
+---
+
 ## Risks
 
 | Risk | Phase | Early sign | Fallback |
