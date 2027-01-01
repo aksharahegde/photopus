@@ -7,6 +7,9 @@ struct AutoFacts: Equatable, Sendable {
     var dark = -2.0, middle = 0.0, bright = 1.0
     /// How noisy the photo is at full size, as standard deviations in stops: in brightness, and in colour. See `AutoFacts.noise(in:)`.
     var noise = 0.0, colourNoise = 0.0
+    /// How much hazier the far land is than the near land, 0...1, in the dark channel over the airlight, without sky, water
+    /// and faces. And the airlight's brightness, linear. See `AutoFacts.haze(_:width:height:skip:depth:)`.
+    var haze = 0.0, airlight = 1.0
     var hasPerson = false
     var subjects = 0
     /// The part of the photo the subjects cover, 0...1.
@@ -104,6 +107,12 @@ enum AutoEdit {
             if before.vibrance == 0 { s.globalAdjustments.vibrance += 8 }
         }
         if before.noiseReduction == 0 { s.globalAdjustments.noiseReduction = noiseReduction(f, night: scenes.contains(.night)) }
+        if before.dehaze == 0 {
+            let amount = dehaze(f, scenes)
+            s.globalAdjustments.dehaze = amount
+            // Taking the airlight out darkens the photo, so the middle goes back to where the light rule put it.
+            if amount > 0, before.exposure == 0 { s.globalAdjustments.exposure += (dehazeDrop(f, amount: amount) * 100).rounded() / 100 }
+        }
         for (mask, adjustments) in edits {
             if let i = s.localEdits.firstIndex(where: { $0.mask == mask && $0.isAuto == true }) {
                 s.localEdits[i] = LocalEdit(id: s.localEdits[i].id, name: s.localEdits[i].name, mask: mask, adjustments: adjustments, isAuto: true)
@@ -227,6 +236,26 @@ enum AutoEdit {
     static func noiseReduction(_ f: AutoFacts, night: Bool) -> Double {
         guard f.colourNoise >= 0.02, f.noise.isFinite, f.colourNoise.isFinite else { return 0 }
         return limited(15 + max(f.noise, f.colourNoise / 2) * 150 + (night ? 10 : 0), 0...80).rounded()
+    }
+
+    /// From docs/phases/phase-26.md. Only where the far land is clearly hazier than the near land, and never on faces (it
+    /// makes skin hard), at night (it brings out noise), on snow (white looks like haze to the dark channel) or on pages.
+    /// Half at sunset, where the glow in the air is the point. The 11 test photos read at most 0.18, and hazy ones 0.21
+    /// to 0.34. From 25 at the threshold to 60 from about 0.3: 30 is hardly visible, 60 looks right, 100 goes garish.
+    static let hazeFrom = 0.2
+    static func dehaze(_ f: AutoFacts, _ scenes: Set<Scene>) -> Double {
+        guard [.landscape, .other].contains(kind(f)), scenes.isDisjoint(with: [.night, .snow, .document]),
+              f.haze.isFinite, f.haze >= hazeFrom else { return 0 }
+        return (limited(25 + (f.haze - hazeFrom) * 350, 0...60) * (scenes.contains(.sunset) ? 0.5 : 1)).rounded()
+    }
+
+    /// How many EV darker the middle of the photo gets from `amount` of Dehaze, at most 0.5. The same sum as the
+    /// `dehaze` kernel, for a pixel of the middle brightness with the land's haze.
+    static func dehazeDrop(_ f: AutoFacts, amount: Double) -> Double {
+        let m = 0.18 * exp2(f.middle), a = max(f.airlight, 1e-3), t = max(1 - 0.95 * amount / 100 * limited(f.haze, 0...1), 0.1)
+        let after = (m - a) / t + a
+        guard m.isFinite, after.isFinite else { return 0 }
+        return after <= 0 ? 0.5 : limited(log2(m / after), 0...0.5)
     }
 
     /// Part of an Auto, from docs/phases/phase-20.md: every slider and effect Auto moved goes `amount` of the way from

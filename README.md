@@ -10,17 +10,17 @@ Photopus is a native Mac app, free and open source. Make as many local edits as 
 
 <sub>Photo: Alaska Region U.S. Fish & Wildlife Service, public domain</sub>
 
-> **Status: 1.1.** **[Download the DMG](https://github.com/aksharahegde/photopus/releases/latest)**, or [build it yourself](#build-it).
+> **Status: 1.2.** **[Download the DMG](https://github.com/aksharahegde/photopus/releases/latest)**, or [build it yourself](#build-it).
 
 ## What it does
 
 | | You can | How it works |
 |:-:|---|---|
-| 🪄 | **Start with one click** | Auto looks at the photo and makes the edits it needs, from the light to a colour cast. It cleans up noise, lifts a face in shadow, keeps snow bright and night dark, and learns from how you change its edits. Set how strong it is with one slider. They are ordinary edits, so change what you like, or undo them all at once. |
+| 🪄 | **Start with one click** | Auto looks at the photo and makes the edits it needs, from the light to a colour cast. It cleans up noise, clears haze, lifts a face in shadow, keeps snow bright and night dark, and learns from how you change its edits. Set how strong it is with one slider. They are ordinary edits, so change what you like, or undo them all at once. |
 | 🎯 | **Edit just one part** | Pick the subject, background, sky or water in one click, paint an area, or drag a gradient. Each gets its own look. |
 | ☀️ | **Fix the light** | Exposure, contrast, highlights, shadows, whites and blacks. |
 | 🎨 | **Shape the colour** | Temperature, tint, saturation and vibrance, plus colour wheels for shadows, midtones and highlights. |
-| 🔍 | **Bring out detail** | Clarity, sharpening and noise reduction, on the whole photo or only where you want it. |
+| 🔍 | **Bring out detail** | Clarity, dehaze, sharpening and noise reduction, on the whole photo or only where you want it. |
 | 📷 | **Blur the background** | Click what should stay sharp. Photopus works out the depth, or you place the focus area yourself. |
 | 🖼️ | **Try a look** | Vivid, Dramatic, Teal & Orange, Film, Moody and more, each shown on your photo. One click, then set how strong it is. It only moves the sliders, so you can change anything after. |
 | 🎞️ | **Go black & white** | Five styles, from clean to noir to sepia, with a red, green and blue mix to adjust. |

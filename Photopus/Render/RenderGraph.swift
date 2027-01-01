@@ -79,6 +79,7 @@ enum RenderGraph {
 
         // Cached: three blurs at full size are the slowest part of the chain, and the sliders after it change more often.
         if a.noiseReduction > 0 { image = denoised(image, amount: a.noiseReduction / 100, longEdge: longEdge).insertingIntermediate() }
+        if a.dehaze != 0 { image = dehazed(image, base: guide, amount: a.dehaze / 100) }
         image = WhiteBalance.applied(to: image, temperature: a.temperature, tint: a.tint)
         if ToneCurve(a) != ToneCurve(LayerAdjustment()) {
             let t = ToneCurve(a)
@@ -118,6 +119,32 @@ enum RenderGraph {
         let full = coefficients.clampedToExtent()
             .transformed(by: .init(scaleX: image.extent.width / small.extent.width, y: image.extent.height / small.extent.height)).cropped(to: image.extent)
         return Kernels.clarity(image, full, Float(amount > 0 ? amount : amount * 0.7))
+    }
+
+    /// How much haze there is and its brightness are worked out at the same small size as Clarity, so preview and export
+    /// match and the 15 px patch of the dark channel means the same at every size. Only applying it is at full size, where
+    /// the guided filter's coefficients follow the full-size edges. See docs/phases/phase-26.md.
+    private static func dehazed(_ image: CIImage, base: CIImage?, amount: Double) -> CIImage {
+        let (haze, airlight) = haze(base ?? image)
+        let full = haze.clampedToExtent()
+            .transformed(by: .init(scaleX: image.extent.width / haze.extent.width, y: image.extent.height / haze.extent.height)).cropped(to: image.extent)
+        return Kernels.dehaze(image, full, airlight, Float(0.95 * amount), Float(0.1))
+    }
+
+    /// The guided filter's coefficients for the haze, at 640 px, and the airlight as an endless grey image.
+    /// The airlight is the brightest patch of the dark channel: haze, or the sky seen through it.
+    static func haze(_ base: CIImage) -> (coefficients: CIImage, airlight: CIImage) {
+        let scale = min(1, 640 / max(base.extent.width, base.extent.height))
+        let small = base.transformed(by: .init(scaleX: scale, y: scale), highQualityDownsample: true)
+        // The least over a 15 px patch, then the most: an opening. The minimum alone pushes a dark area's low haze 7 px
+        // into its bright neighbour, which shows as a halo; the maximum puts large areas' edges back, and small bright
+        // things (a white sign, a lamp) still don't count as haze.
+        let dark = Kernels.darkChannel(small).clampedToExtent().applyingFilter("CIMorphologyMinimum", parameters: [kCIInputRadiusKey: 7])
+            .applyingFilter("CIMorphologyMaximum", parameters: [kCIInputRadiusKey: 7]).cropped(to: small.extent)
+        let airlight = dark.applyingFilter("CIAreaMaximum", parameters: [kCIInputExtentKey: CIVector(cgRect: small.extent)]).clampedToExtent()
+        // Epsilon is a variance in stops²: edges of a quarter of a stop or more keep their own haze.
+        let coefficients = blurred(Kernels.hazeCoefficients(blurred(Kernels.hazeMoments(small, dark, airlight)), Float(0.01)))
+        return (coefficients, airlight)
     }
 
     /// Sizes are fractions of the long edge, so preview and export look the same: on a small preview the radius is

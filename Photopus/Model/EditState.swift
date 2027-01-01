@@ -3,9 +3,9 @@ import Foundation
 /// Everything that describes an edit. A plain value, so undo, saving and tests stay simple.
 struct EditDocumentState: Codable, Equatable, Sendable {
     static let currentSchemaVersion = 1
-    /// Files say 2 only if an edit uses Sky, Water or Land, and 3 only if one uses Noise Reduction, so older versions
-    /// still open all others, and refuse rather than drop what they can't show. See `Sidecar.save`.
-    static let newestSchemaVersion = 3
+    /// Files say 2 only if an edit uses Sky, Water or Land, 3 only if one uses Noise Reduction, and 4 only if one uses
+    /// Dehaze, so older versions still open all others, and refuse rather than drop what they can't show. See `Sidecar.save`.
+    static let newestSchemaVersion = 4
 
     var schemaVersion = currentSchemaVersion
     var source: SourceInfo?
@@ -56,12 +56,19 @@ struct LayerAdjustment: Codable, Equatable, Sendable {
         get { denoise ?? 0 }
         set { denoise = newValue == 0 ? nil : newValue }
     }
+    /// Stored only when not 0, like `denoise`. Read `dehaze`.
+    var haze: Double?
+    /// -100...100. Negative adds haze.
+    var dehaze: Double {
+        get { haze ?? 0 }
+        set { haze = newValue == 0 ? nil : newValue }
+    }
 }
 
 extension LayerAdjustment {
     /// Every slider, without the wheels.
     nonisolated(unsafe) static let sliders: [WritableKeyPath<LayerAdjustment, Double>] = [
-        \.exposure, \.contrast, \.highlights, \.shadows, \.whites, \.blacks, \.temperature, \.tint, \.saturation, \.vibrance, \.clarity, \.sharpening, \.noiseReduction,
+        \.exposure, \.contrast, \.highlights, \.shadows, \.whites, \.blacks, \.temperature, \.tint, \.saturation, \.vibrance, \.clarity, \.dehaze, \.sharpening, \.noiseReduction,
     ]
 }
 
@@ -201,7 +208,7 @@ private extension LayerAdjustment {
         a.exposure = exposure.limited(-5...5)
         a.sharpening = sharpening.limited(0...100)
         a.noiseReduction = noiseReduction.limited(0...100)
-        for value in [\Self.contrast, \.highlights, \.shadows, \.whites, \.blacks, \.temperature, \.tint, \.saturation, \.vibrance, \.clarity] {
+        for value in [\Self.contrast, \.highlights, \.shadows, \.whites, \.blacks, \.temperature, \.tint, \.saturation, \.vibrance, \.clarity, \.dehaze] {
             a[keyPath: value] = self[keyPath: value].limited(-100...100)
         }
         for wheel in [\Self.shadowGrade, \.midtoneGrade, \.highlightGrade] {

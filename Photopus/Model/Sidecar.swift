@@ -120,6 +120,7 @@ struct Sidecar: Sendable {
                 state.source?.fileNumber = fileNumber
                 if state.localEdits.contains(where: \.mask.needsAreas) { state.schemaVersion = 2 }
                 if ([state.globalAdjustments] + state.localEdits.map(\.adjustments)).contains(where: { $0.noiseReduction != 0 }) { state.schemaVersion = 3 }
+                if ([state.globalAdjustments] + state.localEdits.map(\.adjustments)).contains(where: { $0.dehaze != 0 }) { state.schemaVersion = 4 }
                 let encoder = JSONEncoder()
                 encoder.outputFormatting = .sortedKeys
                 try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
