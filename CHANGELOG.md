@@ -2,7 +2,7 @@
 
 What people using Photopus will notice. Before 1.0, anything may still change, but edits you have saved should keep opening.
 
-## Unreleased
+## 1.2 (1 January 2027)
 
 - Dehaze, in Detail: brings back the depth and colour that haze takes from distant hills, a city in smog or a misty shore. Negative adds haze. Auto sets it when the far part of a landscape is clearly hazier than the near part, and leaves fog that covers everything, pale sand and portraits alone. Edits that use Dehaze need this version or later.
 - Presets, at the top of the Effects tab: 21 looks such as Vivid, Dramatic, Teal & Orange, Warm Film, Moody and Noir, each shown on your photo. An Amount slider sets how strong it is. A preset adds to the edits you already made and only moves sliders, so you can change anything after. Also in Image ▸ Presets.
