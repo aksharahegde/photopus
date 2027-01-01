@@ -20,7 +20,7 @@ Photopus is a native Mac app, free and open source. Make as many local edits as 
 | 🎯 | **Edit just one part** | Pick the subject, background, sky or water in one click, paint an area, or drag a gradient. Each gets its own look. |
 | ☀️ | **Fix the light** | Exposure, contrast, highlights, shadows, whites and blacks. |
 | 🎨 | **Shape the colour** | Temperature, tint, saturation and vibrance, plus colour wheels for shadows, midtones and highlights. |
-| 🔍 | **Bring out detail** | Clarity and sharpening, on the whole photo or only where you want it. |
+| 🔍 | **Bring out detail** | Clarity, sharpening and noise reduction, on the whole photo or only where you want it. |
 | 📷 | **Blur the background** | Click what should stay sharp. Photopus works out the depth, or you place the focus area yourself. |
 | 🎞️ | **Go black & white** | Five styles, from clean to noir to sepia, with a red, green and blue mix to adjust. |
 | ✂️ | **Crop and straighten** | Common shapes from square to 16:9, or any shape you like. Auto levels a tilted horizon and suggests a crop by the rule of thirds. |
