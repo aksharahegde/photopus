@@ -472,6 +472,19 @@ For Release timings add `-configuration Release ENABLE_TESTABILITY=YES ENABLE_HA
 
 ---
 
+## Phase 15: Auto white balance
+
+**Goal:** Auto removes a clear colour cast and leaves photos with good colour and deliberate warmth alone.
+
+**Detailed plan:** [phases/phase-15.md](phases/phase-15.md)
+
+- [x] Two guesses at the light's colour, without sky, water and faces, solved for the sliders through their own filter.
+- [x] Acts only where both guesses agree; never cools a sunset; your sliders stay.
+- [x] Casts added to the test photos get better and never worse, and photos without a cast stay as they are.
+- [ ] Tried on photos with real casts (indoor bulbs, shade) from other people.
+
+---
+
 ## Risks
 
 | Risk | Phase | Early sign | Fallback |

@@ -23,6 +23,9 @@ struct AutoFacts: Equatable, Sendable {
     /// The colour of the sky: 1 is blue, 0 grey or white, and -1 orange or red.
     var skyBlue = 0.0
     var skyLight = 0.0
+    /// Temperature and Tint that would make the light grey, one for each guess in `WhiteLook` that found an answer.
+    var whites: [White] = []
+    struct White: Equatable, Sendable { var temperature = 0.0, tint = 0.0 }
     /// The turn that makes the photo level, when two signals agree on it. See `AutoFrame.level`.
     var level: Double?
 }
@@ -133,6 +136,27 @@ enum AutoEdit {
         }
         if a.highlights == 0, f.bright > 1.6 { a.highlights = -15 * darkening(f) }
         if a.shadows == 0, f.dark < -3.2 { a.shadows = 12 }
+        if a.temperature == 0, a.tint == 0, let white = white(f) { (a.temperature, a.tint) = (white.temperature, white.tint) }
+    }
+
+    /// The white balance Auto sets: only where both guesses in `WhiteLook` agree, and three quarters of the smaller.
+    /// On the test photos a guess past 30 was the scene's own colour (leaves, a blue boat, a lake), not the light's,
+    /// so a big guess means "don't know", and doing nothing is the safe answer. A sunset is never cooled or tinted: its colour is the point.
+    // ponytail: two hand-made guesses and a band; a learned estimator (FFCC) would act on more photos.
+    /// A guess past 30 on either slider has mistaken the scene's colour for the light's on both.
+    static func isLikely(_ guess: AutoFacts.White) -> Bool { abs(guess.temperature) <= 30 && abs(guess.tint) <= 30 }
+
+    static func white(_ f: AutoFacts) -> AutoFacts.White? {
+        guard f.whites.count == 2, f.whites.allSatisfy(isLikely) else { return nil }
+        func agreed(_ a: Double, _ b: Double, smallest: Double, largest: Double) -> Double {
+            guard a * b > 0 else { return 0 }
+            let v = 0.75 * min(abs(a), abs(b))
+            return v < smallest ? 0 : (a > 0 ? 1 : -1) * min(v, largest)
+        }
+        var t = agreed(f.whites[0].temperature, f.whites[1].temperature, smallest: 3, largest: 15)
+        var n = agreed(f.whites[0].tint, f.whites[1].tint, smallest: 6, largest: 10)
+        if f.sky > 0.04, sky(f) == .sunset { (t, n) = (max(t, 0), 0) }
+        return t == 0 && n == 0 ? nil : AutoFacts.White(temperature: (t * 10).rounded() / 10, tint: (n * 10).rounded() / 10)
     }
 
     private static func limited(_ v: Double, _ range: ClosedRange<Double>) -> Double { v.isNaN ? range.lowerBound : min(max(v, range.lowerBound), range.upperBound) }

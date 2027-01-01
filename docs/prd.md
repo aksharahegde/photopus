@@ -120,6 +120,7 @@ The **Global** grade and every **local edit** use the same adjustment stack:
 
 * **One click:** Look at the photo, then make the edits it needs. The result is ordinary edits in the same edit state, so everything shows in the inspector and can be changed.
 * **How it chooses:** Fixed rules work from measurements of the photo: brightness, faces, subject, depth, sky and water. No AI model chooses a value, so the same photo always gets the same edits. Light and color are measured inside the crop, because that is what shows.
+* **White balance:** Temperature and Tint, only for a clear cast. Two estimates of the light's colour (gray edge, and the nearly grey pixels), leaving out sky, water and faces, must agree, and each must be within ±30. Auto then sets three quarters of the smaller, at most ±15 temperature and ±10 tint. A sunset is never cooled or tinted, and a Temperature or Tint the user set stays.
 * **What it may change:** Light and color for the whole photo; separate edits for subject and background, or for sky, water and land; lens blur; a vignette; and a straightening, when two signals agree that the horizon or the walls are tilted by 0.3° to 8° and the photo has not been cropped or turned. It never crops, and never changes black & white or the HDR setting. Cropping is the Crop tab's Auto (section 3.4).
 * **One Undo Step:** A single undo removes everything Auto did.
 * **Clicking Again:** Updates the edits Auto made earlier and leaves the user's own local edits alone.
