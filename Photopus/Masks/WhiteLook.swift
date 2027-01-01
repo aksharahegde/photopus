@@ -1,8 +1,8 @@
 import CoreImage
 
-/// Auto's white balance, from docs/phases/phase-15.md: two guesses at the colour of the light, then the sliders solved through the app's own filter.
-/// Each guess is fooled by different photos, so Auto acts only when they agree (`AutoEdit.white`).
-/// Both give the colour of the light as log(red / green) and log(blue / green): zero for grey. `pixels` are linear RGBA; `skip` marks pixels to leave out.
+/// Auto's white balance, from docs/phases/phase-15.md and phase-24.md: three guesses at the colour of the light, then the sliders solved through the app's own filter.
+/// Each guess is fooled by different photos, so Auto acts only when all three agree (`AutoEdit.white`).
+/// Each gives the colour of the light as log(red / green) and log(blue / green): zero for grey. `pixels` are linear RGBA; `skip` marks pixels to leave out.
 enum WhiteLook {
     /// Gray edge (van de Weijer 2007): the edges of a scene average to grey, so their colour is the light's.
     /// Fooled by a scene of one colour, such as a yellow flower among leaves.
@@ -50,6 +50,26 @@ enum WhiteLook {
             centre = (near.reduce(0) { $0 + $1.u * $1.weight } / total, near.reduce(0) { $0 + $1.v * $1.weight } / total)
         }
         return centre
+    }
+
+    /// The brightest things are nearly white (shades of grey, p = 16: close to white patch, but not one pixel's noise).
+    /// On 600 CC0 photos from Wikimedia Commons this was the best single guess, better than gray edge; a learned mix of eight such
+    /// guesses did better there but not on other photos (docs/phases/phase-24.md). Balanced photos' bright parts lean a little warm,
+    /// by the mean over those 600, so that lean is taken off.
+    /// Fooled when the brightest things have a colour: a sunset sky, a lamp, a yellow wall filling the frame.
+    static func bright(_ pixels: [Float], width: Int, height: Int, skip: [Bool]) -> (u: Double, v: Double)? {
+        guard width > 0, height > 0, pixels.count == width * height * 4, skip.count == width * height else { return nil }
+        var sums = [0.0, 0.0, 0.0], count = 0
+        for i in 0..<width * height where !skip[i] {
+            let (r, g, b) = (pixels[i * 4], pixels[i * 4 + 1], pixels[i * 4 + 2])
+            // Clipped pixels have lost their colour, and nearly black ones are mostly noise.
+            guard max(r, g, b) < 0.95, 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.01 else { continue }
+            for c in 0..<3 { sums[c] += pow(Double(pixels[i * 4 + c]), 16) }
+            count += 1
+        }
+        guard count >= 200, sums.allSatisfy({ $0 > 0 && $0.isFinite }) else { return nil }
+        let e = sums.map { pow($0, 1.0 / 16) }
+        return (log(e[0] / e[1]) - 0.029, log(e[2] / e[1]) + 0.018)
     }
 
     /// The Temperature and Tint that make the light grey. `light` measures the picture with those sliders applied.

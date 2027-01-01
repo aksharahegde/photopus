@@ -573,6 +573,18 @@ For Release timings add `-configuration Release ENABLE_TESTABILITY=YES ENABLE_HA
 
 ---
 
+## Phase 24: A third white-balance guess
+
+**Goal:** White balance that is wrong less often, tried first as a model trained on CC0 photos.
+
+**Detailed plan and results:** [phases/phase-24.md](phases/phase-24.md)
+
+- [x] A model trained on 600 CC0 Commons photos did well on its own kind of photo but worse than one simple guess on others, so it was dropped.
+- [x] That guess, the brightest things taken as white, became a third vote. Auto now changes white balance only when all three agree.
+- [x] On 100 CC0 photos it wrongly moved 15 balanced photos instead of 26 and made 25 casts worse instead of 41. It also acts on fewer casts: 100 of 300 instead of 121.
+
+---
+
 ## Risks
 
 | Risk | Phase | Early sign | Fallback |

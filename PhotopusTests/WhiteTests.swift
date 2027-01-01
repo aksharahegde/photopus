@@ -5,17 +5,22 @@ import Testing
 
 /// When Auto sets Temperature and Tint, without any photo.
 struct WhiteRuleTests {
-    private func white(_ a: (Double, Double), _ b: (Double, Double), sunset: Bool = false) -> AutoFacts.White? {
-        var f = AutoFacts(whites: [.init(temperature: a.0, tint: a.1), .init(temperature: b.0, tint: b.1)])
+    /// The third guess is the second again unless given.
+    private func white(_ a: (Double, Double), _ b: (Double, Double), _ c: (Double, Double)? = nil, sunset: Bool = false) -> AutoFacts.White? {
+        let c = c ?? b
+        var f = AutoFacts(whites: [.init(temperature: a.0, tint: a.1), .init(temperature: b.0, tint: b.1), .init(temperature: c.0, tint: c.1)])
         if sunset { (f.sky, f.skyBlue) = (0.3, -0.5) }
         return AutoEdit.white(f)
     }
 
-    @Test func onlyWhereBothGuessesAgree() {
+    @Test func onlyWhereAllThreeGuessesAgree() {
         #expect(white((-16, 0), (-24, 0)) == .init(temperature: -12, tint: 0))
         #expect(white((-16, -12), (-24, -20)) == .init(temperature: -12, tint: -9))
         #expect(white((-16, 0), (8, 0)) == nil)
+        #expect(white((-16, 0), (-24, 0), (4, 0)) == nil)
+        #expect(white((-16, -12), (-24, -20), (-8, 10)) == .init(temperature: -6, tint: 0))
         #expect(AutoEdit.white(AutoFacts(whites: [.init(temperature: -20, tint: -20)])) == nil)
+        #expect(AutoEdit.white(AutoFacts(whites: [.init(temperature: -20, tint: 0), .init(temperature: -20, tint: 0)])) == nil)
     }
 
     /// A big guess is the scene's own colour, and a small one is not worth the change.
@@ -32,7 +37,7 @@ struct WhiteRuleTests {
     }
 
     @Test func yourSlidersStay() {
-        let f = AutoFacts(whites: [.init(temperature: -16, tint: -12), .init(temperature: -24, tint: -20)])
+        let f = AutoFacts(whites: [.init(temperature: -16, tint: -12), .init(temperature: -24, tint: -20), .init(temperature: -24, tint: -20)])
         let once = AutoEdit.plan(f, for: .init())
         #expect(once.globalAdjustments.temperature == -12 && AutoEdit.plan(f, for: once) == once)
         let mine = EditDocumentState(globalAdjustments: .init(tint: 3))
@@ -41,7 +46,7 @@ struct WhiteRuleTests {
 
     @Test(arguments: [1e300, -1e300, .infinity, -.infinity, .nan] as [Double]) func anyNumbers(_ v: Double) {
         #expect(white((v, v), (v, v)) == nil)
-        let s = AutoEdit.plan(AutoFacts(whites: [.init(temperature: v, tint: v), .init(temperature: v, tint: v)]), for: .init())
+        let s = AutoEdit.plan(AutoFacts(whites: Array(repeating: .init(temperature: v, tint: v), count: 3)), for: .init())
         #expect(s == s.checked)
     }
 }
@@ -68,13 +73,17 @@ struct WhiteLookTests {
             let found = try #require(neutral(image, light))
             #expect(abs(found.temperature + cast.0) < 3 && abs(found.tint + cast.1) < 3, "\(found)")
         }
+        // Bright takes off the warm lean of balanced photos, so true grey reads a little warm; a cast moves it by the cast.
+        let lean = try #require(neutral(greys, WhiteLook.bright)), found = try #require(neutral(image, WhiteLook.bright))
+        #expect(lean.temperature > 0 && lean.temperature < 6 && abs(lean.tint) < 3, "\(lean)")
+        #expect(abs(found.temperature - lean.temperature + cast.0) < 3 && abs(found.tint - lean.tint + cast.1) < 3, "\(found)")
     }
 
     @Test func nothingToGoOn() {
         let black = [Float](repeating: 0, count: 64 * 64 * 4), none = [Bool](repeating: false, count: 64 * 64)
-        #expect(WhiteLook.edges(black, width: 64, height: 64, skip: none) == nil && WhiteLook.greys(black, width: 64, height: 64, skip: none) == nil)
+        #expect(WhiteLook.edges(black, width: 64, height: 64, skip: none) == nil && WhiteLook.greys(black, width: 64, height: 64, skip: none) == nil && WhiteLook.bright(black, width: 64, height: 64, skip: none) == nil)
         let grey = [Float](repeating: 0.3, count: 64 * 64 * 4), all = [Bool](repeating: true, count: 64 * 64)
-        #expect(WhiteLook.edges(grey, width: 64, height: 64, skip: all) == nil && WhiteLook.greys(grey, width: 64, height: 64, skip: all) == nil)
+        #expect(WhiteLook.edges(grey, width: 64, height: 64, skip: all) == nil && WhiteLook.greys(grey, width: 64, height: 64, skip: all) == nil && WhiteLook.bright(grey, width: 64, height: 64, skip: all) == nil)
         #expect(WhiteLook.edges([], width: 64, height: 64, skip: none) == nil)
     }
 }
