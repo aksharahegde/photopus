@@ -598,6 +598,18 @@ For Release timings add `-configuration Release ENABLE_TESTABILITY=YES ENABLE_HA
 
 ---
 
+## Phase 26: Dehaze
+
+**Goal:** A Dehaze slider (−100…100, whole photo and local edits), set by Auto when it measures haze.
+
+**Detailed plan:** [phases/phase-26.md](phases/phase-26.md) · research: [intelligent-features-research.md](intelligent-features-research.md)
+
+- [ ] Dark channel prior with a guided filter, worked out at 640 px like Clarity. Grey airlight, so it leaves colour casts to white balance. Schema 4.
+- [ ] Auto measures haze on the land and acts only on landscapes and other photos past a measured threshold, at most 40, and keeps the brightness where it was.
+- [ ] Validated on the test photos and 20+ hazy CC0 photos: clear photos get 0, and hazy ones lose at least 40% of their haze.
+
+---
+
 ## Risks
 
 | Risk | Phase | Early sign | Fallback |
