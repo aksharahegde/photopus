@@ -53,14 +53,22 @@ struct AIClient: Sendable {
                 ["type": "image_url", "image_url": ["url": "data:image/jpeg;base64," + jpeg.base64EncodedString()]],
             ]]],
             "response_format": ["type": "json_object"],
+            // Thinking made a local model 3 to 5 times slower, for the same answers. See docs/phases/phase-29.md.
+            "reasoning_effort": "none",
         ]
         var data: Data
-        do {
-            data = try await send(request("chat/completions", body: body))
-        } catch Failure.server(400, let message) where message.localizedCaseInsensitiveContains("response_format") {
-            // Not every provider takes response_format. The prompt asks for JSON anyway.
-            body["response_format"] = nil
-            data = try await send(request("chat/completions", body: body))
+        while true {
+            do {
+                data = try await send(request("chat/completions", body: body))
+                break
+            } catch Failure.server(400, let message) {
+                // Not every provider takes these. The prompt asks for JSON anyway.
+                guard let refused = ["reasoning_effort", "response_format"].first(where: { body[$0] != nil && message.localizedCaseInsensitiveContains($0) })
+                        ?? (body["reasoning_effort"] != nil && message.localizedCaseInsensitiveContains("reasoning") ? "reasoning_effort" : nil) else {
+                    throw Failure.server(400, message)
+                }
+                body[refused] = nil
+            }
         }
         struct Reply: Decodable { struct Choice: Decodable { struct Message: Decodable { var content: String? }; var message: Message }; var choices: [Choice] }
         guard let text = (try? JSONDecoder().decode(Reply.self, from: data))?.choices.first?.message.content, let object = Self.jsonObject(in: text) else { throw Failure.notJSON }
