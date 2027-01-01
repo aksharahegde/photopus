@@ -4,6 +4,7 @@ What people using Photopus will notice. Before 1.0, anything may still change, b
 
 ## Unreleased
 
+- Sky, Water and Land edits meet the subject and each other exactly. A strong Sky edit no longer leaves a light band around a boat or a roof, spills onto the tops of trees, or misses the shallows at the edge of a beach. Sky and water now follow branches, leaves and reflections, and no part of the photo gets two of these edits or none. The first time, macOS downloads a Vision model; until then, photos use the old outlines.
 - Settings (⌘,), with an AI pane: connect Ollama, LM Studio, OpenAI, OpenRouter or any OpenAI-compatible vision model, and press Test to check it works. It is off until you choose one, and without one nothing leaves your Mac. Nothing uses it yet: Scan with AI comes next.
 
 ## 1.2 (1 January 2027)

@@ -23,6 +23,14 @@ using namespace metal;
     return float4(float3(clamp(1 - sky.r - water.r, 0.0, 1.0)), 1);
 }
 
+// Sky's or water's share once the subject keeps its own edge and sky and water together are at most 1,
+// so Subject, Sky, Water and Land edits never double up or leave a gap. See docs/phases/phase-27.md.
+[[stitchable]] float4 areaShare(coreimage::sample_t own, coreimage::sample_t other, coreimage::sample_t subject) {
+    float a = clamp(own.r, 0.0, 1.0), total = a + clamp(other.r, 0.0, 1.0);
+    if (total > 1.0) a /= total;
+    return float4(float3(a * (1.0 - clamp(subject.r, 0.0, 1.0))), 1);
+}
+
 // A plain mix, so values above 1.0 and below 0 survive.
 [[stitchable]] float4 blendEdit(coreimage::sample_t before, coreimage::sample_t after, coreimage::sample_t mask, float opacity) {
     return mix(before, after, clamp(mask.r, 0.0, 1.0) * opacity);

@@ -2,7 +2,7 @@
 
 **Goal:** Photopus splits a photo into its parts once (the subject, sky, water, trees, buildings, ground and the rest) and every detected mask reads from that one split. Neighbouring parts share the same edge, so together they cover each pixel exactly once: no band that belongs to neither part, and none that belongs to both. An edit on one part stops exactly where the next part starts.
 
-Prototype measured (`Prototypes/scene-edges.swift`, all 11 `TestPhotos`); app code not started. Where this plan and the code differ, **What measuring changed** below wins.
+Done for Sky, Water and Land. Built and tested; see **What building changed**, which wins where this plan and the code differ. More parts in the UI (plants, buildings, ground, people) stay deferred.
 
 ## The problem
 
@@ -132,6 +132,41 @@ The same run on all 11 photos. "Differ" is the share of pixels where today's and
 - A prototype bug is fixed: photos with water and no sky first skipped Vision.
 
 So the design becomes: **DETR finds and boxes each part → Vision's iterative segmenter draws each part's edge → subject wins, parts scaled to add up to 1.** Steps 3 and 4 of the design above (trimap and colour) become the fallback for when Vision's model isn't downloaded yet.
+
+## What building changed
+
+What shipped is method E from **What measuring changed**, in `AreaMasks`:
+
+```text
+search     find the subject first (so it is known whenever sky and water are, export included)
+           DETR labels → islands joined (as before)
+           per area (sky, water): up to 4 patches, largest first; one GenerateIterativeSegmentationRequest per patch,
+             seedBox = the patch's box, .accurate, on the 2560 px preview; masks joined
+           kept only if it overlaps DETR's label by at least half (IoU ≥ 0.5)
+refined    Vision's mask, stretched to the size wanted and fitted with CIGuidedFilter (radius 4 px at 2560, scaled up for export)
+           or, without it, DETR's label refined as before (SubjectMask.refine)
+image      Sky   = areaShare(sky, water, subject)      sky and water at most 1 together, subject keeps its edge
+           Water = areaShare(water, sky, subject)
+           Land  = 1 − Sky − Water                      so Subject + Sky + Water + Land edits cover each pixel once
+```
+
+- **The colour step and the trimap were not built.** Measuring showed Vision's edges did as well without them and the colour step hurt trees. The fallback, while Vision's model is missing, is today's refine, which is the simplest choice.
+- **One request per patch, not one box for the whole area.** A sky split by a tree is two patches, and one box over both lets Vision pick only one. `AreaMasks.patches` finds them, up to 4.
+- **Vision's `assetStatus` can't be trusted.** It said `notReady` on every photo although the model was on this Mac, so the first build silently used DETR everywhere. `downloadAssets()` returns at once when the model is there. The app now calls it once per run and waits at most 1 s. A real first download (about 7 s) goes on in the background, and photos found meanwhile use DETR's outline.
+- **The overlap guard is IoU ≥ 0.5, not 0.6.** On the test photos Vision's outline overlapped DETR's by 0.66 to 0.99, lowest for sky through trees, where Vision rightly cuts around branches that DETR covered.
+- **The subject is found before the areas,** so the subject keeps its edge in exports as well as on screen.
+- `AutoLook` still reads DETR's small labels for its shares and the sky's colour, so Auto's decisions don't change.
+
+Results, on the 7 test photos with sky or water:
+- Subject + Sky + Water never goes above 1.0 (at most 1.0000002), and Sky + Water + Land adds up to 1 everywhere.
+- By eye, with a strong Sky, Water, Subject and Land edit through the app's own renderer: the houseboat's roof edge is clean; the beach's water follows the shoreline instead of DETR's blob; the river is darkened around the trunks, leaves, pole and boat; the trees get no pink.
+- `./scripts/test.sh`: 263 + 54 tests pass.
+
+New tests in `AreaTests`: Vision's edge replaces DETR's label at both sizes, and land still takes the rest; `areaShare` never lets two areas or the subject claim the same pixel; a split sky becomes separate patches; the overlap measure; and, with `TEST_RUNNER_PHOTOPUS_TEST_PHOTOS`, everything adds up on real photos.
+
+Still open:
+- Sky seen through small gaps in leaves stays unedited.
+- A slight light fringe can show at the edge of pale, backlit leaves under a strong Sky edit.
 
 ## Measuring first
 
