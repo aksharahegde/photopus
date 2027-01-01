@@ -62,3 +62,10 @@ The review also found:
 None of these is worth fixing for a rule that never acts.
 
 **What would be worth doing instead:** guard the *maximum channel* of saturated colours against vibrance and saturation, which do raise channels without moving the peak. That needs a measurement Auto doesn't have yet (the brightest saturated pixels), and evidence on real photos that it happens.
+
+**Measured later (2027-01-01, before a planned Phase 24): it doesn't happen.** On 33 photos (the 11 test photos, the 12 scene photos and 10 portraits) the share of pixels with a clipped channel but a real colour (one channel at 254 or more, another under 200) was counted before and after Auto, on the finished preview:
+
+- **Auto lowered it on 24 photos and left it at 0 on 5.** The largest drop was 1.02% → 0.0004%, because its Highlights pull outweighs its colour boosts.
+- **It rose on 4, by at most 0.09 percentage points:** food photos with +8 vibrance (up to +0.03), a floodlit building at night (+0.09) and one portrait (+0.04).
+
+So a colour guard isn't worth building, and Phase 24 went elsewhere.
