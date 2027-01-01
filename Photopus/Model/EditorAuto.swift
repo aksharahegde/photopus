@@ -27,14 +27,15 @@ extension Editor {
         for (slider, _) in Taste.sliders where Taste.isFree(slider, before: before) {
             new.globalAdjustments[keyPath: slider] += estimate.nudge[keyPath: slider]
         }
-        // The one slider that starts at 0: taste for less must not take it below.
+        // Sliders Auto only ever raises from 0: taste for less must not take them below, which would also mark the file a newer schema.
         new.globalAdjustments.noiseReduction = max(new.globalAdjustments.noiseReduction, 0)
+        new.globalAdjustments.dehaze = max(new.globalAdjustments.dehaze, 0)
         // Auto's own local edits are always free: Auto rewrote them just now. Only the first of a kind, the one it rewrote.
         var nudged = Set<String>()
         for i in new.localEdits.indices {
             guard let key = Taste.key(new.localEdits[i]), let nudge = estimate.localNudge[key], nudged.insert(key).inserted else { continue }
-            // Not Noise Reduction: Auto never puts it on a local edit, and each one would clean the whole photo again.
-            for (slider, _) in Taste.sliders where slider != \LayerAdjustment.noiseReduction { new.localEdits[i].adjustments[keyPath: slider] += nudge[keyPath: slider] }
+            // Not Noise Reduction or Dehaze: Auto never puts them on a local edit, and each one would work on the whole photo again.
+            for (slider, _) in Taste.sliders where slider != \LayerAdjustment.noiseReduction && slider != \LayerAdjustment.dehaze { new.localEdits[i].adjustments[keyPath: slider] += nudge[keyPath: slider] }
         }
         // Only a photo nobody has cropped or turned is straightened. A crop of yours stays as it is. Not while the Crop tab
         // is open either, where Cancel would take back the turn and leave the rest.

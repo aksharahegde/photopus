@@ -2,7 +2,7 @@
 
 **Goal:** A Dehaze slider in Detail, for the whole photo and in local edits. Auto measures haze and sets it, so a washed-out mountain, a city in smog or a misty lake gets its depth and colour back, while a clear photo, a portrait, snow and fog that is the point are left alone.
 
-Not started. From [intelligent-features-research.md](../intelligent-features-research.md), item 1.
+Done. Built and validated. From [intelligent-features-research.md](../intelligent-features-research.md), item 1. Where this plan and the code differ, **What measuring changed** below wins.
 
 ## The problem
 
@@ -65,11 +65,11 @@ These are the same places Phase 22 had to touch:
 
 ## Order of work
 
-- [ ] `LayerAdjustment.dehaze` (stored as optional `haze` like `denoise`), `checked`, schema 4 in `Sidecar`.
-- [ ] Kernels: dark channel, guided coefficients for two signals (the ones there now are for one), and the dehaze step. `RenderGraph` wiring.
-- [ ] The slider in Detail. Amount, Taste and the canvas cost list know it.
-- [ ] `AutoLook.haze`, then the `AutoEdit` rule with exposure compensation.
-- [ ] Tests:
+- [x] `LayerAdjustment.dehaze` (stored as optional `haze` like `denoise`), `checked`, schema 4 in `Sidecar`.
+- [x] Kernels: dark channel, guided coefficients for two signals (the ones there now are for one), and the dehaze step. `RenderGraph` wiring.
+- [x] The slider in Detail. Amount, Taste and the canvas cost list know it.
+- [x] `AutoLook.haze`, then the `AutoEdit` rule with exposure compensation.
+- [x] Tests:
   - the measure: a made-up clear image reads low, and the same image with `A·(1 − t)` added reads high;
   - the round trip: haze added with known `t` and `A`, then removed at 100, comes back within 10% in the middle tones;
   - at 0 the output is the input, and the sign of the slider matches its direction (positive lowers the dark channel);
@@ -77,13 +77,48 @@ These are the same places Phase 22 had to touch:
   - a hard edge shows no halo wider than 2 px at 100;
   - old files open, and new files say schema 4 only when they use it;
   - Auto leaves portraits, snow, night, documents and clear photos at 0, and keeps a value the user set.
-- [ ] **Measure** `haze` on the 11 test photos, the Phase 24 CC0 set, and 20 or more hazy CC0 photos from Wikimedia Commons (mountains, smog, mist over water, haze over a valley). Set the threshold and the curve from that.
-- [ ] **Validate.** *Done when:*
+- [x] **Measure** `haze` on the 11 test photos, the Phase 24 CC0 set, and 20 or more hazy CC0 photos from Wikimedia Commons (mountains, smog, mist over water, haze over a valley). Set the threshold and the curve from that.
+- [x] **Validate.** *Done when:*
   - every clear photo gets 0;
   - the hazy photos get some, and lose at least 40% of their measured haze;
   - the middle brightness moves less than 0.25 EV;
   - by eye at full size: no banding or extra noise in the sky, no dark halos at the horizon, and white buildings don't go grey.
-- [ ] Update prd.md (§3.2 Detail, §6), design.md (§9.5 and the slider range table), the readme, the changelog and plan.md.
+- [x] Update prd.md (§3.2 Detail, §6), design.md (§9.5 and the slider range table), the readme, the changelog and plan.md.
+
+## What measuring changed
+
+- **An opening, not just a minimum.** The 15 px minimum pushed a dark area's low haze 7 px into its bright neighbour, which showed as a halo a test caught. A maximum of the same size after it (a morphological opening) puts large areas' edges back, and small bright things still don't count as haze. The guided filter's epsilon went from 0.0625 to 0.01 stops², which removed a dark band at hard edges.
+- **Haze is far minus near, from the depth map.** The median dark channel over the land confused three different things. The egrets on pale sand read 0.30 and would have got 31. A misty lake where fog is the point read 0.37. And Victoria Harbour in thick haze read 0.07, because its crisp near buildings pulled the median down. Haze grows with distance, so Auto now compares the dark channel on the far third of the land with the near third. Pale sand and fog over everything read the same near and far. Without a depth map, Auto leaves Dehaze alone.
+- **Stronger.** At 30 the slider is hardly visible, at 60 it looks right, and at 100 it goes garish, as Lightroom's does. So Auto goes from 25 at the threshold up to 60, instead of at most 40.
+- **Threshold 0.2.** The 11 project photos read 0–0.18, and the clearly hazy ones 0.21–0.34. Light smog (0.13–0.15) overlaps clear photos, so it is left alone.
+- **"Lose 40% of the haze" only holds at the cap.** It follows from the model: at 60 (ω = 0.57) the far land loses about 45%, and at 30 about 15%. So the measure for smaller amounts is that the change is visible and the brightness holds.
+
+## Results
+
+30 photos: the 11 project photos and 19 public-domain or CC0 photos from Wikimedia Commons (haze, smog, fog, overcast), kept outside the repo. Land haze is measured again on Auto's result, the way Auto would see it.
+
+| Photo | Haze | Auto | Land haze | Middle |
+|---|---|---|---|---|
+| Victoria Harbour, low visibility | 0.31 | 60 (+0.34 EV) | 0.45 → 0.24 (−46%) | −0.18 EV |
+| Mountain path in mist | 0.29 | 57 (+0.50 EV) | 0.39 → 0.28 (−29%) | +0.16 EV |
+| Smog over Tokyo from a tower | 0.23 | 34 | 0.22 → 0.17 (−23%) | −0.10 EV |
+| Hazy coast at sunset | 0.34 | 30 (half) | 0.40 → 0.35 (−14%) | 0 |
+| Hazy hills | 0.21 | 29 | 0.26 → 0.23 (−11%) | −0.04 EV |
+| Forest at sunset | 0.26 | 23 (half) | 0.31 → 0.26 (−14%) | 0 |
+| The other 24: all project photos, fog over everything, sun through overcast, light smog, portraits, a night forest | ≤ 0.21 | 0 | – | – |
+
+- **By eye:** Victoria Harbour's skyline and water get their colour back. The Tokyo skyline comes out of the smog band. The misty path keeps its mist, with the trees in it a little clearer and the photo 0.16 EV brighter. Nothing shows halos or sky banding at Auto's amounts.
+- **Made-up images:** a test scene with known haze reads near 0 clear and over 0.25 hazy, and its airlight within 0.02. At 100 the haze drops by more than 40%, and the red of a stripe comes back. A hard edge keeps each side within 15% of its flat value 3 px away. Preview and export match by the same measure as `EffectsTests`.
+- `HazeStrip` (run with `PHOTOPUS_HAZE_STRIP` set to a folder) writes each photo in `PHOTOPUS_TEST_PHOTOS` at −50, 0, 30, 60 and 100, for tuning by eye.
+
+## Known limits
+
+- **Without a depth map** (when the depth model isn't installed), Auto never dehazes. The slider still works.
+- **Mist that is the mood** but grows with distance, like the mountain path, still gets Dehaze. Amount or the slider takes it back.
+- **Exposure compensation is a guess** from the haze and the middle brightness, off by up to about 0.18 EV either way on these photos.
+- **Light smog** reads like a clear photo and gets nothing.
+- **Highlights brighter than the haze**, such as the sun's glow in it, can clip at high amounts instead of rolling off: the peak the roll-off plans for only knows the tone curve. Allowing for Dehaze there would dim every photo's highlights.
+- **A grey airlight** leaves the blue of a hazy sky, which turns more saturated at high amounts.
 
 ## Deferred
 

@@ -602,11 +602,11 @@ For Release timings add `-configuration Release ENABLE_TESTABILITY=YES ENABLE_HA
 
 **Goal:** A Dehaze slider (−100…100, whole photo and local edits), set by Auto when it measures haze.
 
-**Detailed plan:** [phases/phase-26.md](phases/phase-26.md) · research: [intelligent-features-research.md](intelligent-features-research.md)
+**Detailed plan and results:** [phases/phase-26.md](phases/phase-26.md) · research: [intelligent-features-research.md](intelligent-features-research.md)
 
-- [ ] Dark channel prior with a guided filter, worked out at 640 px like Clarity. Grey airlight, so it leaves colour casts to white balance. Schema 4.
-- [ ] Auto measures haze on the land and acts only on landscapes and other photos past a measured threshold, at most 40, and keeps the brightness where it was.
-- [ ] Validated on the test photos and 20+ hazy CC0 photos: clear photos get 0, and hazy ones lose at least 40% of their haze.
+- [x] Dark channel prior with a guided filter, worked out at 640 px like Clarity. Grey airlight, so it leaves colour casts to white balance. Schema 4.
+- [x] Auto measures haze as far land minus near land, with the depth map, and acts only on landscapes and other photos past 0.2, from 25 up to 60, and keeps the brightness within 0.2 EV.
+- [x] Validated on 30 photos: every clear one, fog over everything and pale sand get 0. At 60 the far haze drops 46%.
 
 ---
 

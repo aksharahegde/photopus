@@ -68,6 +68,35 @@ static float toneCurve(float l, float ev, float contrast, float hi, float sh, fl
     return float4(colour * smooth, s.a);
 }
 
+// Dehaze, by the dark channel prior (He, Sun, Tang 2009): a hazy pixel is J·t + A·(1 − t). `A`, the airlight, is grey
+// here and comes as a constant image. The haze in each place, `d` = dark channel / A, is made to follow the photo's
+// edges by a guided filter against log brightness (Kernels.hazeMoments, then hazeCoefficients), run at a small size.
+[[stitchable]] float4 darkChannel(coreimage::sample_t s) {
+    float d = min(s.r, min(s.g, s.b));
+    return float4(float3(clamp(d, 0.0, 1.0)), 1);
+}
+
+[[stitchable]] float4 hazeMoments(coreimage::sample_t s, coreimage::sample_t dark, coreimage::sample_t airlight) {
+    float l = max(stops(dot(s.rgb, kLuma)), -8.0);
+    float d = clamp(dark.r / max(airlight.r, 1e-3), 0.0, 1.0);
+    return float4(l, d, l * l, l * d);
+}
+
+[[stitchable]] float4 hazeCoefficients(coreimage::sample_t mean, float epsilon) {
+    float variance = max(mean.b - mean.r * mean.r, 0.0), covariance = mean.a - mean.r * mean.g;
+    float a = covariance / (variance + epsilon);
+    return float4(a, mean.g - a * mean.r, 0, 1);
+}
+
+// `omega` is 0.95 × the slider: positive takes the haze out, negative adds more where there already is some (further away).
+// `t` never goes below `floor`, so thick haze and sky aren't stretched into noise.
+[[stitchable]] float4 dehaze(coreimage::sample_t s, coreimage::sample_t ab, coreimage::sample_t airlight, float omega, float floor) {
+    float l = max(stops(dot(s.rgb, kLuma)), -8.0);
+    float d = clamp(ab.r * l + ab.g, 0.0, 1.0), t = 1 - abs(omega) * d, a = max(airlight.r, 1e-3);
+    float3 rgb = omega > 0 ? max((s.rgb - a) / max(t, floor) + a, 0.0) : s.rgb * t + a * (1 - t);
+    return float4(rgb, s.a);
+}
+
 // Unsharp mask in one pass: nine smoothed samples stand in for a small Gaussian blur.
 [[stitchable]] float4 sharpen(coreimage::sampler image, float radius, float amount, coreimage::destination dest) {
     float2 p = dest.coord();

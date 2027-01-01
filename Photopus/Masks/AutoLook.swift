@@ -16,7 +16,10 @@ extension AutoFacts {
         let frame = (crop != Crop() ? crop : level.map { AutoFrame.whole(photo.size, turnedBy: $0) }).flatMap { $0.checked(in: photo.size) == $0 ? $0 : nil }
         var facts = measure(photo, hasSubject: found.subject, depth: frame == nil ? depth : nil, faces: faces, in: frame ?? Crop())
         // The depth map has no turned version, and how far away the subject is does not change with the frame.
-        if frame != nil, depth != nil { facts.subjectDepth = measure(photo, hasSubject: found.subject, depth: depth).subjectDepth }
+        if frame != nil, depth != nil {
+            let whole = measure(photo, hasSubject: found.subject, depth: depth, faces: faces)
+            (facts.subjectDepth, facts.haze, facts.airlight) = (whole.subjectDepth, whole.haze, whole.airlight)
+        }
         (facts.hasPerson, facts.level, facts.labels) = (found.person.found, level, await labels)
         facts.faces = Self.faces(faces, in: photo)
         (facts.noise, facts.colourNoise) = Self.noise(in: photo)
@@ -97,6 +100,46 @@ extension AutoFacts {
         return (sigma(light), (sigma(red) + sigma(blue)) / 2)
     }
 
+    /// The dark channel prior, as `RenderGraph.haze` works it out: the least of red, green and blue, then the least over a
+    /// 15 px patch at 640 px (13 at these 512), then the most (an opening, so edges stay put). The airlight is its brightest patch.
+    /// Haze is how much higher the dark channel is on the far third of the land than on the near third: haze grows with
+    /// distance, while pale sand, a white wall or fog over everything is as pale near as far. Without depth, 0.
+    static func haze(_ pixels: [Float], width: Int, height: Int, skip: [Bool], depth: DepthMap.Found?) -> (haze: Double, airlight: Double) {
+        guard width > 0, height > 0, pixels.count >= width * height * 4 else { return (0, 1) }
+        let r = 6
+        var dark = (0..<width * height).map { i in min(max(min(pixels[i * 4], pixels[i * 4 + 1], pixels[i * 4 + 2]), 0), 1) }
+        // Over a square is over the rows, then over the columns.
+        func square(_ pick: (Float, Float) -> Float) {
+            var rows = dark
+            for y in 0..<height {
+                for x in 0..<width {
+                    var v = dark[y * width + x]
+                    for i in max(x - r, 0)...min(x + r, width - 1) { v = pick(v, dark[y * width + i]) }
+                    rows[y * width + x] = v
+                }
+            }
+            for y in 0..<height {
+                for x in 0..<width {
+                    var v = rows[y * width + x]
+                    for j in max(y - r, 0)...min(y + r, height - 1) { v = pick(v, rows[j * width + x]) }
+                    dark[y * width + x] = v
+                }
+            }
+        }
+        square(min)
+        square(max)
+        let airlight = Double(dark.max() ?? 1)
+        guard airlight > 1e-3, let depth, !depth.values.isEmpty else { return (0, max(airlight, 1e-3)) }
+        let land = dark.indices.filter { !(skip.indices.contains($0) && skip[$0]) }
+            .map { i in (distance: depth.values[i / width * depth.height / height * depth.width + i % width * depth.width / width], dark: Double(dark[i]) / airlight) }
+            .sorted { $0.distance < $1.distance }
+        // Each third must be a few percent of the photo to say anything.
+        guard land.count * 10 >= dark.count else { return (0, airlight) }
+        func middle(_ part: ArraySlice<(distance: Float, dark: Double)>) -> Double { let d = part.map(\.dark).sorted(); return d[d.count / 2] }
+        let haze = middle(land.prefix(land.count / 3)) - middle(land.suffix(land.count / 3))
+        return (haze.isFinite ? max(haze, 0) : 0, airlight)
+    }
+
     /// What Vision thinks the photo shows, only for the labels Auto has rules for.
     private static func labels(of photo: Photo) async -> [String: Double] {
         let image = small(photo, longEdge: 1024)
@@ -158,6 +201,7 @@ extension AutoFacts {
         if let edges = neutral(WhiteLook.edges) {
             facts.whites = [edges] + (AutoEdit.isLikely(edges) ? [neutral(WhiteLook.greys), neutral(WhiteLook.bright)].compactMap { $0 } : [])
         }
+        (facts.haze, facts.airlight) = haze(pixels, width: width, height: height, skip: skip, depth: depth)
         if let sky {
             let inside = sky.indices.filter { sky[$0] > 0.8 }
             let red = middle(inside.map { pixels[$0 * 4] }), blue = middle(inside.map { pixels[$0 * 4 + 2] })

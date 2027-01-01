@@ -21,7 +21,7 @@ struct Taste: Codable, Equatable, Sendable {
     /// Key paths are immutable; Swift 6 just doesn't know they are Sendable.
     nonisolated(unsafe) static let sliders: [(WritableKeyPath<LayerAdjustment, Double>, limit: Double)] = [
         (\.exposure, 0.5), (\.contrast, 15), (\.highlights, 15), (\.shadows, 15), (\.whites, 15), (\.blacks, 15),
-        (\.temperature, 10), (\.tint, 10), (\.saturation, 15), (\.vibrance, 15), (\.clarity, 15), (\.noiseReduction, 15),
+        (\.temperature, 10), (\.tint, 10), (\.saturation, 15), (\.vibrance, 15), (\.clarity, 15), (\.noiseReduction, 15), (\.dehaze, 10),
     ]
 
     /// A different kind of photo, or a different scene (night, snow, food, a page), is 1 away by itself, which is too far to count. Within a kind, how bright it is counts most;
