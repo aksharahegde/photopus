@@ -2,7 +2,7 @@
 
 What people using Photopus will notice. Before 1.0, anything may still change, but edits you have saved should keep opening.
 
-## Unreleased
+## 1.6 (2 January 2027)
 
 - Dehaze below 0 adds haze by distance, from the depth map: the far hills fade and the near water stays clear, where before a pale wall in front got as much haze as the far ridge. The haze takes a tint from the far part of the photo, so it is bluish over a valley and warm at sunset. The first time a photo gets it, finding the depth takes a moment. Dehaze above 0 is unchanged. Edits you saved with negative Dehaze look different, the new way.
 
