@@ -98,6 +98,8 @@ final class Editor {
     var showsNothingToDo = false
     /// Describe an Edit: whether its field shows, whether the model is working, and what it did.
     var showsDescribe = false
+    /// Counts ⌘K presses, so the field takes its focus back when it is already open.
+    var describeFocus = 0
     var isDescribing = false
     var note: String?
     @ObservationIgnored var noteTask: Task<Void, Never>?

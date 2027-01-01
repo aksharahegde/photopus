@@ -126,7 +126,7 @@ private struct ImageCommands: View {
         Divider()
         Button("Auto") { editor?.auto() }.disabled(editor?.canAuto != true)
         Button("Auto Crop") { editor?.autoCrop() }.disabled(editor?.canAutoCrop != true)
-        Button("Describe an Edit…") { editor?.showsDescribe = true }.keyboardShortcut("k").disabled(editor?.canDescribe != true)
+        Button("Describe an Edit…") { editor?.openDescribe() }.keyboardShortcut("k").disabled(editor?.canDescribe != true)
         @Bindable var taste = Taste.Memory.shared
         Toggle("Auto Learns From My Edits", isOn: $taste.isOn)
         Button("Forget What Auto Learned") { Taste.Memory.shared.forgetAll() }.disabled(Taste.Memory.shared.taste.samples.isEmpty)

@@ -140,6 +140,12 @@ A request counts as right when every expected part-and-look is there with the ri
 - **The note** shares the canvas badge: `Editor.note`, shown ahead of "Nothing to change", fading after 4 s.
 - **Typing is typing, checked:** a test posts "each zebra" into a text field while a menu has a, e, c, o, h, z and b as one-key shortcuts. The text gets every key, and no menu item fires. So the field needed no special handling.
 - `freeName` moved to `EditDocumentState`, as planned.
+- **From the code review:**
+  - if Crop opens while the model works, nothing changes and the note says "Leave Crop to describe an edit";
+  - ⌘K gives an open field its focus back, and the field closes when it loses focus, so a click on the photo can't leave it stuck open;
+  - the request's Task holds the editor weakly, so a window closed mid-request gets nothing saved;
+  - a failure note only shows on the photo it was for.
+- **What the typing test doesn't cover:** it uses a plain AppKit text field, not SwiftUI's. SwiftUI's field edits through the same field editor (an `NSText`). The canvas's key monitors already leave keys alone while an `NSText` has focus.
 
 ## Deferred
 

@@ -5,15 +5,27 @@ extension Editor {
     /// Not in Crop, as Auto, so a crop in progress is never left half done.
     var canDescribe: Bool { canEdit && !isDescribing && tab != .crop }
 
+    /// ⌘K: opens the field, or gives it back its focus if it is open.
+    func openDescribe() {
+        guard canDescribe else { return }
+        note = nil
+        showsDescribe = true
+        describeFocus += 1
+    }
+
     func describe(_ request: String) {
         let request = request.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard canDescribe, let photo else { return }
-        guard !request.isEmpty else { return showNote(Self.nothingToDo) }
+        guard canDescribe, !request.isEmpty, let photo else { return }
         isDescribing = true
-        Task {
-            defer { isDescribing = false }
+        // Weak, so a window closed while the model works doesn't get the edit saved after all.
+        Task { [weak self] in
+            defer { self?.isDescribing = false }
             let moves: [DescribedEdit.Move]
-            do { moves = try await DescribedEdit.ask(request) } catch { return showNote("Apple Intelligence couldn't do that.") }
+            do { moves = try await DescribedEdit.ask(request) } catch {
+                if self?.photo === photo { self?.showNote("Apple Intelligence couldn't do that.") }
+                return
+            }
+            guard let self, self.photo === photo else { return }
             // Which parts the photo has is only known once they have been looked for, and only the named ones are.
             let named = moves.compactMap(\.part.mask)
             let hasSubject = named.contains(where: \.needsSubject) ? await photo.subject.find(in: photo) : false
@@ -30,6 +42,8 @@ extension Editor {
     /// On the edits as they are now, as one step.
     func applyDescribed(_ moves: [DescribedEdit.Move], has: (Mask) -> Bool) {
         guard canEdit else { return }
+        // The Crop tab may have opened while the model worked. Leaving it now would finish a crop in progress.
+        guard tab != .crop else { return showNote("Leave Crop to describe an edit.") }
         let result = DescribedEdit.apply(moves, to: state, has: has)
         guard result.state != state else { return showNote(result.note.isEmpty ? Self.nothingToDo : result.note) }
         tab = .adjust

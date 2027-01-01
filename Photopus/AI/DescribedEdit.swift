@@ -73,7 +73,7 @@ enum DescribedEdit {
         for part in parts {
             let own = moves.filter { $0.part == part }
             if let mask = part.mask, !has(mask) {
-                notes.append("No \(mask.title.lowercased()) found.")
+                notes.append("No \(mask.wanted) found.")
                 continue
             }
             var a = LayerAdjustment()
@@ -176,10 +176,7 @@ extension LayerAdjustment {
     /// Every slider of both added. Tone grades stay as they are: no look changes them.
     func adding(_ other: LayerAdjustment) -> LayerAdjustment {
         var a = self
-        for slider in [\LayerAdjustment.exposure, \.contrast, \.highlights, \.shadows, \.whites, \.blacks, \.temperature, \.tint, \.saturation, \.vibrance,
-                       \.clarity, \.sharpening, \.noiseReduction, \.dehaze] {
-            a[keyPath: slider] += other[keyPath: slider]
-        }
+        for slider in Self.sliders { a[keyPath: slider] += other[keyPath: slider] }
         return a
     }
 }

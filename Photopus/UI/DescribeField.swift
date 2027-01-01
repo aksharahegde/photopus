@@ -30,6 +30,9 @@ struct DescribeField: View {
         .overlay { if contrast == .increased { RoundedRectangle(cornerRadius: 14).strokeBorder(.primary, lineWidth: 1) } }
         .padding(.top, 12)
         .onAppear { isFocused = true }
+        .onChange(of: editor.describeFocus) { isFocused = true }
+        // Clicking the photo or a slider takes the focus, and with it Esc: so the field closes, as a popover would.
+        .onChange(of: isFocused) { if !isFocused && !editor.isDescribing { editor.showsDescribe = false } }
         .onExitCommand { editor.showsDescribe = false }
         .onChange(of: editor.isDescribing) { if !editor.isDescribing { editor.showsDescribe = false } }
         .onChange(of: editor.canDescribe) { if !editor.canDescribe && !editor.isDescribing { editor.showsDescribe = false } }

@@ -57,6 +57,7 @@ struct DescribeTests {
         let r = DescribedEdit.apply([move(.water, .moreColour), move(.whole, .brighter)], to: EditDocumentState()) { $0 != .water }
         #expect(r.state.localEdits.isEmpty && r.state.globalAdjustments.exposure > 0)
         #expect(r.note == "No water found. Photo: brighter.")
+        #expect(DescribedEdit.apply([move(.background, .darker)], to: EditDocumentState()) { _ in false }.note == "No subject found.", "the words the edit list uses")
     }
 
     @Test func blackAndWhiteIsForTheWholePhoto() {
@@ -116,6 +117,16 @@ struct DescribeTests {
         #expect(editor.canDescribe)
         editor.tab = .crop
         #expect(!editor.canDescribe)
+        // Crop opened while the model worked: nothing changes, and the crop in progress stays open.
+        editor.applyDescribed([move(.whole, .brighter)]) { _ in true }
+        #expect(editor.tab == .crop && editor.undoSteps.isEmpty && editor.note == "Leave Crop to describe an edit.")
+    }
+
+    @Test func commandKGivesTheFieldItsFocusBack() async {
+        let editor = await editor()
+        editor.openDescribe()
+        editor.openDescribe()
+        #expect(editor.showsDescribe && editor.describeFocus == 2)
     }
 
     /// Like moving a slider by hand: "brighter" right after Auto says Auto left it too dark.
