@@ -260,7 +260,7 @@ Right after Auto, an "Auto" section with one slider, **Amount**, 0–100%, sits 
 | Selected | Accent fill, white text, 6 pt corners |
 | Turned off | Symbol and name in `.secondary`, with `eye.slash` |
 | Global | Always first. No eye, and cannot be moved, renamed or deleted. |
-| Add | `plus` in the header, opening a menu: Subject, Background, Sky, Water, Brush, Linear Gradient, Radial Gradient |
+| Add | `plus` in the header, opening a menu: Subject, Background, Sky, Water, Plants, Buildings, Ground, Brush, Linear Gradient, Radial Gradient |
 | Rename | Double-click the name, or press `Return` |
 | Reorder | Drag. An accent line shows where it will land. |
 | Delete | `Delete` key. No alert, because undo brings it back. [Apple] |

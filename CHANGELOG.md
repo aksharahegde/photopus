@@ -2,6 +2,10 @@
 
 What people using Photopus will notice. Before 1.0, anything may still change, but edits you have saved should keep opening.
 
+## 1.4 (2 January 2027)
+
+- Plants, Buildings and Ground, in Add Edit: edit the trees and grass, the walls and roofs, or the sand, rock and roads on their own, with the same exact edges as Sky and Water. They never overlap the subject, the sky, the water or each other. The first such edit on a photo takes a moment longer while its edges are drawn. Edits that use them need this version or later.
+
 ## 1.3 (2 January 2027)
 
 - Sky, Water and Land edits meet the subject and each other exactly. A strong Sky edit no longer leaves a light band around a boat or a roof, spills onto the tops of trees, or misses the shallows at the edge of a beach. Sky and water now follow branches, leaves and reflections, and no part of the photo gets two of these edits or none. The first time, macOS downloads a Vision model; until then, photos use the old outlines.

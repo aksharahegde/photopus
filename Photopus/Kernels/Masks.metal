@@ -31,6 +31,14 @@ using namespace metal;
     return float4(float3(a * (1.0 - clamp(subject.r, 0.0, 1.0))), 1);
 }
 
+// A plant's, building's or ground's share: the parts share what land has left once the subject keeps its own edge.
+// With sky, water and the subject, everything adds up to at most 1. See docs/phases/phase-30.md.
+[[stitchable]] float4 partShare(coreimage::sample_t own, coreimage::sample_t a, coreimage::sample_t b, coreimage::sample_t land, coreimage::sample_t subject) {
+    float o = clamp(own.r, 0.0, 1.0), total = o + clamp(a.r, 0.0, 1.0) + clamp(b.r, 0.0, 1.0);
+    if (total > 1.0) o /= total;
+    return float4(float3(o * clamp(clamp(land.r, 0.0, 1.0) - clamp(subject.r, 0.0, 1.0), 0.0, 1.0)), 1);
+}
+
 // A plain mix, so values above 1.0 and below 0 survive.
 [[stitchable]] float4 blendEdit(coreimage::sample_t before, coreimage::sample_t after, coreimage::sample_t mask, float opacity) {
     return mix(before, after, clamp(mask.r, 0.0, 1.0) * opacity);

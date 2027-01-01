@@ -100,7 +100,9 @@ final class Editor {
     enum Search { case finding, missing, found }
     private(set) var subject = Search.finding
     var areas = Search.finding
+    var parts = Search.finding
     @ObservationIgnored var isLookingForAreas = false
+    @ObservationIgnored var isLookingForParts = false
 
     @ObservationIgnored weak var canvas: CanvasMetalView?
     @ObservationIgnored private var sidecar: Sidecar?
@@ -161,7 +163,7 @@ final class Editor {
                 return (photo, state, sidecar, found, photo.hasLocation)
             }.value
             // Another photo's steps would undo onto this one.
-            (areas, isLookingForAreas, undoSteps, redoSteps, draggingAmount) = (.finding, false, [], [], nil)
+            (areas, isLookingForAreas, parts, isLookingForParts, undoSteps, redoSteps, draggingAmount) = (.finding, false, .finding, false, [], [], nil)
             (self.photo, self.untouched, self.sidecar, state) = (photo, untouched, sidecar, untouched)
             (self.hasLocation, bookmark) = (hasLocation, try? url.bookmarkData(options: .minimalBookmark))
             Self.open.add(self)
@@ -401,6 +403,7 @@ final class Editor {
         if isAuto { _ = await photo.depth.find(in: photo) }
         if isAuto || state.localEdits.contains(where: \.mask.needsSubject) { _ = await photo.subject.find(in: photo) }
         if state.localEdits.contains(where: \.mask.needsAreas) { _ = await photo.areas.find(in: photo) }
+        if state.localEdits.contains(where: \.mask.needsParts) { _ = await photo.areas.findParts(in: photo) }
     }
 
     /// Works out the edits while the user is still choosing a format and a name. Then only writing the file is left.

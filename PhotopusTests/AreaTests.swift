@@ -135,20 +135,113 @@ struct AreaTests {
         #expect(AreaMasks.agreement(none, with: label, 10, 10) == 0)
     }
 
-    /// On real photos, with the model and Vision's segmenter: everything adds up, and the subject and sky never overlap.
+    // MARK: Phase 30, plants, buildings and ground
+
+    @Test func labelsGoToTheirParts() {
+        for (kinds, area) in [([187], 0), ([148, 155, 178], 1), ([184, 193, 119, 64], 3),
+                              ([128, 197, 151, 171, 175, 176, 177, 199, 112, 180, 181, 161, 95, 166], 4),
+                              ([154, 159, 194, 125, 198, 192, 149, 191, 147, 144, 145, 118, 190, 200], 5), ([1, 3, 9, 185, 189], 2)] as [([Int32], Int)] {
+            #expect(kinds.allSatisfy { AreaMasks.area(of: $0) == area }, "\(kinds) → \(area)")
+        }
+    }
+
+    /// A small roof on the horizon is its own patch now. It must not join the sky around it, as it would if parts joined like sky.
+    @Test func skyAndWaterStayAsTheyWere() {
+        var raw = Self.scene
+        for y in 30..<33 { for x in 40..<44 { raw[y * 90 + x] = 4 } } // a roof under the sky, 0.15% of the photo
+        for y in 40..<60 { for x in 50..<90 { raw[y * 90 + x] = 3 } } // trees, 10%
+        raw[5 * 90 + 5] = 5 // "ground" in the sky
+        let areas = AreaMasks.areas(raw, 90), before = AreaMasks.withoutIslands(raw.map { min($0, 2) }, 90)
+        #expect(areas.map { $0 < 2 ? $0 : 2 } == before, "sky and water exactly as with three areas")
+        #expect(areas[31 * 90 + 41] == 2, "the roof joins the land around it, not the sky")
+        #expect(areas[50 * 90 + 70] == 3, "real trees stay")
+        #expect(areas[5 * 90 + 5] == 0)
+    }
+
+    @Test func partsShareWhatLandLeaves() {
+        let e = CGRect(x: 0, y: 0, width: 4, height: 4)
+        func grey(_ v: Double) -> CIImage { Fixtures.color(v, v, v).cropped(to: e) }
+        func share(_ own: Double, _ a: Double, _ b: Double, land: Double, subject: Double) -> Float {
+            Kernels.partShare(grey(own), grey(a), grey(b), grey(land), grey(subject)).pixel(0.5, 0.5)[0]
+        }
+        #expect(abs(share(1, 0, 0, land: 1, subject: 0) - 1) < 0.01)
+        #expect(abs(share(1, 1, 0, land: 0.8, subject: 0.3) - 0.25) < 0.01, "split with another part, in what is left of the land")
+        #expect(abs(share(0.5, 0.2, 0.1, land: 1, subject: 0) - 0.5) < 0.01, "no overlap, no change")
+        #expect(share(1, 0, 0, land: 0.2, subject: 0.5) < 0.01, "the subject and the sky came first")
+    }
+
+    /// Sky top third, water bottom left, then plants, buildings and ground in the land.
+    private static let parts = scene.enumerated().map { i, area in area != 2 ? area : i % 90 < 60 ? 3 : i / 90 < 60 ? 4 : 5 }
+
+    @Test func partsAddUpWithTheRest() throws {
+        let photo = try photo(Fixtures.jpeg, Self.parts)
+        for extent in [photo.proxy(for: .init()).image.extent, CGRect(origin: .zero, size: photo.size)] {
+            let masks = try [Mask.sky, .water, .plants, .buildings, .ground, .land].map { try #require(photo.mask($0, in: extent)) }
+            let values = masks.map { $0.pixels(fit: CGSize(width: 120, height: 80)) }
+            let pixels = values[0].indices.filter { $0 % 4 == 0 }
+            #expect(pixels.allSatisfy { i in (0..<5).map { values[$0][i] }.reduce(0, +) < 1.01 }, "never more than 1")
+            #expect(pixels.allSatisfy { i in abs(values[0][i] + values[1][i] + values[5][i] - 1) < 0.01 }, "Land is still all but sky and water")
+            #expect(masks[2].pixel(0.3, 0.5)[0] > 0.99 && masks[3].pixel(0.8, 0.5)[0] > 0.99 && masks[4].pixel(0.8, 0.1)[0] > 0.99)
+            #expect(masks[2].pixel(0.8, 0.5)[0] < 0.01 && masks[2].pixel(0.5, 0.9)[0] < 0.01, "plants stay out of buildings and sky")
+        }
+        #expect(abs(photo.areas.share(.plants) - 2250 / 8100) < 0.01 && abs(photo.areas.share(.land) - 0.5) < 0.01)
+    }
+
+    @Test func aPartWithoutSkyOrWaterIsNotWhite() throws {
+        let photo = try photo(Fixtures.jpeg, (0..<90 * 90).map { $0 % 90 < 45 ? 3 : 2 }), extent = CGRect(origin: .zero, size: photo.size)
+        let plants = try #require(photo.mask(.plants, in: extent))
+        #expect(plants.pixel(0.2, 0.5)[0] > 0.99 && plants.pixel(0.8, 0.5)[0] < 0.01)
+        #expect(photo.mask(.buildings, in: extent) == nil && photo.areas.share(.buildings) == 0, "none, so Add Edit disables it")
+        #expect(try #require(photo.mask(.land, in: extent)).pixel(0.8, 0.5)[0] > 0.999)
+    }
+
+    /// Until their edges are drawn, the parts have no mask, so the edit shows it is still looking; sky and water need not wait.
+    @Test func partsWaitForTheirEdges() throws {
+        let photo = try Photo(url: Fixtures.jpeg), extent = CGRect(origin: .zero, size: photo.size)
+        photo.areas.set(Self.parts, 90, 90, arePartsDrawn: false)
+        #expect(photo.mask(.plants, in: extent) == nil && photo.mask(.sky, in: extent) != nil && photo.areas.share(.plants) > 0)
+        #expect(!photo.known.parts)
+    }
+
+    /// 1.3 says "newer" for 5 rather than failing to read the new masks, also with Dehaze, which says 4.
+    @Test func filesWithPartsSayFive() async throws {
+        let edits = folder(), editor = await open(Fixtures.jpeg, in: edits)
+        func version() throws -> Int {
+            Sidecar.waitForSaves()
+            let files = try FileManager.default.contentsOfDirectory(at: edits, includingPropertiesForKeys: nil).filter { $0.pathExtension == "photopus" }
+            return try JSONDecoder().decode(EditDocumentState.self, from: Data(contentsOf: #require(files.first))).schemaVersion
+        }
+        editor.addEdit(.plants)
+        #expect(try version() == 5)
+        editor.change("Dehaze") { $0.globalAdjustments.dehaze = 20 }
+        #expect(try version() == 5)
+        let again = await open(Fixtures.jpeg, in: edits)
+        #expect(again.state.localEdits.map(\.mask) == [.plants] && !again.isLocked)
+        editor.undo()
+        editor.undo()
+        #expect(try version() == 1)
+    }
+
+    /// On real photos, with the model and Vision's segmenter: everything adds up, and the subject, sky, water and parts never overlap.
     @Test func realPhotosAddUp() async throws {
         for url in Fixtures.real {
             let photo = try Photo(url: url)
+            _ = await photo.subject.find(in: photo)
+            let start = ContinuousClock.now
             guard await photo.areas.find(in: photo) else { print("value scene: no model"); return }
-            guard photo.areas.share(.sky) + photo.areas.share(.water) > 0.02 else { continue }
+            let found = ContinuousClock.now
+            #expect(await photo.areas.findParts(in: photo))
+            print("value scene \(url.lastPathComponent): found in \(found - start), parts in \(ContinuousClock.now - found)")
             let extent = photo.proxy(for: .init()).image.extent, size = CGSize(width: 160, height: 120)
             let none = [Float](repeating: 0, count: Int(size.width * size.height) * 4)
             // A photo without water has no Water mask.
             let masks = [Mask.sky, .water, .land].map { photo.mask($0, in: extent)?.pixels(fit: size) ?? none }
             let subject = photo.mask(.subject, in: extent)?.pixels(fit: size) ?? none
+            let parts = [Mask.plants, .buildings, .ground].map { photo.mask($0, in: extent)?.pixels(fit: size) ?? none }
             let sums = masks[0].indices.filter { $0 % 4 == 0 }.map { masks[0][$0] + masks[1][$0] + masks[2][$0] }
-            let overlap = masks[0].indices.filter { $0 % 4 == 0 }.map { subject[$0] + masks[0][$0] + masks[1][$0] }.max() ?? 0
-            print("value scene \(url.lastPathComponent): sky \(Int(photo.areas.share(.sky) * 100))% water \(Int(photo.areas.share(.water) * 100))%, subject + sky + water at most \(overlap)")
+            let overlap = masks[0].indices.filter { $0 % 4 == 0 }.map { i in subject[i] + masks[0][i] + masks[1][i] + parts.map { $0[i] }.reduce(0, +) }.max() ?? 0
+            let shares = [Mask.sky, .water, .plants, .buildings, .ground].map { "\($0.title.lowercased()) \(Int(photo.areas.share($0) * 100))%" }.joined(separator: " ")
+            print("value scene \(url.lastPathComponent): \(shares), all together at most \(overlap)")
             #expect(sums.allSatisfy { abs($0 - 1) < 0.01 })
             #expect(overlap < 1.02)
         }

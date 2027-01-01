@@ -158,6 +158,9 @@ struct AddEditItems: View {
         item(.background)
         item(.sky)
         item(.water)
+        item(.plants)
+        item(.buildings)
+        item(.ground)
         if hasShortcut { item(.newBrush).keyboardShortcut("b", modifiers: []) } else { item(.newBrush) }
         item(.newLinear)
         item(.newRadial)

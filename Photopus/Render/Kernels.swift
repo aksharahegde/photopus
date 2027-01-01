@@ -31,6 +31,7 @@ enum Kernels {
     static let invertMask = load("invertMask")
     static let landMask = load("landMask")
     static let areaShare = load("areaShare")
+    static let partShare = load("partShare")
     static let blendEdit = load("blendEdit")
     static let maskOverlay = load("maskOverlay")
     static let hdrStripes = load("hdrStripes")

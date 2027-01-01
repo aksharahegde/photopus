@@ -158,7 +158,7 @@ struct RandomUseTests {
             case 6: let v = random(-5...5); editor.change("Exposure") { $0.globalAdjustments.exposure = v }
             case 7...10: editor.undo()
             case 11...12: editor.redo()
-            case 13...14 where editor.state.localEdits.count < 6: editor.addEdit([.newLinear, .newRadial, .newBrush, .subject, .background, .sky, .water, .land].randomElement(using: &dice)!)
+            case 13...14 where editor.state.localEdits.count < 6: editor.addEdit([.newLinear, .newRadial, .newBrush, .subject, .background, .sky, .water, .land, .plants, .buildings, .ground].randomElement(using: &dice)!)
             case 15: if let id { editor.deleteEdit(id) }
             case 16: if let id { editor.duplicateEdit(id) }
             case 17: if let id { editor.moveEdit(id, by: Bool.random(using: &dice) ? 1 : -1) }

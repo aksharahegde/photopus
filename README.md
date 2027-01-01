@@ -10,7 +10,7 @@ Photopus is a native Mac app, free and open source. Make as many local edits as 
 
 <sub>Photo: Alaska Region U.S. Fish & Wildlife Service, public domain</sub>
 
-> **Status: 1.3.** **[Download the DMG](https://github.com/aksharahegde/photopus/releases/latest)**, or [build it yourself](#build-it).
+> **Status: 1.4.** **[Download the DMG](https://github.com/aksharahegde/photopus/releases/latest)**, or [build it yourself](#build-it).
 
 ## What it does
 
@@ -58,7 +58,7 @@ xcodebuild -downloadComponent MetalToolchain   # Apple's shader compiler, once p
 open Photopus.xcodeproj
 ```
 
-Press Run in Xcode. Without the models the app still works, except for automatic focus in Lens Blur and the Sky and Water masks.
+Press Run in Xcode. Without the models the app still works, except for automatic focus in Lens Blur and the Sky, Water, Plants, Buildings and Ground masks.
 
 To make a DMG you can install from, run `./scripts/package.sh`. It ends up in `build/`.
 
@@ -98,7 +98,7 @@ Photopus works fully without one. To scan photos with a vision model (coming in 
 
 ## How it works
 
-SwiftUI for the window, Core Image and Metal for the picture, Apple's Vision for subject masks and for the edges of sky and water, and Core ML for depth and for finding sky and water. There are no package dependencies.
+SwiftUI for the window, Core Image and Metal for the picture, Apple's Vision for subject masks and for the edges of the scene's parts, and Core ML for depth and for finding sky, water, plants, buildings and ground. There are no package dependencies.
 
 The preview and the export run the same edit steps, and a test compares the two. Speed measurements, including what is still slow, are in [phase 10](docs/phases/phase-10.md).
 
