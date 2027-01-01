@@ -96,6 +96,13 @@ final class Editor {
     /// Auto is looking at the photo.
     var isFindingAuto = false
     var showsNothingToDo = false
+    /// Describe an Edit: whether its field shows, whether the model is working, and what it did.
+    var showsDescribe = false
+    /// Counts ⌘K presses, so the field takes its focus back when it is already open.
+    var describeFocus = 0
+    var isDescribing = false
+    var note: String?
+    @ObservationIgnored var noteTask: Task<Void, Never>?
 
     enum Search { case finding, missing, found }
     private(set) var subject = Search.finding

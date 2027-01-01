@@ -20,6 +20,7 @@ struct EditorWindow: View {
             .overlay { if isSlow { ProgressView() } }
             .overlay { if isDropTarget { Rectangle().strokeBorder(Color.accentColor, lineWidth: 3) } }
             .overlay(alignment: .top) { badge }
+            .overlay(alignment: .top) { if editor.showsDescribe, editor.photo != nil { DescribeField(editor: editor) } }
             .frame(minWidth: 500, minHeight: 500)
             .inspector(isPresented: .init(get: { showsInspector && editor.photo != nil }, set: { if editor.photo != nil { showsInspector = $0 } })) {
                 // An overlay, so the panel's size does not depend on what is inside. Otherwise macOS measures every row again whenever a number changes.
@@ -76,7 +77,7 @@ struct EditorWindow: View {
     }
 
     @ViewBuilder private var badge: some View {
-        let text = editor.showsOriginal ? "Original" : editor.previewsSDR && editor.isHDR ? "SDR Preview" : editor.showsFocusHint && editor.canFocus ? "Click to change focus" : editor.showsNothingToDo ? Editor.nothingToDo : nil
+        let text = editor.showsOriginal ? "Original" : editor.previewsSDR && editor.isHDR ? "SDR Preview" : editor.showsFocusHint && editor.canFocus ? "Click to change focus" : editor.note ?? (editor.showsNothingToDo ? Editor.nothingToDo : nil)
         ZStack {
             if let text, editor.photo != nil {
                 Text(text)

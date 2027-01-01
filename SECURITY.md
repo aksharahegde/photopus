@@ -27,6 +27,7 @@ A file that only crashes the app is a normal bug, unless you think it can do mor
   - Test sends a 64-pixel picture made in code, never one of your photos.
   - A provider outside your Mac and home network must use `https`, and Settings warns that photos go to it. API keys are kept in the Keychain.
   - No extra headers and no telemetry. Nothing identifies you to the provider beyond your API key.
+- Describe an Edit uses Apple's on-device Foundation Models. Only the words you type go to it, not the photo, and nothing leaves your Mac.
 - The first time Photopus looks for sky or water, macOS downloads Apple's segmentation model for Vision. That is Apple's own download, like other system models, and it sends no photo.
 
 ## What it does not do

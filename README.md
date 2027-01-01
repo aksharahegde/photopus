@@ -10,7 +10,7 @@ Photopus is a native Mac app, free and open source. Make as many local edits as 
 
 <sub>Photo: Alaska Region U.S. Fish & Wildlife Service, public domain</sub>
 
-> **Status: 1.4.** **[Download the DMG](https://github.com/aksharahegde/photopus/releases/latest)**, or [build it yourself](#build-it).
+> **Status: 1.5.** **[Download the DMG](https://github.com/aksharahegde/photopus/releases/latest)**, or [build it yourself](#build-it).
 
 ## What it does
 
@@ -80,6 +80,10 @@ Double-click a slider to reset it.
 In `~/Library/Application Support/Photopus/Edits`, one small JSON file per photo. Nothing is written next to your photos. You can rename or move a photo, and Photopus finds its edits again.
 
 Edits do not sync between Macs. To use the result somewhere else, export the photo.
+
+## Describe an edit
+
+With Apple Intelligence turned on, **Image ▸ Describe an Edit…** (⌘K) turns words such as "make the sky bluer and the trees greener" into ordinary edits. Apple's on-device model only chooses from lists (a part, a look, an amount), and Photopus turns each choice into slider values. It runs on your Mac and sees only your words, never the photo.
 
 ## AI provider (optional)
 
