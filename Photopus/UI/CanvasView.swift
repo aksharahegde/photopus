@@ -262,7 +262,7 @@ final class CanvasMetalView: MTKView, MTKViewDelegate {
         let needsFull = needsFull(photo, scale)
         guard isDragging else { return needsFull ? .full : .preview }
         // Clarity and sharpening take about 3.5 ms each at preview size, and everything else very little.
-        func slow(_ a: LayerAdjustment) -> Int { (a.clarity != 0 ? 1 : 0) + (a.sharpening != 0 ? 1 : 0) }
+        func slow(_ a: LayerAdjustment) -> Int { (a.clarity != 0 ? 1 : 0) + (a.sharpening != 0 ? 1 : 0) + (a.noiseReduction != 0 ? 1 : 0) }
         func slow(_ edits: some Sequence<LocalEdit>) -> Int { edits.reduce(0) { $0 + ($1.isEnabled && $1.opacity > 0 ? slow($1.adjustments) : 0) } }
         let blur = state.lensBlur.isActive ? 2 : 0
         let all = slow(state.globalAdjustments) + slow(state.localEdits) + blur

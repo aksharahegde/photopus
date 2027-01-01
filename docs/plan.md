@@ -549,6 +549,18 @@ For Release timings add `-configuration Release ENABLE_TESTABILITY=YES ENABLE_HA
 
 ---
 
+## Phase 22: Noise Reduction
+
+**Goal:** A Noise Reduction slider, set by Auto from measured noise.
+
+**Detailed plan:** [phases/phase-22.md](phases/phase-22.md)
+
+- [x] Slider in Detail: an edge-preserving filter on brightness plus colour smoothing, sized to the photo. Files using it say schema 3.
+- [x] Auto measures noise at full size, in brightness and colour, and acts only on colour-speckled noise.
+- [x] Clean test photos get none. Three noisy ones get 32–79, losing 23–60% of their brightness noise and 66–100% of their colour noise.
+
+---
+
 ## Risks
 
 | Risk | Phase | Early sign | Fallback |

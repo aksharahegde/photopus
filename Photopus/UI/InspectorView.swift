@@ -25,7 +25,7 @@ enum AdjustSection: String, CaseIterable {
         case .light: [\.exposure, \.contrast, \.highlights, \.shadows, \.whites, \.blacks]
         case .color: [\.temperature, \.tint, \.saturation, \.vibrance]
         case .grading: [\.shadowGrade, \.midtoneGrade, \.highlightGrade]
-        case .detail: [\.clarity, \.sharpening]
+        case .detail: [\.clarity, \.sharpening, \.noiseReduction]
         }
     }
 }
@@ -150,6 +150,7 @@ struct InspectorView: View {
             section(.detail) {
                 slider("Clarity", \.clarity)
                 slider("Sharpening", \.sharpening, 0...100)
+                slider("Noise Reduction", \.noiseReduction, 0...100)
             }
         }
         .formStyle(.grouped)

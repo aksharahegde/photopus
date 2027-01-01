@@ -5,6 +5,8 @@ import CoreGraphics
 struct AutoFacts: Equatable, Sendable {
     /// The darkest and brightest twentieth start here, and half the photo is darker than `middle`.
     var dark = -2.0, middle = 0.0, bright = 1.0
+    /// How noisy the photo is at full size, as standard deviations in stops: in brightness, and in colour. See `AutoFacts.noise(in:)`.
+    var noise = 0.0, colourNoise = 0.0
     var hasPerson = false
     var subjects = 0
     /// The part of the photo the subjects cover, 0...1.
@@ -101,6 +103,7 @@ enum AutoEdit {
             if before.temperature == 0, before.tint == 0 { s.globalAdjustments.temperature += 4 }
             if before.vibrance == 0 { s.globalAdjustments.vibrance += 8 }
         }
+        if before.noiseReduction == 0 { s.globalAdjustments.noiseReduction = noiseReduction(f, night: scenes.contains(.night)) }
         for (mask, adjustments) in edits {
             if let i = s.localEdits.firstIndex(where: { $0.mask == mask && $0.isAuto == true }) {
                 s.localEdits[i] = LocalEdit(id: s.localEdits[i].id, name: s.localEdits[i].name, mask: mask, adjustments: adjustments, isAuto: true)
@@ -217,6 +220,14 @@ enum AutoEdit {
         if a.temperature == 0, a.tint == 0, let white = white(f) { (a.temperature, a.tint) = (white.temperature, white.tint) }
     }
 
+    /// From docs/phases/phase-22.md. Only for a sensor's noise, which is speckled with colour: texture (fabric, paper,
+    /// leaves) is brightness alone, and a camera that already cleaned its JPEG leaves little colour noise. On the test photos
+    /// clean ones read at most 0.016 in colour, and noisy ones 0.05 and up. Then as strong as the noise, at most 80.
+    static func noiseReduction(_ f: AutoFacts, night: Bool) -> Double {
+        guard f.colourNoise >= 0.02, f.noise.isFinite, f.colourNoise.isFinite else { return 0 }
+        return limited(15 + max(f.noise, f.colourNoise / 2) * 150 + (night ? 10 : 0), 0...80).rounded()
+    }
+
     /// Part of an Auto, from docs/phases/phase-20.md: every slider and effect Auto moved goes `amount` of the way from
     /// `before` to `full`. Auto's new local edits fade in by opacity. Straightening stays: it corrects rather than looks.
     static func blend(_ before: EditDocumentState, _ full: EditDocumentState, amount: Double) -> EditDocumentState {
@@ -226,7 +237,7 @@ enum AutoEdit {
         func mix(_ a: LayerAdjustment, _ b: LayerAdjustment) -> LayerAdjustment {
             var m = b
             for p in [\LayerAdjustment.exposure, \.contrast, \.highlights, \.shadows, \.whites, \.blacks, \.temperature, \.tint,
-                      \.saturation, \.vibrance, \.clarity, \.sharpening] { m[keyPath: p] = mix(a[keyPath: p], b[keyPath: p]) }
+                      \.saturation, \.vibrance, \.clarity, \.sharpening, \.noiseReduction] { m[keyPath: p] = mix(a[keyPath: p], b[keyPath: p]) }
             (m.shadowGrade, m.midtoneGrade, m.highlightGrade) = (mix(a.shadowGrade, b.shadowGrade), mix(a.midtoneGrade, b.midtoneGrade), mix(a.highlightGrade, b.highlightGrade))
             return m
         }

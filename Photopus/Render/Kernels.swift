@@ -18,6 +18,7 @@ enum Kernels {
     static let logMoments = load("logMoments")
     static let guidedCoefficients = load("guidedCoefficients")
     static let clarity = load("clarity")
+    static let denoise = load("denoise")
     static let rollOff = load("rollOff")
     static let rollOffMasked = load("rollOffMasked")
     static let raisePeak = load("raisePeak")

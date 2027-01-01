@@ -229,7 +229,7 @@ Double-click works on the system slider on macOS 27. [Measured]
 | Exposure | −5 to +5 | `+0.35` |
 | Contrast, Highlights, Shadows, Whites, Blacks | −100 to +100 | `+25` |
 | Temperature, Tint, Saturation, Vibrance, Clarity | −100 to +100 | `+25` |
-| Sharpening, Opacity | 0 to 100 | `80` |
+| Sharpening, Noise Reduction, Opacity | 0 to 100 | `80` |
 
 ### 9.2 Section
 
@@ -310,7 +310,7 @@ Name the brush's slider "Brush Opacity", so it is not confused with the edit's o
 |---|---|
 | Light | Exposure, Contrast, Highlights, Shadows, Whites, Blacks |
 | Color | Temperature, Tint, Saturation, Vibrance |
-| Detail | Clarity, Sharpening |
+| Detail | Clarity, Sharpening, Noise Reduction |
 
 When **Global** is selected, Light also has a **Dynamic Range** pop-up: HDR or Standard. If the screen cannot show HDR, a `.subheadline` note under it says: "This display can't show HDR. You're seeing the standard version."
 
