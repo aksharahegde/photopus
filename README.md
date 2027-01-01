@@ -81,6 +81,10 @@ In `~/Library/Application Support/Photopus/Edits`, one small JSON file per photo
 
 Edits do not sync between Macs. To use the result somewhere else, export the photo.
 
+## Describe an edit
+
+With Apple Intelligence turned on, **Image ▸ Describe an Edit…** (⌘K) turns words such as "make the sky bluer and the trees greener" into ordinary edits. Apple's on-device model only chooses from lists (a part, a look, an amount), and Photopus turns each choice into slider values. It runs on your Mac and sees only your words, never the photo.
+
 ## AI provider (optional)
 
 Photopus works fully without one. To scan photos with a vision model (coming in a later version), open **Photopus ▸ Settings ▸ AI**, choose Ollama, LM Studio, OpenAI, OpenRouter or any OpenAI-compatible URL, pick a vision model and press **Test**. With a local provider nothing leaves your Mac. With a remote one, the photos you scan are sent to it, and Settings says so. API keys are kept in the Keychain. Because Photopus is not signed by Apple, macOS may ask once after an update before Photopus can read a saved key.

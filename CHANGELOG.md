@@ -2,6 +2,10 @@
 
 What people using Photopus will notice. Before 1.0, anything may still change, but edits you have saved should keep opening.
 
+## Unreleased
+
+- Describe an Edit (Image ▸ Describe an Edit…, ⌘K): type what you want, such as "make the sky bluer and the trees greener" or "darken the background a lot", and Photopus makes the edits: sliders for the whole photo, and Sky, Plants, Background and other edits for the parts you name. It is one undo step, and everything it sets is an ordinary slider you can move after. It uses Apple Intelligence on your Mac, and only your words, never the photo.
+
 ## 1.4 (2 January 2027)
 
 - Plants, Buildings and Ground, in Add Edit: edit the trees and grass, the walls and roofs, or the sand, rock and roads on their own, with the same exact edges as Sky and Water. They never overlap the subject, the sky, the water or each other. The first such edit on a photo takes a moment longer while its edges are drawn. Edits that use them need this version or later.

@@ -461,6 +461,9 @@ One glass capsule at the top centre of the canvas, 12 pt below the toolbar. It i
 | SDR Preview | While previewing an HDR photo in SDR |
 | Click to change focus | Lens Blur Auto turned on. Fades after 3 seconds. |
 | Nothing to change | Auto or Auto Crop found nothing to do. Fades after 3 seconds. |
+| What Describe an Edit did, such as "Sky: cooler. Plants: more colour." | After Describe an Edit. Fades after 4 seconds. |
+
+**Describe an Edit field** (Image ▸ Describe an Edit…, ⌘K): a glass rounded rectangle, 420 pt wide, in the same place at the top centre. It holds the Apple Intelligence symbol, a plain text field and a small spinner while it works. Under it, in `.caption` secondary: "On this Mac, with Apple Intelligence. Only your words are used." Return applies and closes it; Esc closes it. When Apple Intelligence can't be used, it shows why instead of the field.
 
 It uses `.callout`, 12 pt side padding and 6 pt top and bottom, and does not respond to clicks.
 
@@ -554,6 +557,7 @@ Single-letter keys follow Photos where it has one. They are ignored while typing
 | | Crop | `C` | same |
 | | Auto | | same |
 | | Auto Crop | | Crop tab only |
+| | Describe an Edit… | `⌘K` | Not in the Crop tab |
 | | Auto Learns From My Edits | | A tick; on by default, for every window |
 | | Forget What Auto Learned | | Dimmed when there's nothing to forget |
 | | Add Edit ▸ | `B` for Brush | |

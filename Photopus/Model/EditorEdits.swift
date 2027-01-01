@@ -140,24 +140,18 @@ extension Editor {
         // Pressing B twice must not leave an empty edit behind.
         guard canEdit, mask != .newBrush || selectedEdit?.mask != mask else { return }
         tab = .adjust
-        let edit = LocalEdit(name: freeName(mask.title), mask: mask)
+        let edit = LocalEdit(name: state.freeName(mask.title), mask: mask)
         change("Add \(mask.title)") { $0.localEdits.append(edit) }
         selection = edit.id
         if mask.isBrush { canvas?.window?.makeFirstResponder(canvas) }
     }
 
-    /// "Subject", then "Subject 2". A copy of "Subject 2" becomes "Subject 3".
-    private func freeName(_ wanted: String) -> String {
-        let base = wanted.replacing(/\ \d+$/, with: "")
-        let taken = Set(state.localEdits.map(\.name))
-        return taken.contains(base) ? (2...).lazy.map { "\(base) \($0)" }.first { !taken.contains($0) }! : base
-    }
 
     func duplicateEdit(_ id: UUID) {
         guard canEdit, let i = state.localEdits.firstIndex(where: { $0.id == id }) else { return }
         var copy = state.localEdits[i]
         copy.id = UUID()
-        copy.name = freeName(copy.name)
+        copy.name = state.freeName(copy.name)
         copy.isAuto = nil // now it is the user's
         change("Duplicate Edit") { $0.localEdits.insert(copy, at: i + 1) }
         selection = copy.id
@@ -188,5 +182,14 @@ extension Editor {
 
     func moveEdit(_ id: UUID, by offset: Int) {
         if let from = state.localEdits.firstIndex(where: { $0.id == id }) { moveEdit(id, to: from + offset) }
+    }
+}
+
+extension EditDocumentState {
+    /// "Subject", then "Subject 2". A copy of "Subject 2" becomes "Subject 3".
+    func freeName(_ wanted: String) -> String {
+        let base = wanted.replacing(/\ \d+$/, with: "")
+        let taken = Set(localEdits.map(\.name))
+        return taken.contains(base) ? (2...).lazy.map { "\(base) \($0)" }.first { !taken.contains($0) }! : base
     }
 }
