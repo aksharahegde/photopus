@@ -115,6 +115,49 @@ struct AITests {
         #expect(Stub.requests.withLock { $0.count } == 2)
     }
 
+    @Test func retriesWithoutEachRefusedOption() async throws {
+        let client = Self.client { request in
+            let body = (try? JSONSerialization.jsonObject(with: request.bodyData) as? [String: Any]) ?? [:]
+            if body["reasoning_effort"] != nil { return (400, #"{"error":{"message":"Unrecognized request argument supplied: reasoning_effort"}}"#) }
+            if body["response_format"] != nil { return (400, #"{"error":{"message":"response_format is not supported"}}"#) }
+            return (200, Self.reply(#"{"top":"blue","bottom":"green"}"#))
+        }
+        _ = try await client.test()
+        #expect(Stub.requests.withLock { $0.count } == 3)
+        let first = try JSONSerialization.jsonObject(with: #require(Stub.requests.withLock { $0.first }).bodyData) as? [String: Any]
+        #expect(first?["reasoning_effort"] as? String == "none", "thinking off unless the provider refuses it")
+    }
+
+    @Test func otherBadRequestsAreNotRetried() async throws {
+        let client = Self.client { _ in (400, #"{"error":{"message":"context too long"}}"#) }
+        await #expect(throws: AIClient.Failure.server(400, "context too long")) { try await client.test() }
+        #expect(Stub.requests.withLock { $0.count } == 1)
+    }
+
+    // MARK: Scan (Phase 29)
+
+    @Test func readsAScanLeniently() throws {
+        let answer = #"""
+        {"parts": [{"name": "sky", "kind": "Sky", "box": [0, 0, 1000, 400], "confidence": 0.9},
+                   {"label": "boat", "kind": "vessel", "bbox_2d": [600, 800, 200, 500]},
+                   {"name": "speck", "kind": "water", "box": [10, 10, 11, 11]},
+                   {"name": "broken", "box": [1, 2, 3]}],
+         "has_sky": 1.4, "has_water": "0.2",
+         "photo_kind": {"value": "Landscape", "confidence": 0.8}, "sky": "blue",
+         "scenes": {"night": 0.1, "sunset": 0.7, "party": 0.9}, "extra": true}
+        """#
+        let scan = try #require(AIScan.read(Data(answer.utf8)))
+        #expect(scan.parts.count == 2, "no speck, no broken box")
+        #expect(scan.parts[0].kind == .sky && scan.parts[0].box == CGRect(x: 0, y: 0.6, width: 1, height: 0.4), "top 40% is y 0.6...1 with y up")
+        #expect(scan.parts[1].name == "boat" && scan.parts[1].kind == .other && scan.parts[1].confidence == 0.5)
+        #expect(abs(scan.parts[1].box.minX - 0.2) < 1e-9 && abs(scan.parts[1].box.maxY - 0.5) < 1e-9, "corners in either order")
+        #expect(scan.sky == 1 && scan.water == 0.2)
+        #expect(scan.photoKind == .init(value: .landscape, confidence: 0.8))
+        #expect(scan.skyKind == .init(value: .blue, confidence: 0.5))
+        #expect(scan.scenes == [.night: 0.1, .sunset: 0.7])
+        #expect(AIScan.read(Data(#"{"answer": "a boat"}"#.utf8)) == nil, "nothing usable")
+    }
+
     @Test(arguments: [
         (401, #"{"error":{"message":"Incorrect API key"}}"#, AIClient.Failure.keyRefused),
         (403, "", AIClient.Failure.keyRefused),
