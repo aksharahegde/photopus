@@ -290,7 +290,11 @@ struct BrushEditingTests {
         editor.addEdit(.newBrush)
         let window = BrushWindow(contentRect: CGRect(origin: .zero, size: size), styleMask: [.titled], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
-        window.contentView = BrushHost(rootView: AnyView(CanvasView(editor: editor).overlay { MaskHandles(editor: editor) }.frame(width: size.width, height: size.height)))
+        // A plain view holds the canvas, so the text view below can sit next to it: SwiftUI warns when one is added inside its own view.
+        let root = NSView(frame: CGRect(origin: .zero, size: size)), host = BrushHost(rootView: AnyView(CanvasView(editor: editor).overlay { MaskHandles(editor: editor) }.frame(width: size.width, height: size.height)))
+        host.frame = root.bounds
+        root.addSubview(host)
+        window.contentView = root
         window.orderFront(nil)
         defer { window.close() }
         try await Task.sleep(for: .milliseconds(300))

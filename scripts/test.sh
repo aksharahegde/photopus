@@ -2,6 +2,8 @@
 # Builds and runs all tests. The ones that move the mouse or measure time run on their own, or they fail now and then.
 set -euo pipefail
 cd "$(dirname "$0")/.."
+# Core ML warns about a priority inversion inside Apple's code, and XCTest then hangs for good while it looks up where the warning came from.
+export TEST_RUNNER_XCTDisableRuntimeIssues=1
 
 # The last option keeps a failing test from stalling for minutes.
 options=(-scheme Photopus -destination 'platform=macOS,arch=arm64' -derivedDataPath build/debug -collect-test-diagnostics never)
