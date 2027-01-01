@@ -23,6 +23,8 @@ enum Kernels {
     static let hazeMoments = load("hazeMoments")
     static let hazeCoefficients = load("hazeCoefficients")
     static let dehaze = load("dehaze")
+    static let hazeByDepth = load("hazeByDepth")
+    static let hazeWeight = load("hazeWeight")
     static let rollOff = load("rollOff")
     static let rollOffMasked = load("rollOffMasked")
     static let raisePeak = load("raisePeak")

@@ -11,6 +11,11 @@ final class DepthMap: Sendable {
         var small: CIImage
         /// The unedited photo at preview size, for finding edges.
         var guide: CIImage
+        /// Everything at one distance, or the model failed: all zeros. Added haze then ignores depth.
+        var isFlat = false
+
+        /// For added haze, nil when it would read the whole photo as far.
+        var haze: CIImage? { isFlat ? nil : small }
 
         /// Averaged over a few pixels, so one odd pixel cannot decide the focus.
         func depth(at p: CGPoint) -> Float {
@@ -55,11 +60,11 @@ final class DepthMap: Sendable {
 
     /// Stretches the values to 0...1. A flat scene becomes all zeros, which blurs nothing.
     func set(_ raw: [Float], _ width: Int, _ height: Int, guide: CIImage) {
-        let low = raw.min() ?? 0, range = (raw.max() ?? 0) - low
-        let values = raw.map { range > 1e-4 && $0.isFinite ? ($0 - low) / range : 0 }
+        let low = raw.min() ?? 0, range = (raw.max() ?? 0) - low, isFlat = !(range > 1e-4)
+        let values = raw.map { !isFlat && $0.isFinite ? ($0 - low) / range : 0 }
         let image = CIImage(bitmapData: values.withUnsafeBytes { Data($0) }, bytesPerRow: width * 4, size: CGSize(width: width, height: height), format: .Rf, colorSpace: nil)
         let small = Renderer.shared.bake(image, format: .r16Float)
-        state.withLock { $0 = Found(values: values, width: width, height: height, small: small, guide: guide) }
+        state.withLock { $0 = Found(values: values, width: width, height: height, small: small, guide: guide, isFlat: isFlat) }
     }
 
     /// Depth in greys, near is bright, for checking the focus.

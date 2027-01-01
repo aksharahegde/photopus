@@ -28,6 +28,7 @@ final class Editor {
         didSet {
             let new = Outline(state, untouched: untouched)
             if new != outline { outline = new; findAreas() }
+            findDepth() // free unless depth is still unknown
             // A different crop, such as after undo, has a different Fit.
             if tab != .crop, state.crop != oldValue.crop { viewport = Viewport() }
             // One set of points at a time: the ones that belong to what was changed last.
@@ -407,7 +408,7 @@ final class Editor {
     /// Without this, exporting right after opening would miss the subject, or the sky.
     private nonisolated static func findWhatIsNeeded(_ state: EditDocumentState, in photo: Photo) async {
         let isAuto = state.lensBlur.isActive && state.lensBlur.mode == .auto
-        if isAuto { _ = await photo.depth.find(in: photo) }
+        if isAuto || state.addsHaze { _ = await photo.depth.find(in: photo) }
         if isAuto || state.localEdits.contains(where: \.mask.needsSubject) { _ = await photo.subject.find(in: photo) }
         if state.localEdits.contains(where: \.mask.needsAreas) { _ = await photo.areas.find(in: photo) }
         if state.localEdits.contains(where: \.mask.needsParts) { _ = await photo.areas.findParts(in: photo) }

@@ -59,7 +59,7 @@ extension Editor {
 
     /// Depth is only worked out when it may be needed: when Effects opens, or a photo already uses it.
     func findDepth() {
-        guard depth == .unknown, let photo, tab == .effects || state.lensBlur.enabled && state.lensBlur.mode == .auto else { return }
+        guard depth == .unknown, let photo, tab == .effects || state.lensBlur.enabled && state.lensBlur.mode == .auto || state.addsHaze else { return }
         depth = .finding
         Task { depth = await photo.depth.find(in: photo) ? .found : .missing }
     }

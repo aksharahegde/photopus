@@ -118,14 +118,14 @@ These are the same places Phase 22 had to touch:
 - **Exposure compensation is a guess** from the haze and the middle brightness, off by up to about 0.18 EV either way on these photos.
 - **Light smog** reads like a clear photo and gets nothing.
 - **Highlights brighter than the haze**, such as the sun's glow in it, can clip at high amounts instead of rolling off: the peak the roll-off plans for only knows the tone curve. Allowing for Dehaze there would dim every photo's highlights.
-- **A grey airlight** leaves the blue of a hazy sky, which turns more saturated at high amounts.
+- **A grey airlight** leaves the blue of a hazy sky, which turns more saturated at high amounts. (Adding haze has a tinted airlight since Phase 32.)
 
 ## Deferred
 
 - **Auto Sky** (research item 2) is Phase 27. It uses the haze and sky measures from this phase.
 - **Dehaze in presets:** only after the open Phase 25 step (tuning by eye) is done, so the two tunings don't mix.
-- **Atmosphere by depth** (research item 4): negative Dehaze covers most of it. A version that uses the depth model waits until someone asks for it.
-- **A coloured airlight:** only if validation shows grey leaves a cast that white balance doesn't fix.
+- **Atmosphere by depth** (research item 4): done in [Phase 32](phase-32.md).
+- **A coloured airlight:** for adding haze, done in [Phase 32](phase-32.md). For removing it, still only if validation shows grey leaves a cast that white balance doesn't fix.
 
 ## Risks
 

@@ -121,6 +121,125 @@ struct HazeTests {
     }
 }
 
+/// Added haze by the depth map (Phase 32), with made-up depth: the depth model isn't in git.
+struct HazeByDepthTests {
+    /// Each row's depth, first row in memory first, as `DepthMap` keeps it. 1 is near.
+    static func depth(_ size: Int, _ row: (Int) -> Float) -> CIImage {
+        let values = (0..<size * size).map { row($0 / size) }
+        return CIImage(bitmapData: values.withUnsafeBytes { Data($0) }, bytesPerRow: size * 4, size: CGSize(width: size, height: size), format: .Rf, colorSpace: nil)
+    }
+
+    /// Rows and columns in the same order as `depth`.
+    static func picture(_ size: Int, _ colour: (Int, Int) -> (Float, Float, Float)) -> CIImage {
+        var pixels = [Float](repeating: 1, count: size * size * 4)
+        for y in 0..<size { for x in 0..<size { let i = (y * size + x) * 4, c = colour(x, y); (pixels[i], pixels[i + 1], pixels[i + 2]) = c } }
+        return CIImage(bitmapData: pixels.withUnsafeBytes { Data($0) }, bytesPerRow: size * 16, size: CGSize(width: size, height: size), format: .RGBAf, colorSpace: Renderer.workingSpace)
+    }
+
+    static func luma(_ p: [Float], _ i: Int) -> Float { 0.2126 * p[i] + 0.7152 * p[i + 1] + 0.0722 * p[i + 2] }
+
+    /// The share of the way to the airlight's brightness each pixel went, averaged over rows `rows` away from the edges.
+    static func moved(_ before: [Float], _ after: [Float], size: Int, rows: Range<Int>, columns: Range<Int>, airlight: Float) -> Float {
+        var sum: Float = 0, count: Float = 0
+        for y in rows { for x in columns {
+            let i = (y * size + x) * 4, l = luma(before, i)
+            sum += (luma(after, i) - l) / (airlight - l); count += 1
+        } }
+        return sum / count
+    }
+
+    /// The same stripes as `HazeTests.scene` without haze, under a bright sky strip: near in the first row, far in the last.
+    @Test func growsWithDistance() {
+        let size = 600, (clear, _) = HazeTests.scene(haze: 0, size: size), ramp = Self.depth(size) { 1 - Float($0) / Float(size) }
+        let after = HazeTests.pixels(RenderGraph.adjust(clear, LayerAdjustment(haze: -80), depth: ramp)), before = HazeTests.pixels(clear)
+        let airlight = HazeTests.airlight
+        let near = Self.moved(before, after, size: size, rows: 10..<60, columns: 0..<size, airlight: airlight)
+        let middle = Self.moved(before, after, size: size, rows: 250..<300, columns: 0..<size, airlight: airlight)
+        let far = Self.moved(before, after, size: size, rows: 490..<540, columns: 0..<size, airlight: airlight)
+        #expect(near < middle && middle < far, "\(near), \(middle), \(far)")
+        #expect(near < far * 0.2, "near \(near), far \(far)")
+    }
+
+    /// A pale wall near and a dark forest far, under a white sky: the forest fades, the wall stays. By the dark
+    /// channel alone it would be the other way round.
+    @Test func byDistanceNotByPaleness() {
+        let size = 600
+        let scene = Self.picture(size) { x, y in y >= 540 ? (0.9, 0.9, 0.9) : x < size / 2 ? (0.55, 0.5, 0.45) : (0.03, 0.06, 0.03) }
+        // Depth differs by column here, so it is a picture too: only its red is read. The sky is farthest.
+        let depth = Self.picture(size) { x, y in y >= 540 ? (0, 0, 0) : x < size / 2 ? (1, 1, 1) : (0.05, 0.05, 0.05) }
+        let after = HazeTests.pixels(RenderGraph.adjust(scene, LayerAdjustment(haze: -80), depth: depth)), before = HazeTests.pixels(scene)
+        let wall = Self.moved(before, after, size: size, rows: 100..<400, columns: 50..<250, airlight: 0.9)
+        let forest = Self.moved(before, after, size: size, rows: 100..<400, columns: 350..<550, airlight: 0.9)
+        #expect(forest > 0.5 && wall < 0.15, "forest \(forest), wall \(wall)")
+        let byPaleness = HazeTests.pixels(RenderGraph.adjust(scene, LayerAdjustment(haze: -80)))
+        #expect(Self.moved(before, byPaleness, size: size, rows: 100..<400, columns: 50..<250, airlight: 0.9)
+                > Self.moved(before, byPaleness, size: size, rows: 100..<400, columns: 350..<550, airlight: 0.9))
+    }
+
+    /// Grey ground under a blue sky: the haze over the far ground turns blue, at the grey airlight's brightness.
+    @Test func takesTheFarColour() {
+        let size = 600
+        let scene = Self.picture(size) { _, y in y >= 480 ? (0.5, 0.7, 1.0) : (0.2, 0.2, 0.2) }
+        let ramp = Self.depth(size) { $0 >= 480 ? 0 : 1 - Float($0) / 480 * 0.9 }
+        let after = HazeTests.pixels(RenderGraph.adjust(scene, LayerAdjustment(haze: -100), depth: ramp))
+        let i = (400 * size + 300) * 4, airlight: Float = 0.5
+        #expect(after[i + 2] > after[i] * 1.1, "blue \(after[i + 2]) over red \(after[i])")
+        // Row 400's depth is 0.25, so z = 3 and t = 1 − 0.95·(1 − e^(−0.9)); the haze keeps the grey airlight's brightness.
+        let t = 1 - 0.95 * (1 - exp(-RenderGraph.hazeBeta * 3)), expected = 0.2 * t + airlight * (1 - t), l = Self.luma(after, i)
+        #expect(abs(l - expected) < expected * 0.05, "brightness \(l), expected \(expected)")
+    }
+
+    @Test func removingIgnoresDepth() {
+        let size = 400, (hazy, _) = HazeTests.scene(haze: 0.6, size: size), ramp = Self.depth(size) { 1 - Float($0) / Float(size) }
+        #expect(HazeTests.pixels(RenderGraph.adjust(hazy, LayerAdjustment(haze: 60), depth: ramp)) == HazeTests.pixels(RenderGraph.adjust(hazy, LayerAdjustment(haze: 60))))
+    }
+
+    @Test func previewAndExportMatch() throws {
+        let photo = try Photo(url: Fixtures.jpeg), size = 256
+        photo.depth.set((0..<size * size).map { 1 - Float($0 / size) / Float(size) }, size, size, guide: photo.plain(fullSize: false))
+        var s = EditDocumentState()
+        s.globalAdjustments.dehaze = -40
+        s.localEdits.append(LocalEdit(name: "b", mask: .linearGradient(start: CGPoint(x: 0.5, y: 0.2), end: CGPoint(x: 0.5, y: 0.8), feather: 0.5), adjustments: LayerAdjustment(haze: -50)))
+        let preview = Renderer.shared.finished(photo, s, size: .preview, headroom: 1), export = Renderer.shared.finished(photo, s, size: .full, headroom: 1)
+        let fit = CGSize(width: 240, height: 160)
+        let errors = zip(preview.pixels(fit: fit), export.shrunk(to: preview.extent).pixels(fit: fit)).map { abs(pow(max($0, 0), 1 / 2.2) - pow(max($1, 0), 1 / 2.2)) }.sorted()
+        let mean = errors.reduce(0, +) / Float(errors.count), p99 = errors[errors.count * 99 / 100]
+        #expect(mean < 0.005 && p99 < 0.025, "mean \(mean), 99% \(p99)")
+        // Dragging the local edit draws the rest from a kept picture, which needs the depth too.
+        let dragging = Renderer.shared.finished(photo, s, size: .preview, headroom: 1, cacheBefore: s.localEdits[0].id)
+        let drift = zip(preview.pixels(fit: fit), dragging.pixels(fit: fit)).map { abs($0 - $1) }.max() ?? 1
+        #expect(drift < 0.01, "cached: \(drift)")
+    }
+
+    /// A close-up or a wall: the depth model sees one distance, and added haze falls back to the dark channel.
+    @Test func flatDepthIsNoDepth() {
+        let map = DepthMap()
+        map.set([Float](repeating: 0.4, count: 64), 8, 8, guide: .empty())
+        #expect(map.found?.isFlat == true && map.found?.haze == nil)
+        map.set((0..<64).map(Float.init), 8, 8, guide: .empty())
+        #expect(map.found?.haze != nil)
+    }
+
+    @Test func onlyDrawnEditsAddHaze() {
+        var s = EditDocumentState()
+        s.globalAdjustments.dehaze = 30
+        #expect(!s.addsHaze)
+        s.localEdits.append(LocalEdit(name: "a", mask: .linearGradient(start: CGPoint(x: 0.5, y: 0.2), end: CGPoint(x: 0.5, y: 0.8), feather: 0.5), adjustments: LayerAdjustment(haze: -20)))
+        #expect(s.addsHaze)
+        s.localEdits[0].isEnabled = false
+        #expect(!s.addsHaze)
+    }
+
+    @MainActor @Test func addingHazeFindsTheDepth() async {
+        let editor = Editor()
+        await editor.load(Fixtures.jpeg, editsFolder: Fixtures.folder.appending(path: UUID().uuidString))
+        editor.change("Dehaze") { $0.globalAdjustments.dehaze = 30 }
+        #expect(editor.depth == .unknown)
+        editor.change("Dehaze") { $0.globalAdjustments.dehaze = -30 }
+        #expect(editor.depth != .unknown)
+    }
+}
+
 /// Auto's rule, without any photo.
 struct HazeRuleTests {
     private func landscape(haze: Double) -> AutoFacts {
@@ -229,17 +348,18 @@ struct HazeRealPhotoTests {
     }
 }
 
-/// For tuning the slider by eye: each photo in PHOTOPUS_TEST_PHOTOS with only Dehaze at −50, 0, 30, 60 and 100, side by
-/// side, written to PHOTOPUS_HAZE_STRIP.
+/// For tuning the slider by eye: each photo in PHOTOPUS_TEST_PHOTOS with only Dehaze at −80, −40, 0, 30, 60 and 100, side
+/// by side, written to PHOTOPUS_HAZE_STRIP. Added haze uses the depth map when the model is installed.
 struct HazeStrip {
     @Test(.enabled(if: ProcessInfo.processInfo.environment["PHOTOPUS_HAZE_STRIP"] != nil && !Fixtures.real.isEmpty, "needs PHOTOPUS_HAZE_STRIP"))
-    func write() throws {
+    func write() async throws {
         let folder = URL(filePath: ProcessInfo.processInfo.environment["PHOTOPUS_HAZE_STRIP"]!)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         for url in Fixtures.real {
             let photo = try Photo(url: url)
+            _ = await photo.depth.find(in: photo)
             var strip = CIImage.empty(), x: CGFloat = 0
-            for amount in [-50.0, 0, 30, 60, 100] {
+            for amount in [-80.0, -40, 0, 30, 60, 100] {
                 var s = EditDocumentState()
                 s.globalAdjustments.dehaze = amount
                 let image = Renderer.shared.finished(photo, s, size: .preview, headroom: 1)
