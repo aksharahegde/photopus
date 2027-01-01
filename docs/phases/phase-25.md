@@ -1,5 +1,7 @@
 # Phase 25: Presets
 
+Built and tested. Still to do: tuning by eye (your call), the check by hand in the app, and the independent review.
+
 **Goal:** One click gives the photo a look (Vivid, Dramatic, Teal & Orange, Film, Mono), as ordinary edits you can adjust, lower with an Amount slider, or undo.
 
 The looks and their values are in [presets.md](../presets.md). The interface is in [presets-ui.md](../presets-ui.md). This plan covers how to build them.
@@ -45,30 +47,30 @@ Any other change: the preset stays in the sliders; selection, Amount and Reset g
 ## Order of work
 
 1. **Model (pure, no UI)**
-   - [ ] `Preset` in `Photopus/Model/Presets.swift`: `id`, `name`, `group`, `help` (the tooltip), a `LayerAdjustment` of values, an optional `Monochrome.Preset`, an optional vignette strength. The 21 presets from presets.md as a static list, in its order.
-   - [ ] `Preset.apply(to: EditDocumentState) -> EditDocumentState`: adds and limits the sliders, fills only neutral wheels, turns on B&W or the vignette as described. Reuse the range limits from `EditDocumentState.checked` rather than a second copy.
+   - [x] `Preset` in `Photopus/Model/Presets.swift`: `id`, `name`, `group`, `help` (the tooltip), a `LayerAdjustment` of values, an optional `Monochrome.Preset`, an optional vignette strength. The 21 presets from presets.md as a static list, in its order.
+   - [x] `Preset.apply(to: EditDocumentState) -> EditDocumentState`: adds and limits the sliders, fills only neutral wheels, turns on B&W or the vignette as described. Reuse the range limits from `EditDocumentState.checked` rather than a second copy.
 2. **Editor**
-   - [ ] `Photopus/Model/EditorPresets.swift`: `choosePreset(_:)`, `removePreset()`, `presetAmount`, `setPresetAmount(_:isDone:)` and `appliedPreset`. These are modelled on `autoAmount` and `setAutoAmount`, and keep the preset's id on the undo `Step` next to `amount`.
-   - [ ] Taste: `learn()` removes preset steps' changes, as described above.
+   - [x] `Photopus/Model/EditorPresets.swift`: `choosePreset(_:)`, `removePreset()`, `presetAmount`, `setPresetAmount(_:isDone:)` and `appliedPreset`. These are modelled on `autoAmount` and `setAutoAmount`, and keep the preset's id on the undo `Step` next to `amount`.
+   - [x] Taste: `learn()` removes preset steps' changes, as described above.
 3. **Thumbnails**
-   - [ ] Render with `Renderer.shared.finished(photo, state, size: .preview, headroom: 1)` on the background renderer, scaled to 160 px as `RecentPhotos.jpeg` does. Skip Lens Blur for thumbnails, because no preset touches it and it is the costly part.
-   - [ ] Render one after another off the main thread when Effects first shows, cache by photo plus a hash of the state underneath, and render again 300 ms after a change is committed, never mid-drag.
-   - [ ] Measure all 22 tiles on the largest test photo. If they take over 1 s, render from a smaller source instead of the preview.
+   - [x] Render with `Renderer.shared.finished(photo, state, size: .preview, headroom: 1)` on the background renderer, scaled to 160 px as `RecentPhotos.jpeg` does. Skip Lens Blur for thumbnails, because no preset touches it and it is the costly part.
+   - [x] Render one after another off the main thread when Effects first shows, cache by photo plus a hash of the state underneath, and render again 300 ms after a change is committed, never mid-drag.
+   - [x] Measure all 22 tiles on the largest test photo. If they take over 1 s, render from a smaller source instead of the preview.
 4. **Interface** (`EffectsView.swift`, per presets-ui.md)
-   - [ ] Presets card: group pop-up, 3-column grid, Original tile, selected outline, two rows with Show All, section reset button, Amount row (not for Mono).
-   - [ ] Keyboard: the grid is one focus stop; arrows move and apply, `Return` applies, `Esc` removes.
-   - [ ] VoiceOver labels, tooltips, and the thicker outline with Increase Contrast.
-   - [ ] **Image ▸ Presets** submenu in `ImageCommands`, with a checkmark and Remove Preset.
+   - [x] Presets card: group pop-up, 3-column grid, Original tile, selected outline, two rows with Show All, section reset button, Amount row (not for Mono).
+   - [x] Keyboard: the grid is one focus stop; arrows move and apply, `Return` applies, `Esc` removes.
+   - [x] VoiceOver labels, tooltips, and the thicker outline with Increase Contrast.
+   - [x] **Image ▸ Presets** submenu in `ImageCommands`, with a checkmark and Remove Preset.
 5. **Tests** (`PresetTests.swift`)
-   - [ ] Each preset on a neutral state equals its table row in presets.md.
-   - [ ] Adding to existing sliders, limiting at ±100 and ±5 EV, and leaving non-neutral wheels alone.
-   - [ ] Choosing B replaces A (from the same before), and Original gives back exactly "before".
-   - [ ] Amount at 0 gives "before", at 1 gives "full", and halfway gives halfway. Plus undo order: Amount steps, then the preset.
-   - [ ] Selection and Amount go after another change and come back on undo.
-   - [ ] Mono: turns B&W on with the style, a colour preset after it turns it off, and no Amount shows.
-   - [ ] Preset after Auto: Taste learns the same offset as without the preset.
-   - [ ] Local edits, lens blur and crop are unchanged by any preset.
-   - [ ] Render: every preset on the JPEG, HEIF, HDR and RAW fixtures renders without NaN, and HDR headroom survives.
+   - [x] Each preset on a neutral state equals its table row in presets.md.
+   - [x] Adding to existing sliders, limiting at ±100 and ±5 EV, and leaving non-neutral wheels alone.
+   - [x] Choosing B replaces A (from the same before), and Original gives back exactly "before".
+   - [x] Amount at 0 gives "before", at 1 gives "full", and halfway gives halfway. Plus undo order: Amount steps, then the preset.
+   - [x] Selection and Amount go after another change and come back on undo.
+   - [x] Mono: turns B&W on with the style, a colour preset after it turns it off, and no Amount shows.
+   - [x] Preset after Auto: Taste learns the same offset as without the preset.
+   - [x] Local edits, lens blur and crop are unchanged by any preset.
+   - [x] Render: every preset on the JPEG, HEIF, HDR and RAW fixtures renders without NaN, and HDR headroom survives.
 6. **Tune by eye** (user's call)
    - [ ] Every preset on every photo in `TestPhotos/`, in a contact sheet. Adjust the values in presets.md and the code together.
    - [ ] Skin check: Teal & Orange, Cinematic Cool and Cool Film on the Phase 18 and 23 portraits must not turn skin grey or green.
@@ -76,7 +78,7 @@ Any other change: the preset stays in the sliders; selection, Amount and Reset g
    - [ ] Choose, switch, Amount, undo, the menu and VoiceOver on a test photo.
 8. **Review and docs**
    - [ ] An independent review, with this plan, presets-ui.md and the diff.
-   - [ ] prd.md: a Presets section. design.md §9.7: the Presets card. plan.md, the readme and the changelog.
+   - [x] prd.md: a Presets section. design.md §9.7: the Presets card. plan.md, the readme and the changelog.
 
 ## Out of scope (and where it goes)
 
@@ -93,3 +95,12 @@ Any other change: the preset stays in the sliders; selection, Amount and Reset g
 - **Mono presets have no Amount.** A partial black and white would need a strength value in `Monochrome`, which means a schema change. Add one if people ask.
 - **An edited photo looks different under the same preset,** because the preset adds to the user's sliders. This follows from the "add" decision.
 - **Taste's subtraction is inexact** where a preset pushed a slider into its limit.
+
+## Results so far
+
+- **Tests:** 231 in 48 suites and 51 in 11 suites pass, 17 of them new for presets.
+- **Thumbnails:** all 22 tiles take 0.38 s on a 3000 × 2000 photo, so the fallback to a smaller source wasn't needed, and there is no cache beyond the open tab.
+- **Found while testing:**
+  - After switching from one preset to another, "before" was the previous preset, so Amount and Remove went back to it. "Before" is now taken from the first of the preset steps in a row.
+  - `AutoEdit.blend` at 0% kept a wheel's hue at zero strength, so it looked like before but wasn't equal to it. At 0% it now keeps the earlier hue, for Auto Amount too.
+- **Contact sheet:** `PresetSheet` (run with `PHOTOPUS_PRESET_SHEET` set to a folder) writes every preset on every photo in `PHOTOPUS_TEST_PHOTOS`, for tuning by eye.

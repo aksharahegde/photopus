@@ -74,8 +74,8 @@ Effects tab
 
 - Rendered from the preview proxy, downscaled to 160 px on the long edge (80 pt at 2x), with the user's current edits minus the applied preset, plus that tile's preset at 100%. So a thumbnail always shows "what clicking gives you".
 - Rendered off the main thread, one after another, when the Effects tab first shows for a photo. A grey placeholder until ready. About 21 renders of a 160 px image; measure, but expected well under a second.
-- Cached per photo. Re-rendered when the edits underneath change (debounced 300 ms after a slider is released), never during a drag.
-- Crop applies to thumbnails, so they match the canvas. The vignette is drawn on thumbnails only when the preset has one.
+- Re-rendered when the edits underneath change (300 ms after a change is committed), never during a drag. All 22 take 0.38 s on a 3000 × 2000 photo, so there is no cache beyond the tab's own.
+- Crop and the vignette apply to thumbnails, so they match what clicking gives. Lens blur is left out.
 
 ## Keyboard and accessibility
 

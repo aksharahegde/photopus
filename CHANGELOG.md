@@ -2,6 +2,10 @@
 
 What people using Photopus will notice. Before 1.0, anything may still change, but edits you have saved should keep opening.
 
+## Unreleased
+
+- Presets, at the top of the Effects tab: 21 looks such as Vivid, Dramatic, Teal & Orange, Warm Film, Moody and Noir, each shown on your photo. An Amount slider sets how strong it is. A preset adds to the edits you already made and only moves sliders, so you can change anything after. Also in Image ▸ Presets.
+
 ## 1.1 (1 January 2027)
 
 - Auto Crop, in the Crop tab: straightens a tilted horizon or wall and suggests a crop by the rules photographers use, such as the rule of thirds and room in front of a face. It keeps the whole photo when no crop is clearly better.

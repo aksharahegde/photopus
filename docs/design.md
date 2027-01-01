@@ -337,6 +337,17 @@ macOS has no colour wheel control, so this is custom. Pixelmator Pro has the sam
 
 Each effect is a card with a small switch in its first row. Its controls appear only while it is on.
 
+**Presets** (first card, no switch; full spec in [presets-ui.md](presets-ui.md))
+
+| Control | Component |
+|---|---|
+| Group | Pop-up in the first row: All, Vivid, Dramatic, Cinematic, Film, Mood, Mono |
+| Presets | Three-column grid of this photo with each preset, Original first. The applied one has an accent outline. Two rows, then Show All. |
+| Amount | Slider, 0–100%, only while a preset other than Mono is applied. Like Auto Amount. |
+| Reset | `arrow.uturn.backward` in the first row while a preset is applied |
+
+Arrow keys move through the grid and apply, `Esc` removes. Image ▸ Presets lists them too.
+
 **Lens Blur**
 
 | Control | Component |

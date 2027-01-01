@@ -88,7 +88,9 @@ struct InspectorView: View {
         let selected = editor.selectedID
         return Form {
             if let amount = editor.autoAmount {
-                Section("Auto") { AutoAmountSlider(amount: amount, editor: editor) }
+                Section("Auto") {
+                    AmountSlider(amount: amount, name: "Auto Amount", help: "How much of Auto's edit applies", current: { editor.autoAmount }, set: editor.setAutoAmount)
+                }
             }
             Section(isExpanded: $edits) {
                 EditList(editor: editor)
@@ -262,10 +264,16 @@ extension LayerAdjustment {
     }
 }
 
-/// How much of the latest Auto applies. Only there until something else changes.
-private struct AutoAmountSlider: View {
+/// How much of the latest Auto or preset applies. Only there until something else changes.
+struct AmountSlider: View {
     let amount: Double
-    let editor: Editor
+    /// For VoiceOver.
+    let name: String
+    let help: String
+    /// The live amount, when a drag ends.
+    let current: () -> Double?
+    /// `isDone` makes it an undo step.
+    let set: (Double, Bool) -> Void
 
     var body: some View {
         VStack(spacing: 2) {
@@ -275,25 +283,25 @@ private struct AutoAmountSlider: View {
                 Text(amount, format: .percent.precision(.fractionLength(0))).monospacedDigit().foregroundStyle(.secondary)
             }
             .font(.callout)
-            Slider(value: .init(get: { amount }, set: { editor.setAutoAmount($0, isDone: false) }), in: 0...1) {
-                Text("Auto Amount")
+            Slider(value: .init(get: { amount }, set: { set($0, false) }), in: 0...1) {
+                Text(name)
             } onEditingChanged: { dragging in
-                if !dragging { editor.setAutoAmount(editor.autoAmount ?? amount, isDone: true) }
+                if !dragging { set(current() ?? amount, true) }
             }
             .labelsHidden()
             .controlSize(.small)
             // Arrow keys end no drag, so each press is its own step.
             .onKeyPress(keys: [.leftArrow, .rightArrow, .upArrow, .downArrow]) { press in
                 let up = press.key == .rightArrow || press.key == .upArrow
-                editor.setAutoAmount(((amount + (press.modifiers.contains(.shift) ? 0.1 : 0.01) * (up ? 1 : -1)) * 100).rounded() / 100, isDone: true)
+                set(((amount + (press.modifiers.contains(.shift) ? 0.1 : 0.01) * (up ? 1 : -1)) * 100).rounded() / 100, true)
                 return .handled
             }
             .accessibilityValue(Text(amount, format: .percent.precision(.fractionLength(0))))
             // Each step its own undo step, as no drag ends it.
             .accessibilityAdjustableAction { direction in
-                editor.setAutoAmount(amount + (direction == .increment ? 0.1 : -0.1), isDone: true)
+                set(amount + (direction == .increment ? 0.1 : -0.1), true)
             }
         }
-        .help("How much of Auto's edit applies")
+        .help(help)
     }
 }

@@ -133,6 +133,14 @@ The **Global** grade and every **local edit** use the same adjustment stack:
 * **What it may change:** Light and color for the whole photo; separate edits for subject and background, or for sky, water and land; lens blur; a vignette; and a straightening, when two signals agree that the horizon or the walls are tilted by 0.3° to 8° and the photo has not been cropped or turned. It never crops, and never changes black & white or the HDR setting. Cropping is the Crop tab's Auto (section 3.4).
 * **Your taste:** After Auto, the difference between the whole-photo sliders you keep and Auto's own is remembered for that photo, with the measurements Auto used (not the photo). The next Auto nudges the sliders nobody has set by the average of the most similar photos of the same kind: one photo moves it a third of the way, and five agreeing photos most of it. At most ±0.5 exposure, ±10 temperature and tint, ±15 for the rest. Undoing Auto takes back what it learned from that photo. Image ▸ Auto Learns From My Edits turns it off, and Forget What Auto Learned deletes it. The same photo with the same history always gets the same edits. The same is learned for each of Auto's Subject, Background, Sky, Water and Land edits that stays Auto's and on (opacity scales it), and the next Auto nudges its edit of that name. A deleted, hidden or reshaped edit teaches nothing.
 * **One Undo Step:** A single undo removes everything Auto did.
+
+### 3.9 Presets
+
+* **Looks:** 21 one-click presets in six groups: Vivid, Dramatic, Cinematic, Film, Mood and Mono, with Warm and Cool variants as in Photos. Values are in docs/presets.md.
+* **Plain settings:** A preset adds its values to the whole-photo sliders, within each slider's range. It fills a colour wheel only where the wheel is neutral, turns on the vignette only when it is off, and Mono presets choose a Black & White style. Local edits, lens blur and crop are never changed. No new field in the file.
+* **Replacing and removing:** While a preset is the last step, choosing another starts again from the edits before the first, and Original, Reset or choosing it again gives them back exactly.
+* **Amount:** 0–100%, the same blend as Auto Amount. Mono presets have none, because Black & White has no strength. Each change is an undo step.
+* **Taste:** What a preset changed is left out of what Auto learns, because a look is not taste.
 * **Clicking Again:** Updates the edits Auto made earlier and leaves the user's own local edits alone.
 * **Speed:** Under half a second once the models are loaded.
 * **Privacy:** Everything runs on the Mac.

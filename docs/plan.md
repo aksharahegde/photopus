@@ -591,9 +591,9 @@ For Release timings add `-configuration Release ENABLE_TESTABILITY=YES ENABLE_HA
 
 **Detailed plan:** [phases/phase-25.md](phases/phase-25.md) · looks: [presets.md](presets.md) · interface: [presets-ui.md](presets-ui.md)
 
-- [ ] 21 presets in six groups (Vivid, Dramatic, Cinematic, Film, Mood, Mono), added to the user's sliders. No file format change.
-- [ ] Presets card first in Effects: thumbnail grid, group pop-up, Amount, Reset, and an Image menu.
-- [ ] Taste ignores presets chosen after Auto.
+- [x] 21 presets in six groups (Vivid, Dramatic, Cinematic, Film, Mood, Mono), added to the user's sliders. No file format change.
+- [x] Presets card first in Effects: thumbnail grid, group pop-up, Amount, Reset, and an Image menu.
+- [x] Taste ignores presets chosen after Auto.
 - [ ] Tuned by eye on the test photos, with a skin check.
 
 ---
