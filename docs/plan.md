@@ -561,6 +561,18 @@ For Release timings add `-configuration Release ENABLE_TESTABILITY=YES ENABLE_HA
 
 ---
 
+## Phase 23: Checking face lighting on darker skin
+
+**Goal:** Check Phase 18's fairness promise on real portraits of people with very dark skin.
+
+**Detailed plan and results:** [phases/phase-23.md](phases/phase-23.md)
+
+- [x] 10 portraits: no Face edit on any original.
+- [x] Evenly lit dark skin measured down to −2.66 EV, so the level margin went from 2.5 to 3 EV below the light around the face.
+- [ ] Real backlit portraits, and a check by people with darker skin tones.
+
+---
+
 ## Risks
 
 | Risk | Phase | Early sign | Fallback |
