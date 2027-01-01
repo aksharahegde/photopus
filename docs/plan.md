@@ -585,6 +585,19 @@ For Release timings add `-configuration Release ENABLE_TESTABILITY=YES ENABLE_HA
 
 ---
 
+## Phase 25: Presets
+
+**Goal:** One-click looks in the Effects tab, as ordinary edits with an Amount slider.
+
+**Detailed plan:** [phases/phase-25.md](phases/phase-25.md) · looks: [presets.md](presets.md) · interface: [presets-ui.md](presets-ui.md)
+
+- [ ] 21 presets in six groups (Vivid, Dramatic, Cinematic, Film, Mood, Mono), added to the user's sliders. No file format change.
+- [ ] Presets card first in Effects: thumbnail grid, group pop-up, Amount, Reset, and an Image menu.
+- [ ] Taste ignores presets chosen after Auto.
+- [ ] Tuned by eye on the test photos, with a skin check.
+
+---
+
 ## Risks
 
 | Risk | Phase | Early sign | Fallback |
