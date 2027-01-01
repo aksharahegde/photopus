@@ -122,7 +122,7 @@ struct Sidecar: Sendable {
                 if ([state.globalAdjustments] + state.localEdits.map(\.adjustments)).contains(where: { $0.noiseReduction != 0 }) { state.schemaVersion = 3 }
                 if ([state.globalAdjustments] + state.localEdits.map(\.adjustments)).contains(where: { $0.dehaze != 0 }) { state.schemaVersion = 4 }
                 // Last, because each overwrites the one before: 1.3 must call a file with Plants and Dehaze newer, not damaged.
-                if state.localEdits.contains(where: { [.plants, .buildings, .ground].contains($0.mask) }) { state.schemaVersion = 5 }
+                if state.localEdits.contains(where: \.mask.needsParts) { state.schemaVersion = 5 }
                 let encoder = JSONEncoder()
                 encoder.outputFormatting = .sortedKeys
                 try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])

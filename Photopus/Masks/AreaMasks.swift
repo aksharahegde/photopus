@@ -102,8 +102,8 @@ final class AreaMasks: Sendable {
         for area in Self.parts where kept.small[area] != nil { drawn[area] = await Self.draw(area, kept.areas, kept.width, kept.height, on: guide) }
         found.withLock { found in
             guard var kept = found else { return }
+            // Nothing of the parts is cached yet: `image` gives none until now.
             (kept.drawn, kept.arePartsDrawn) = (drawn, true)
-            for area in Self.parts { (kept.preview[area], kept.full[area]) = (nil, nil) }
             found = kept
         }
         return true
@@ -113,7 +113,7 @@ final class AreaMasks: Sendable {
     func set(_ raw: [Int], _ width: Int, _ height: Int, nature: Double = 0, drawn: [CIImage?] = AreaMasks.none, arePartsDrawn: Bool = true) {
         let areas = Self.areas(raw, width)
         var shares = (0..<6).map { area in Double(areas.count { $0 == area }) / Double(areas.count) }
-        shares[2] = 1 - shares[0] - shares[1]
+        shares[2] = Double(areas.count { $0 >= 2 }) / Double(areas.count)
         let small = (0..<6).map { area -> CIImage? in
             guard area != 2, shares[area] > 0 else { return nil }
             let values = areas.map { $0 == area ? Float(1) : 0 }
