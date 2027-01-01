@@ -109,6 +109,19 @@ n_k    = own_k, divided by own_plants + own_buildings + own_ground where that is
   - the tea hills' forested mountain is Ground, because DETR calls it mountain;
   - DETR gives the bamboo wall no wall label, so it is in no part.
 
+## What proofreading changed
+
+A fresh proofread against the code, before building, found these. All are in the plan above and in the code.
+
+- `AreaMasks`'s private `Mask.area` switch has a `default: nil`, so the compiler wouldn't have flagged the new cases: the menu items would always have been disabled. They are listed and added.
+- `image()` took its size from the sky and water masks only, so a Plants mask on a photo without either would have been all white. It now takes any found mask, and has a `partShare` branch (`aPartWithoutSkyOrWaterIsNotWhite`).
+- `withoutIslands` counted neighbours in three slots and would have crashed on six labels. It has six and a `leaving:` parameter; pass 1 stays exactly as before, and land keeps its part after it.
+- Sidecar's version checks overwrite each other, so version 5 is checked last; otherwise a Plants edit with Dehaze would have saved as 4 (`filesWithPartsSayFive`).
+- The two-slot storage in `Found` (drawn, preview, full, `releaseFull`) grows to six.
+- Stated openly: sky and water take precedence over the parts, the masks add up to at most 1 rather than never overlapping, and Land still covers the parts, so a Plants edit adds to Auto's Land edit.
+- The time limit names the median and the worst case, with the model already downloaded. Measuring then moved the parts to a lazy `findParts`.
+- Exact SF Symbol names, the files the `kind` and `gradient` switches live in, clamped `partShare` inputs, the new masks in `HardeningTests`, and `Photo.mask`'s doc comment.
+
 ## Deferred
 
 - **People:** Vision's person instance masks would give every person exactly, but Subject already covers people in most photos. Only if asked.
