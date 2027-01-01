@@ -98,7 +98,7 @@ Photopus works fully without one. To scan photos with a vision model (coming in 
 
 ## How it works
 
-SwiftUI for the window, Core Image and Metal for the picture, Apple's Vision for subject masks and Core ML for depth, sky and water. There are no package dependencies.
+SwiftUI for the window, Core Image and Metal for the picture, Apple's Vision for subject masks and for the edges of sky and water, and Core ML for depth and for finding sky and water. There are no package dependencies.
 
 The preview and the export run the same edit steps, and a test compares the two. Speed measurements, including what is still slow, are in [phase 10](docs/phases/phase-10.md).
 
