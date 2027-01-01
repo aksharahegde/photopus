@@ -25,7 +25,6 @@ A file that only crashes the app is a normal bug, unless you think it can do mor
 - The packaged app uses the hardened runtime and extra memory protections.
 - It collects nothing. Its only networking code is the optional AI provider in Settings, which is off until you set one:
   - Test sends a 64-pixel picture made in code, never one of your photos.
-  - Scan with AI (coming) sends the photo you scan, at most 1024 pixels, without location or other metadata, to the URL you chose.
   - A provider outside your Mac and home network must use `https`, and Settings warns that photos go to it. API keys are kept in the Keychain.
   - No extra headers and no telemetry. Nothing identifies you to the provider beyond your API key.
 - The first time Photopus looks for sky or water, macOS downloads Apple's segmentation model for Vision. That is Apple's own download, like other system models, and it sends no photo.
