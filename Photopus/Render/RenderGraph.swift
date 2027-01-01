@@ -10,10 +10,11 @@ enum RenderGraph {
     /// `isDecodedRAW` means exposure and white balance were already applied by the RAW decoder.
     /// `guide` is the same photo at preview size. Clarity needs to see the whole photo, and reading that from
     /// the guide means a full-size render only touches the part being drawn.
-    static func build(_ state: EditDocumentState, source: CIImage, guide: CIImage? = nil, isDecodedRAW: Bool = false,
+    /// `depth` is `DepthMap.Found.small` when it is known: added haze grows with it.
+    static func build(_ state: EditDocumentState, source: CIImage, guide: CIImage? = nil, depth: CIImage? = nil, isDecodedRAW: Bool = false,
                       mask: MaskSource = { $0.gradient(in: $1) }) -> CIImage {
         let a = global(state, isDecodedRAW)
-        return apply(state.localEdits, to: adjust(source, a, guide: guide), guide: guide.map { adjust($0, a) }, mask: mask)
+        return apply(state.localEdits, to: adjust(source, a, guide: guide, depth: depth), guide: guide.map { adjust($0, a, depth: depth) }, depth: depth, mask: mask)
         // `Renderer` adds lens blur, black & white, crop and vignette, in PRD §6 order.
     }
 
@@ -24,9 +25,9 @@ enum RenderGraph {
     }
 
     /// Local edits stack in list order.
-    static func apply(_ edits: some Sequence<LocalEdit>, to image: CIImage, guide: CIImage? = nil, mask: MaskSource) -> CIImage {
+    static func apply(_ edits: some Sequence<LocalEdit>, to image: CIImage, guide: CIImage? = nil, depth: CIImage? = nil, mask: MaskSource) -> CIImage {
         func one(_ edit: LocalEdit, _ image: CIImage, _ guide: CIImage?) -> CIImage {
-            let edited = adjust(image, edit.adjustments, guide: guide)
+            let edited = adjust(image, edit.adjustments, guide: guide, depth: depth)
             guard edited !== image, let area = mask(edit.mask, image.extent) else { return image }
             return Kernels.blendEdit(image, edited, area, Float(edit.opacity))
         }
@@ -72,14 +73,14 @@ enum RenderGraph {
         return fitted.settingContentHeadroom(target)
     }
 
-    static func adjust(_ input: CIImage, _ a: LayerAdjustment, guide: CIImage? = nil) -> CIImage {
+    static func adjust(_ input: CIImage, _ a: LayerAdjustment, guide: CIImage? = nil, depth: CIImage? = nil) -> CIImage {
         let extent = input.extent
         let longEdge = max(extent.width, extent.height)
         var image = input
 
         // Cached: three blurs at full size are the slowest part of the chain, and the sliders after it change more often.
         if a.noiseReduction > 0 { image = denoised(image, amount: a.noiseReduction / 100, longEdge: longEdge).insertingIntermediate() }
-        if a.dehaze != 0 { image = dehazed(image, base: guide, amount: a.dehaze / 100) }
+        if a.dehaze != 0 { image = dehazed(image, base: guide, depth: depth, amount: a.dehaze / 100) }
         image = WhiteBalance.applied(to: image, temperature: a.temperature, tint: a.tint)
         if ToneCurve(a) != ToneCurve(LayerAdjustment()) {
             let t = ToneCurve(a)
@@ -99,7 +100,7 @@ enum RenderGraph {
             // The guide needs the same changes up to this point.
             var before = a
             (before.clarity, before.sharpening) = (0, 0)
-            image = clarity(image.insertingIntermediate(), base: guide.map { adjust($0, before) }, amount: a.clarity / 100)
+            image = clarity(image.insertingIntermediate(), base: guide.map { adjust($0, before, depth: depth) }, amount: a.clarity / 100)
         }
         if a.sharpening != 0 {
             let radius = longEdge * 0.0005, reach = ceil(radius * 1.5) + 1
@@ -124,16 +125,23 @@ enum RenderGraph {
     /// How much haze there is and its brightness are worked out at the same small size as Clarity, so preview and export
     /// match and the 15 px patch of the dark channel means the same at every size. Only applying it is at full size, where
     /// the guided filter's coefficients follow the full-size edges. See docs/phases/phase-26.md.
-    private static func dehazed(_ image: CIImage, base: CIImage?, amount: Double) -> CIImage {
-        let (haze, airlight) = haze(base ?? image)
+    /// Adding haze follows the depth map when there is one, and takes its tint from the far part. Removing it never
+    /// looks at either, so it is the same as in Phase 26. See docs/phases/phase-32.md.
+    private static func dehazed(_ image: CIImage, base: CIImage?, depth: CIImage?, amount: Double) -> CIImage {
+        let (haze, airlight, far) = haze(base ?? image, depth: depth, adds: amount < 0)
         let full = haze.clampedToExtent()
             .transformed(by: .init(scaleX: image.extent.width / haze.extent.width, y: image.extent.height / haze.extent.height)).cropped(to: image.extent)
-        return Kernels.dehaze(image, full, airlight, Float(0.95 * amount), Float(0.1))
+        return Kernels.dehaze(image, full, airlight, far, Float(0.95 * amount), Float(0.1))
     }
+
+    /// How fast added haze thickens with distance. Tuned by eye on the test photos.
+    static let hazeBeta: Float = 0.3
 
     /// The guided filter's coefficients for the haze, at 640 px, and the airlight as an endless grey image.
     /// The airlight is the brightest patch of the dark channel: haze, or the sky seen through it.
-    static func haze(_ base: CIImage) -> (coefficients: CIImage, airlight: CIImage) {
+    /// When `adds`, the haze comes from `depth` if given, and `far` is the average colour where it is thick, as an
+    /// endless premultiplied colour (rgb / alpha). Otherwise `far` is clear, and the renderer ignores it.
+    static func haze(_ base: CIImage, depth: CIImage? = nil, adds: Bool = false) -> (coefficients: CIImage, airlight: CIImage, far: CIImage) {
         let scale = min(1, 640 / max(base.extent.width, base.extent.height))
         let small = base.transformed(by: .init(scaleX: scale, y: scale), highQualityDownsample: true)
         // The least over a 15 px patch, then the most: an opening. The minimum alone pushes a dark area's low haze 7 px
@@ -142,9 +150,20 @@ enum RenderGraph {
         let dark = Kernels.darkChannel(small).clampedToExtent().applyingFilter("CIMorphologyMinimum", parameters: [kCIInputRadiusKey: 7])
             .applyingFilter("CIMorphologyMaximum", parameters: [kCIInputRadiusKey: 7]).cropped(to: small.extent)
         let airlight = dark.applyingFilter("CIAreaMaximum", parameters: [kCIInputExtentKey: CIVector(cgRect: small.extent)]).clampedToExtent()
+        // The depth model squashes the photo into its own shape, so it is stretched back on each axis. Its haze is
+        // already 0…1, so it is divided by an airlight of 1.
+        let byDepth = adds ? depth.map { depth in
+            Kernels.hazeByDepth(depth.clampedToExtent().transformed(by: .init(scaleX: small.extent.width / depth.extent.width, y: small.extent.height / depth.extent.height))
+                .cropped(to: small.extent), hazeBeta)
+        } : nil
+        let one = CIImage(color: .white).cropped(to: small.extent)
+        let moments = byDepth.map { Kernels.hazeMoments(small, $0, one) } ?? Kernels.hazeMoments(small, dark, airlight)
         // Epsilon is a variance in stops²: edges of a quarter of a stop or more keep their own haze.
-        let coefficients = blurred(Kernels.hazeCoefficients(blurred(Kernels.hazeMoments(small, dark, airlight)), Float(0.01)))
-        return (coefficients, airlight)
+        let coefficients = blurred(Kernels.hazeCoefficients(blurred(moments), Float(0.01)))
+        guard adds else { return (coefficients, airlight, CIImage(color: .clear)) }
+        let weights = Kernels.hazeWeight(small, byDepth ?? dark) // its scale cancels out in rgb / alpha
+        let far = weights.applyingFilter("CIAreaAverage", parameters: [kCIInputExtentKey: CIVector(cgRect: small.extent)]).clampedToExtent()
+        return (coefficients, airlight, far)
     }
 
     /// Sizes are fractions of the long edge, so preview and export look the same: on a small preview the radius is

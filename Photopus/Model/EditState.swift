@@ -16,6 +16,11 @@ struct EditDocumentState: Codable, Equatable, Sendable {
     var monochrome = Monochrome()
     var vignette = Vignette()
     var crop = Crop()
+
+    /// Added haze follows the depth map, so it is found first. Only edits that are drawn count.
+    var addsHaze: Bool {
+        globalAdjustments.dehaze < 0 || localEdits.contains { $0.isEnabled && $0.opacity > 0 && $0.adjustments.dehaze < 0 }
+    }
 }
 
 enum DynamicRange: String, Codable, Sendable { case sdr, hdr }

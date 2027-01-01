@@ -115,9 +115,10 @@ final class Renderer: Sendable {
     /// Everything before lens blur.
     private func sharp(_ photo: Photo, _ state: EditDocumentState, size: Photo.RenderSize, cacheBefore: UUID?) -> CIImage {
         let mask: RenderGraph.MaskSource = { photo.mask($0, in: $1, isLive: cacheBefore != nil) }
+        // Read when drawing, after `cached` notes what is known, so depth arriving in between can't be kept as known.
         func build(_ state: EditDocumentState) -> CIImage {
             RenderGraph.build(state, source: photo.source(for: state, size: size), guide: size == .full ? photo.proxy(for: state).image : nil,
-                              isDecodedRAW: photo.isRAW, mask: mask)
+                              depth: photo.depth.found?.haze, isDecodedRAW: photo.isRAW, mask: mask)
         }
         let index = cacheBefore == LensBlur.step ? state.localEdits.endIndex : state.localEdits.firstIndex { $0.id == cacheBefore }
         guard size != .full, let index else { return build(state) }
@@ -125,6 +126,6 @@ final class Renderer: Sendable {
         below.localEdits = Array(state.localEdits[..<index])
         below.lensBlur = LensBlur()
         let start = photo.cached(below, size) { bake(build(below)) }
-        return RenderGraph.apply(state.localEdits[index...], to: start, mask: mask)
+        return RenderGraph.apply(state.localEdits[index...], to: start, depth: photo.depth.found?.haze, mask: mask)
     }
 }

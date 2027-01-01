@@ -88,13 +88,35 @@ static float toneCurve(float l, float ev, float contrast, float hi, float sh, fl
     return float4(a, mean.g - a * mean.r, 0, 1);
 }
 
+// Adding haze, from the depth map (0 far … 1 near, inverse depth): `1/depth − 1` is a relative distance, 0 at the nearest
+// point, and `1 − e^(−βz)` is the haze model's `1 − t` for it.
+[[stitchable]] float4 hazeByDepth(coreimage::sample_t depth, float beta) {
+    float z = 1 / max(clamp(depth.r, 0.0, 1.0), 0.02) - 1;
+    return float4(float3(1 - exp(-beta * z)), 1);
+}
+
+// Premultiplied colour weighted by haze², so an area average gives the colour of the far part as rgb / alpha.
+[[stitchable]] float4 hazeWeight(coreimage::sample_t s, coreimage::sample_t d) {
+    float w = clamp(d.r, 0.0, 1.0);
+    w *= w;
+    return float4(clamp(s.rgb, 0.0, 1.0) * w, w);
+}
+
 // `omega` is 0.95 × the slider: positive takes the haze out, negative adds more where there already is some (further away).
-// `t` never goes below `floor`, so thick haze and sky aren't stretched into noise.
-[[stitchable]] float4 dehaze(coreimage::sample_t s, coreimage::sample_t ab, coreimage::sample_t airlight, float omega, float floor) {
+// `t` never goes below `floor`, so thick haze and sky aren't stretched into noise. Removing uses the grey airlight;
+// adding tints it half way towards `far`, the colour of the far part, at the same brightness unless a channel would pass 1.
+[[stitchable]] float4 dehaze(coreimage::sample_t s, coreimage::sample_t ab, coreimage::sample_t airlight, coreimage::sample_t far, float omega, float floor) {
     float l = max(stops(dot(s.rgb, kLuma)), -8.0);
     float d = clamp(ab.r * l + ab.g, 0.0, 1.0), t = 1 - abs(omega) * d, a = max(airlight.r, 1e-3);
-    float3 rgb = omega > 0 ? max((s.rgb - a) / max(t, floor) + a, 0.0) : s.rgb * t + a * (1 - t);
-    return float4(rgb, s.a);
+    if (omega > 0) { return float4(max((s.rgb - a) / max(t, floor) + a, 0.0), s.a); }
+    float3 c = float3(a);
+    if (far.a > 1e-4) {
+        float3 colour = far.rgb / far.a;
+        colour *= a / max(dot(colour, kLuma), 1e-3);
+        colour /= max(max(colour.r, max(colour.g, colour.b)), 1.0); // a saturated colour can't push a channel past 1
+        c = mix(c, colour, 0.5);
+    }
+    return float4(s.rgb * t + c * (1 - t), s.a);
 }
 
 // Unsharp mask in one pass: nine smoothed samples stand in for a small Gaussian blur.
