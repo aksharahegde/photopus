@@ -91,6 +91,7 @@ The **Global** grade and every **local edit** use the same adjustment stack:
 
 * **Aspect Ratios:** Freeform, Original, 1:1, 4:5, 3:2, 4:3, 16:9, 9:16, plus orientation flip (portrait/landscape).
 * **Controls:** Interactive draggable corner/edge handles, rule-of-thirds alignment grid (visible while dragging), and fine straighten/rotation slider (±45°).
+* **Auto Crop:** One button in the Crop tab straightens the photo when two signals agree on the tilt, and proposes a crop by photographers' rules: the subject or eyes on a third, the horizon on a third, room above the head and in front of the face, no edge through a face, joint, subject or horizon, and at least 70% of the photo kept. It keeps the whole photo when no crop is clearly better. One undo step; the handles then work as usual.
 * **Behavior:** Strictly non-destructive. Store normalized coordinates (`x`, `y`, `width`, `height`, `rotationDegrees`) in the edit state and apply via transform + `CICrop` at the end of the pipeline.
 
 ### 3.5 Vignette
@@ -118,8 +119,8 @@ The **Global** grade and every **local edit** use the same adjustment stack:
 ### 3.8 Auto
 
 * **One click:** Look at the photo, then make the edits it needs. The result is ordinary edits in the same edit state, so everything shows in the inspector and can be changed.
-* **How it chooses:** Fixed rules work from measurements of the photo: brightness, faces, subject, depth, sky and water. No AI model chooses a value, so the same photo always gets the same edits.
-* **What it may change:** Light and color for the whole photo; separate edits for subject and background, or for sky, water and land; lens blur; and a vignette. It never changes the crop, black & white or HDR setting.
+* **How it chooses:** Fixed rules work from measurements of the photo: brightness, faces, subject, depth, sky and water. No AI model chooses a value, so the same photo always gets the same edits. Light and color are measured inside the crop, because that is what shows.
+* **What it may change:** Light and color for the whole photo; separate edits for subject and background, or for sky, water and land; lens blur; a vignette; and a straightening, when two signals agree that the horizon or the walls are tilted by 0.3° to 8° and the photo has not been cropped or turned. It never crops, and never changes black & white or the HDR setting. Cropping is the Crop tab's Auto (section 3.4).
 * **One Undo Step:** A single undo removes everything Auto did.
 * **Clicking Again:** Updates the edits Auto made earlier and leaves the user's own local edits alone.
 * **Speed:** Under half a second once the models are loaded.
@@ -189,7 +190,7 @@ The full specification is in [design.md](design.md). If the two disagree on appe
 * **Right Inspector Panel:** Can be hidden, with one tab per kind of edit:
   1. **Adjust** (applies to the selected edit): Edit List (Global always first, then local edits, with an Add button: Subject / Background / Sky / Water / Brush / Linear Gradient / Radial Gradient), mask options, Light, Color, Color Grading (Shadows / Midtones / Highlights), Detail. A bar of labelled icons above them opens a section and scrolls to it.
   2. **Effects** (whole photo): Lens Blur, Black & White, Vignette
-  3. **Crop** (whole photo): Straighten, Orientation, Aspect
+  3. **Crop** (whole photo): Straighten, Orientation, Aspect, Auto
 * **Visual Design:** A fixed neutral dark grey canvas (to prevent color perception bias while grading). Liquid Glass comes from the system toolbar, inspector, menus and sheets; the only custom `glassEffect` is a small status label on the canvas. No glass on the photo or on inspector rows. Title case for section names, buttons and menus; sentence case for messages and tooltips.
 * **Slider Ergonomics:** Live numeric readout next to each slider label, center detent for bipolar sliders (e.g., Exposure, Temperature, Vignette) via SwiftUI's `neutralValue`, and double-click to reset to default.
 

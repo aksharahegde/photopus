@@ -164,6 +164,16 @@ struct CropInspector: View {
             }
             .font(.callout)
             Section {
+                Button { editor.autoCrop() } label: {
+                    // The label keeps its width while the spinner shows.
+                    Label("Auto", systemImage: "wand.and.stars").opacity(editor.isFindingAuto ? 0 : 1)
+                        .overlay { if editor.isFindingAuto { ProgressView().controlSize(.mini) } }
+                        .frame(maxWidth: .infinity)
+                }
+                .help("Straighten and crop the photo automatically")
+                .accessibilityLabel("Auto Crop")
+                .accessibilityValue(editor.isFindingAuto ? "Working" : "")
+                .disabled(!editor.canAutoCrop)
                 Button { editor.resetCrop() } label: { Text("Reset Crop").frame(maxWidth: .infinity) }
                     .disabled(editor.state.crop == Crop())
             }

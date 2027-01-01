@@ -374,6 +374,7 @@ Only one set of points shows at a time: using a Vignette control shows its centr
 | Straighten | Slider, −45° to +45°, shown as `-1.4°` |
 | Orientation | Two-segment symbol control: `rectangle`, `rectangle.portrait`. Dimmed for Freeform and Square. |
 | Aspect | Rows: Freeform, Original, Square, 4:5, 3:2, 4:3, 16:9, 9:16 |
+| Auto | Full-width button, `wand.and.stars`. Straightens and proposes a crop as one undo step. A spinner takes the symbol's place while it works; "Nothing to change" when the frame is already best. |
 | Reset Crop | Full-width button. Dimmed when there is nothing to reset. |
 
 The selected ratio shows a trailing `checkmark`. The preview's radio buttons are only a stand-in.
@@ -444,7 +445,7 @@ One glass capsule at the top centre of the canvas, 12 pt below the toolbar. It i
 | Original | While showing the original |
 | SDR Preview | While previewing an HDR photo in SDR |
 | Click to change focus | Lens Blur Auto turned on. Fades after 3 seconds. |
-| Nothing to change | Auto found nothing to do. Fades after 3 seconds. |
+| Nothing to change | Auto or Auto Crop found nothing to do. Fades after 3 seconds. |
 
 It uses `.callout`, 12 pt side padding and 6 pt top and bottom, and does not respond to clicks.
 
@@ -537,6 +538,7 @@ Single-letter keys follow Photos where it has one. They are ignored while typing
 | | Effects | `E` | |
 | | Crop | `C` | same |
 | | Auto | | same |
+| | Auto Crop | | Crop tab only |
 | | Add Edit ▸ | `B` for Brush | |
 | | Reset Selected Edit | | |
 | | Revert to Original | | same name |

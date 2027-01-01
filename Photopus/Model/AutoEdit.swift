@@ -23,6 +23,8 @@ struct AutoFacts: Equatable, Sendable {
     /// The colour of the sky: 1 is blue, 0 grey or white, and -1 orange or red.
     var skyBlue = 0.0
     var skyLight = 0.0
+    /// The turn that makes the photo level, when two signals agree on it. See `AutoFrame.level`.
+    var level: Double?
 }
 
 /// Auto's rules. The values started from docs/auto-edit-research.md, section 5.3. Those for portraits and landscapes were then tuned by eye.
@@ -97,7 +99,8 @@ enum AutoEdit {
     /// Cool sky and water against warm land. More colour rather than less light: a sky that only gets darker looks dull.
     private static func landscape(_ f: AutoFacts, _ s: inout EditDocumentState) -> [(Mask, LayerAdjustment)] {
         let hasSky = f.sky > 0.04, hasWater = f.water > 0.04, sky = sky(f), isSunset = hasSky && sky == .sunset
-        let warm = ToneGrade(hue: 0.11, saturation: 0.1), cool = ToneGrade(hue: 0.53, saturation: 0.1)
+        // Land and the whole photo hold any people in it, and skin pushed towards orange or teal is the first thing people notice.
+        let skin = f.hasPerson ? 0.5 : 1, warm = ToneGrade(hue: 0.11, saturation: 0.1 * skin), cool = ToneGrade(hue: 0.53, saturation: 0.1 * skin)
         var edits: [(Mask, LayerAdjustment)] = []
         if hasSky {
             switch sky {
@@ -107,10 +110,10 @@ enum AutoEdit {
             case .night: break // more contrast would only bring out noise
             }
         }
-        if hasWater { edits.append((.water, LayerAdjustment(contrast: 14, vibrance: 22, shadowGrade: isSunset ? ToneGrade() : cool, clarity: 14))) }
+        if hasWater { edits.append((.water, LayerAdjustment(contrast: 14, vibrance: 22, shadowGrade: isSunset ? ToneGrade() : ToneGrade(hue: 0.53, saturation: 0.1), clarity: 14))) }
         if hasSky || hasWater {
             if 1 - f.sky - f.water > 0.04 {
-                edits.append((.land, LayerAdjustment(exposure: 0.1, contrast: 6, shadows: 18, temperature: 6, vibrance: 20, highlightGrade: warm, clarity: 14)))
+                edits.append((.land, LayerAdjustment(exposure: 0.1, contrast: 6, shadows: 18, temperature: 6 * skin, vibrance: 20, highlightGrade: warm, clarity: 14)))
             }
         } else {
             // Only land, so two tones on the whole photo instead of areas.

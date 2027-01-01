@@ -2,6 +2,12 @@
 
 What people using Photopus will notice. Before 1.0, anything may still change, but edits you have saved should keep opening.
 
+## Unreleased
+
+- Auto Crop, in the Crop tab: straightens a tilted horizon or wall and suggests a crop by the rules photographers use, such as the rule of thirds and room in front of a face. It keeps the whole photo when no crop is clearly better.
+- Auto also straightens a photo you have not cropped, but only when it is sure. It still never crops.
+- Auto measures the light inside your crop, and puts less warmth and tint on landscapes with people in them.
+
 ## 1.0 (1 January 2027)
 
 - The first stable version. Checked by hand on every screen and tried by people editing their own photos. Edits saved with earlier versions keep opening.
