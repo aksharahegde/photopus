@@ -8,7 +8,7 @@ struct SceneRuleTests {
     private let view = AutoFacts(middle: 0.3, sky: 0.3, nature: 0.5, skyBlue: 0.5, skyLight: 1)
     private func with(_ facts: AutoFacts, _ change: (inout AutoFacts) -> Void) -> AutoFacts { var f = facts; change(&f); return f }
     private func plan(_ f: AutoFacts, _ state: EditDocumentState = .init()) -> EditDocumentState { AutoEdit.plan(f, for: state) }
-    private let agreeingCool: [AutoFacts.White] = [.init(temperature: -16, tint: 0), .init(temperature: -24, tint: 0)]
+    private let agreeingCool: [AutoFacts.White] = [.init(temperature: -16, tint: 0), .init(temperature: -24, tint: 0), .init(temperature: -24, tint: 0)]
 
     @Test func foundFromLabelsAndMeasurements() {
         #expect(AutoEdit.scenes(view).isEmpty)

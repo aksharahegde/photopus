@@ -25,7 +25,7 @@ struct AutoFacts: Equatable, Sendable {
     /// The colour of the sky: 1 is blue, 0 grey or white, and -1 orange or red.
     var skyBlue = 0.0
     var skyLight = 0.0
-    /// Temperature and Tint that would make the light grey, one for each guess in `WhiteLook` that found an answer.
+    /// Temperature and Tint that would make the light grey, one for each guess in `WhiteLook` that found an answer: edges, greys, bright.
     var whites: [White] = []
     struct White: Equatable, Sendable { var temperature = 0.0, tint = 0.0 }
     /// Faces, as fractions of the uncropped photo with y up, how bright each is on the scale of `middle`, and how many EV
@@ -274,19 +274,21 @@ enum AutoEdit {
     /// A guess past 30 on either slider has mistaken the scene's colour for the light's on both.
     static func isLikely(_ guess: AutoFacts.White) -> Bool { abs(guess.temperature) <= 30 && abs(guess.tint) <= 30 }
 
-    /// The white balance Auto sets: only where both guesses in `WhiteLook` agree, and three quarters of the smaller.
+    /// The white balance Auto sets: only where all three guesses in `WhiteLook` agree, and three quarters of the smallest.
     /// On the test photos a guess past 30 was the scene's own colour (leaves, a blue boat, a lake), not the light's,
     /// so a big guess means "don't know", and doing nothing is the safe answer. A sunset is never cooled or tinted: its colour is the point.
-    // ponytail: two hand-made guesses and a band; a learned estimator (FFCC) would act on more photos.
+    /// Three rather than two since Phase 24: on 100 CC0 photos it moved 15 balanced photos rather than 26 and made 25 casts
+    /// worse rather than 41, for acting on 100 casts of 300 rather than 121.
+    // ponytail: three hand-made guesses and a band; a learned estimator (FFCC) would act on more photos.
     static func white(_ f: AutoFacts) -> AutoFacts.White? {
-        guard f.whites.count == 2, f.whites.allSatisfy(isLikely) else { return nil }
-        func agreed(_ a: Double, _ b: Double, smallest: Double, largest: Double) -> Double {
-            guard a * b > 0 else { return 0 }
-            let v = 0.75 * min(abs(a), abs(b))
-            return v < smallest ? 0 : (a > 0 ? 1 : -1) * min(v, largest)
+        guard f.whites.count == 3, f.whites.allSatisfy(isLikely) else { return nil }
+        func agreed(_ values: [Double], smallest: Double, largest: Double) -> Double {
+            guard values.allSatisfy({ $0 > 0 }) || values.allSatisfy({ $0 < 0 }) else { return 0 }
+            let v = 0.75 * values.map(abs).min()!
+            return v < smallest ? 0 : (values[0] > 0 ? 1 : -1) * min(v, largest)
         }
-        var t = agreed(f.whites[0].temperature, f.whites[1].temperature, smallest: 3, largest: 15)
-        var n = agreed(f.whites[0].tint, f.whites[1].tint, smallest: 6, largest: 10)
+        var t = agreed(f.whites.map(\.temperature), smallest: 3, largest: 15)
+        var n = agreed(f.whites.map(\.tint), smallest: 6, largest: 10)
         if scenes(f).contains(.sunset) { (t, n) = (max(t, 0), 0) }
         return t == 0 && n == 0 ? nil : AutoFacts.White(temperature: (t * 10).rounded() / 10, tint: (n * 10).rounded() / 10)
     }

@@ -154,9 +154,9 @@ extension AutoFacts {
                 return light(balanced, width, height, skip)
             }.map { AutoFacts.White(temperature: $0.temperature, tint: $0.tint) }
         }
-        // The second guess only counts when the first is one Auto could use (`AutoEdit.white`), so it is skipped otherwise.
+        // The other guesses only count when the first is one Auto could use (`AutoEdit.white`), so they are skipped otherwise.
         if let edges = neutral(WhiteLook.edges) {
-            facts.whites = [edges] + (AutoEdit.isLikely(edges) ? [neutral(WhiteLook.greys)].compactMap { $0 } : [])
+            facts.whites = [edges] + (AutoEdit.isLikely(edges) ? [neutral(WhiteLook.greys), neutral(WhiteLook.bright)].compactMap { $0 } : [])
         }
         if let sky {
             let inside = sky.indices.filter { sky[$0] > 0.8 }
