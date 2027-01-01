@@ -10,7 +10,7 @@ What people using Photopus will notice. Before 1.0, anything may still change, b
 - After Auto, an Amount slider at the top of the Adjust tab sets how strong its edit is, from none to all of it.
 - Auto lifts a face in shadow, such as one against a bright window or under a hat, with a soft Face edit you can move or delete. Faces in even light are left as they are, whatever the skin tone.
 - Auto knows the scene. It keeps snow bright and white, keeps night photos dark instead of bringing out noise, warms food a little, and fixes only the light of a scanned page.
-- Auto learns your taste. If you keep making its edits brighter or warmer, it starts doing that on similar photos. Turn it off or make it forget in the Image menu. What it learns stays on your Mac.
+- Auto learns your taste. If you keep making its edits brighter or warmer, or soften its darker background or cooler sky, it starts doing that on similar photos. Turn it off or make it forget in the Image menu. What it learns stays on your Mac.
 - Auto removes a clear colour cast, such as the blue of shade or the orange of indoor bulbs, with Temperature and Tint. When it isn't sure, it leaves the colour alone, and it never cools a sunset.
 
 ## 1.0 (1 January 2027)

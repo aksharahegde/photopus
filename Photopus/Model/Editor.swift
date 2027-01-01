@@ -322,7 +322,8 @@ final class Editor {
               !undoSteps[i...].contains(where: { $0.name == Self.revertName }) else { return taste.forget(photo: photoID) }
         // After Forget What Auto Learned, an Auto from before it doesn't count.
         guard base.generation == taste.generation else { return }
-        taste.keep(Taste.Sample(photo: photoID, features: Taste.features(base.facts), offset: Taste.offset(kept: state.globalAdjustments, base: base)))
+        taste.keep(Taste.Sample(photo: photoID, features: Taste.features(base.facts), offset: Taste.offset(kept: state.globalAdjustments, base: base),
+                                local: Taste.localOffsets(kept: state.localEdits, base: base)))
     }
 
     private func save() {

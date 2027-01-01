@@ -27,12 +27,19 @@ extension Editor {
         for (slider, _) in Taste.sliders where Taste.isFree(slider, before: before) {
             new.globalAdjustments[keyPath: slider] += estimate.nudge[keyPath: slider]
         }
+        // Auto's own local edits are always free: Auto rewrote them just now. Only the first of a kind, the one it rewrote.
+        var nudged = Set<String>()
+        for i in new.localEdits.indices {
+            guard let key = Taste.key(new.localEdits[i]), let nudge = estimate.localNudge[key], nudged.insert(key).inserted else { continue }
+            for (slider, _) in Taste.sliders { new.localEdits[i].adjustments[keyPath: slider] += nudge[keyPath: slider] }
+        }
         // Only a photo nobody has cropped or turned is straightened. A crop of yours stays as it is. Not while the Crop tab
         // is open either, where Cancel would take back the turn and leave the rest.
         if let level = facts.level, new.crop == Crop(), tab != .crop { new.crop = AutoFrame.whole(photo.size, turnedBy: level) }
         guard new != state else { return showNothingToDo() }
         // Measured against what Auto does by itself on a fresh photo, so taste doesn't count twice.
-        let base = Taste.Base(facts: facts, auto: AutoEdit.plan(facts, for: EditDocumentState()).globalAdjustments, before: before, nudge: estimate, generation: taste.generation)
+        let fresh = AutoEdit.plan(facts, for: EditDocumentState())
+        let base = Taste.Base(facts: facts, auto: fresh.globalAdjustments, before: before, nudge: estimate, generation: taste.generation, autoEdits: Taste.autoEdits(fresh))
         change(Self.autoName, learningFrom: base) { $0 = new }
         // So the whole result shows, without a mask or handles over it.
         (selection, showsOriginal) = (nil, false)
