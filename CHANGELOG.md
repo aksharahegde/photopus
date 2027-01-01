@@ -2,7 +2,7 @@
 
 What people using Photopus will notice. Before 1.0, anything may still change, but edits you have saved should keep opening.
 
-## Unreleased
+## 1.4 (2 January 2027)
 
 - Plants, Buildings and Ground, in Add Edit: edit the trees and grass, the walls and roofs, or the sand, rock and roads on their own, with the same exact edges as Sky and Water. They never overlap the subject, the sky, the water or each other. The first such edit on a photo takes a moment longer while its edges are drawn. Edits that use them need this version or later.
 
