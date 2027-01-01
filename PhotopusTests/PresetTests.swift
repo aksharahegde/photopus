@@ -127,6 +127,22 @@ struct PresetEditorTests {
         #expect(editor.appliedPreset == vivid)
     }
 
+    /// Steps that change nothing still count, or the preset could neither be removed at 0% nor show as chosen.
+    @Test func presetsThatChangeNothingStillCount() async throws {
+        let editor = await editor()
+        let before = editor.state, moody = try #require(Preset.named("Moody")), noir = try #require(Preset.named("Noir"))
+        editor.choosePreset(moody)
+        editor.setPresetAmount(0, isDone: true)
+        #expect(editor.state == before)
+        editor.removePreset()
+        #expect(editor.appliedPreset == nil && editor.presetAmount == nil && editor.undoSteps.last?.name == Editor.removePresetName)
+
+        editor.choosePreset(noir)
+        editor.change("Shadows") { $0.globalAdjustments.shadows = 5 }
+        editor.choosePreset(noir)
+        #expect(editor.appliedPreset == noir, "already Noir, and still shown as chosen")
+    }
+
     /// Auto Amount and Preset Amount never show together: the last one used wins.
     @Test func autoAndPresetsTakeTurns() async throws {
         let editor = await editor()

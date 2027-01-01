@@ -58,7 +58,7 @@ Any other change: the preset stays in the sliders; selection, Amount and Reset g
    - [x] Measure all 22 tiles on the largest test photo. If they take over 1 s, render from a smaller source instead of the preview.
 4. **Interface** (`EffectsView.swift`, per presets-ui.md)
    - [x] Presets card: group pop-up, 3-column grid, Original tile, selected outline, two rows with Show All, section reset button, Amount row (not for Mono).
-   - [x] Keyboard: the grid is one focus stop; arrows move and apply, `Return` applies, `Esc` removes.
+   - [x] Keyboard: the grid is one focus stop; arrows move and apply, `Esc` removes. (`Return` dropped: arrows already apply.)
    - [x] VoiceOver labels, tooltips, and the thicker outline with Increase Contrast.
    - [x] **Image ▸ Presets** submenu in `ImageCommands`, with a checkmark and Remove Preset.
 5. **Tests** (`PresetTests.swift`)
@@ -104,4 +104,11 @@ Any other change: the preset stays in the sliders; selection, Amount and Reset g
   - After switching from one preset to another, "before" was the previous preset, so Amount and Remove went back to it. "Before" is now taken from the first of the preset steps in a row.
   - `AutoEdit.blend` at 0% kept a wheel's hue at zero strength, so it looked like before but wasn't equal to it. At 0% it now keeps the earlier hue, for Auto Amount too.
 - **Tuning:** on the contact sheet, Teal & Orange and Cinematic Cool were barely coloured, and the Dramatic family and Bleach Bypass looked alike. The wheels in the first two are now about twice as strong, Dramatic Warm and Cool are further apart, and Bleach Bypass is starker. Skin stays natural on the portrait under all of them. The Phase 18 and 23 portraits are private and not on this Mac, so the skin check used the one in `TestPhotos/`.
+- **Independent review:** one bug and four smaller problems, all fixed:
+  - A preset at 0% couldn't be removed, and one that changed nothing (Noir on a photo already in Noir) never showed as chosen, because a step that changes nothing wasn't recorded. Preset steps are now recorded anyway.
+  - Every drag release drew all 22 thumbnails again. Now only when the edits underneath changed.
+  - Arrow keys jumped from a preset hidden by the group or Show All. Now they do nothing then.
+  - After opening another photo, the last one's thumbnails showed for a moment.
+  - Tiles were their own focus stops, and the thicker outline ignored Reduce Transparency.
+  - `Preset.apply` and `AutoEdit.blend` now share one list of sliders, so Sharpening can't be left out of either.
 - **Contact sheet:** `PresetSheet` (run with `PHOTOPUS_PRESET_SHEET` set to a folder) writes every preset on every photo in `PHOTOPUS_TEST_PHOTOS`, for tuning by eye.

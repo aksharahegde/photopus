@@ -23,7 +23,7 @@ struct Preset: Identifiable, Equatable, Sendable {
     /// Adds to the sliders already set and limits each to its range. A wheel goes in only where the wheel is neutral.
     func apply(to state: EditDocumentState) -> EditDocumentState {
         var s = state, a = s.globalAdjustments
-        for (slider, _) in Taste.sliders { a[keyPath: slider] += adjustments[keyPath: slider] }
+        for slider in LayerAdjustment.sliders { a[keyPath: slider] += adjustments[keyPath: slider] }
         for wheel in [\LayerAdjustment.shadowGrade, \.midtoneGrade, \.highlightGrade] where a[keyPath: wheel].isNeutral {
             a[keyPath: wheel] = adjustments[keyPath: wheel]
         }

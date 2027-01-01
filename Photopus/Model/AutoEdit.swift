@@ -237,8 +237,7 @@ enum AutoEdit {
         func mix(_ a: ToneGrade, _ b: ToneGrade) -> ToneGrade { ToneGrade(hue: b.isNeutral || k == 0 ? a.hue : b.hue, saturation: mix(a.saturation, b.saturation), luminance: mix(a.luminance, b.luminance)) }
         func mix(_ a: LayerAdjustment, _ b: LayerAdjustment) -> LayerAdjustment {
             var m = b
-            for p in [\LayerAdjustment.exposure, \.contrast, \.highlights, \.shadows, \.whites, \.blacks, \.temperature, \.tint,
-                      \.saturation, \.vibrance, \.clarity, \.sharpening, \.noiseReduction] { m[keyPath: p] = mix(a[keyPath: p], b[keyPath: p]) }
+            for p in LayerAdjustment.sliders { m[keyPath: p] = mix(a[keyPath: p], b[keyPath: p]) }
             (m.shadowGrade, m.midtoneGrade, m.highlightGrade) = (mix(a.shadowGrade, b.shadowGrade), mix(a.midtoneGrade, b.midtoneGrade), mix(a.highlightGrade, b.highlightGrade))
             return m
         }

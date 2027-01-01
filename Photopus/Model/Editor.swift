@@ -223,10 +223,11 @@ final class Editor {
     func showMaskWhileDragging() { if canEdit { isAdjustingMask = true } }
 
     /// Ends a drag as one undo step.
-    func commit(_ name: String, learningFrom base: Taste.Base? = nil, preset: String? = nil, amount: Double? = nil) {
+    /// `keepsUnchanged` records a step even when nothing changed, for a preset whose choosing or removing must still show.
+    func commit(_ name: String, learningFrom base: Taste.Base? = nil, preset: String? = nil, amount: Double? = nil, keepsUnchanged: Bool = false) {
         guard let before = beforeChange else { return }
         beforeChange = nil
-        guard before != state else { return }
+        guard before != state || keepsUnchanged else { return }
         undoSteps.append(Step(name: name, before: before, after: state, learningFrom: base, amount: amount, preset: preset))
         redoSteps = []
         lastCommit = .now

@@ -58,6 +58,13 @@ struct LayerAdjustment: Codable, Equatable, Sendable {
     }
 }
 
+extension LayerAdjustment {
+    /// Every slider, without the wheels.
+    nonisolated(unsafe) static let sliders: [WritableKeyPath<LayerAdjustment, Double>] = [
+        \.exposure, \.contrast, \.highlights, \.shadows, \.whites, \.blacks, \.temperature, \.tint, \.saturation, \.vibrance, \.clarity, \.sharpening, \.noiseReduction,
+    ]
+}
+
 /// One colour wheel. Hue is 0...1 around the wheel, saturation 0...1, luminance -100...100.
 struct ToneGrade: Codable, Equatable, Sendable {
     var hue = 0.0

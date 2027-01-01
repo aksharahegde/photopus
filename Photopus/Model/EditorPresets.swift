@@ -33,14 +33,16 @@ extension Editor {
         if appliedPreset == preset { return removePreset() }
         let base = presetBase
         update { $0 = preset.apply(to: base) }
-        commit("Preset \(preset.name)", preset: preset.id)
+        // Also when it changes nothing (Noir on a photo already in Noir), so it shows as chosen.
+        commit("Preset \(preset.name)", preset: preset.id, keepsUnchanged: true)
     }
 
     func removePreset() {
         guard canEdit, painting == nil, beforeChange == nil, let step = presetStep else { return }
         let base = presetBase
         update { $0 = base }
-        commit(Self.removePresetName, preset: step.preset)
+        // At 0% the edits are already as before, but the preset must still stop being the chosen one.
+        commit(Self.removePresetName, preset: step.preset, keepsUnchanged: true)
     }
 
     /// Live while dragging; `isDone` makes it one undo step, so Undo goes back to the whole preset.

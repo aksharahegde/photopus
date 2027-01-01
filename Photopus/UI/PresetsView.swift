@@ -7,7 +7,10 @@ struct PresetsCard: View {
     @AppStorage("presets.group") private var group = "All"
     @AppStorage("presets.showsAll") private var showsAll = false
     @State private var pictures: [String: CGImage] = [:]
+    /// What `pictures` show, so a drag that ends with nothing changed underneath draws nothing.
+    @State private var drawn: PictureKey?
     @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
 
     /// Original's key in `pictures`.
     private static let original = ""
@@ -49,7 +52,7 @@ struct PresetsCard: View {
                     .frame(maxWidth: .infinity, alignment: .trailing)
             }
         }
-        .task(id: PictureKey(base: thumbnailBase, isDragging: editor.isDragging)) { await drawPictures() }
+        .task(id: pictureKey) { await drawPictures() }
         if let amount = editor.presetAmount {
             AmountSlider(amount: amount, name: "Preset Amount", help: "How much of the preset applies",
                          current: { editor.presetAmount }, set: editor.setPresetAmount)
@@ -79,7 +82,7 @@ struct PresetsCard: View {
                     }
                     .clipShape(.rect(cornerRadius: 6))
                     .overlay {
-                        if isSelected { RoundedRectangle(cornerRadius: 6).strokeBorder(Color.accentColor, lineWidth: contrast == .increased ? 3 : 2) }
+                        if isSelected { RoundedRectangle(cornerRadius: 6).strokeBorder(Color.accentColor, lineWidth: contrast == .increased || reduceTransparency ? 3 : 2) }
                     }
                 Text(name)
                     .font(.caption)
@@ -90,6 +93,7 @@ struct PresetsCard: View {
             .contentShape(.rect)
         }
         .buttonStyle(.plain)
+        .focusable(false) // the grid is one focus stop
         .help(preset?.help ?? "The photo without a preset")
         .accessibilityLabel(preset == nil ? "Original" : "\(name), preset")
         .accessibilityAddTraits(isSelected ? .isSelected : [])
@@ -97,7 +101,9 @@ struct PresetsCard: View {
 
     /// Arrow keys move the selection through the visible tiles and apply it, like the filters in Photos.
     private func move(by step: Int) {
-        let ids = shown, now = ids.firstIndex(of: editor.appliedPreset?.id ?? Self.original) ?? 0
+        // Not from a preset the group or Show All hides.
+        let ids = shown
+        guard let now = ids.firstIndex(of: editor.appliedPreset?.id ?? Self.original) else { return }
         let next = min(max(now + step, 0), ids.count - 1)
         guard next != now else { return }
         if let preset = Preset.named(ids[next]) { editor.choosePreset(preset) } else { editor.removePreset() }
@@ -106,9 +112,12 @@ struct PresetsCard: View {
     // MARK: Pictures
 
     private struct PictureKey: Equatable {
+        var photo: ObjectIdentifier?
         var base: EditDocumentState
         var isDragging: Bool
     }
+
+    private var pictureKey: PictureKey { PictureKey(photo: editor.photo.map(ObjectIdentifier.init), base: thumbnailBase, isDragging: editor.isDragging) }
 
     /// What every tile starts from. Lens blur is left out: no preset touches it, and it is the slow part.
     private var thumbnailBase: EditDocumentState {
@@ -119,17 +128,21 @@ struct PresetsCard: View {
 
     /// One after another off the main thread, never during a drag. The old pictures stay until new ones are ready.
     private func drawPictures() async {
-        guard !editor.isDragging, let photo = editor.photo else { return }
-        if !pictures.isEmpty {
+        let key = pictureKey
+        guard !key.isDragging, let photo = editor.photo, key != drawn else { return }
+        if drawn?.photo != key.photo {
+            pictures = [:] // another photo's pictures would mislead
+        } else {
             try? await Task.sleep(for: .milliseconds(300))
         }
-        let base = thumbnailBase
+        let base = key.base
         for preset in [nil] + Preset.all {
             let state = preset?.apply(to: base) ?? base
             let picture = await Task.detached(priority: .utility) { Self.picture(photo, state) }.value
             guard !Task.isCancelled else { return }
             pictures[preset?.id ?? Self.original] = picture
         }
+        drawn = key
     }
 
     /// 160 pixels on the long edge: 80 points on a Retina screen.

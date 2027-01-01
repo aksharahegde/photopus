@@ -82,7 +82,6 @@ Effects tab
 | Item | Spec |
 |---|---|
 | Focus | The grid is one focus stop. Arrow keys move the selection and apply the preset, like Photos' filter column. |
-| `Return` | Applies the focused preset (same as click) |
 | `Esc` | Removes the preset when the grid has focus |
 | VoiceOver | Each tile is a button: "Vivid Warm, preset". Selected adds "selected". Amount reads "Preset Amount, 80 percent", steps of 10%. |
 | Reduce Transparency / Increase Contrast | Selection outline becomes 3 pt |
