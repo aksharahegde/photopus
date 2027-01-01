@@ -128,6 +128,18 @@ private struct ImageCommands: View {
         @Bindable var taste = Taste.Memory.shared
         Toggle("Auto Learns From My Edits", isOn: $taste.isOn)
         Button("Forget What Auto Learned") { Taste.Memory.shared.forgetAll() }.disabled(Taste.Memory.shared.taste.samples.isEmpty)
+        Menu("Presets") {
+            ForEach(Preset.Group.allCases, id: \.self) { group in
+                Section(group.rawValue) {
+                    ForEach(Preset.all.filter { $0.group == group }) { preset in
+                        Toggle(preset.name, isOn: Binding(get: { editor?.appliedPreset == preset }, set: { _ in editor?.choosePreset(preset) }))
+                    }
+                }
+            }
+            Divider()
+            Button("Remove Preset") { editor?.removePreset() }.disabled(editor?.appliedPreset == nil)
+        }
+        .disabled(editor?.canEdit != true)
         Menu("Add Edit") { AddEditItems(editor: editor, hasShortcut: true) }.disabled(editor?.canEdit != true)
         Button("Reset Selected Edit") { editor?.resetEdit(editor?.selectedID) }
             .disabled(editor?.canEdit != true || editor?.tab != .adjust || editor?.outline.changed(editor?.selectedID).isEmpty != false)

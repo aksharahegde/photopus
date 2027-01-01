@@ -16,8 +16,10 @@ final class Editor {
         var name: String, before, after: EditDocumentState
         /// Set on an Auto step: what Auto learns from while the step can be undone.
         var learningFrom: Taste.Base?
-        /// Set on an Auto Amount step: how much of the Auto before it applies.
+        /// Set on an Auto Amount or Preset Amount step: how much of the Auto or preset before it applies.
         var amount: Double?
+        /// Set on a preset's steps (choosing, Amount and removing it): which preset. Taste leaves out what they changed.
+        var preset: String?
     }
 
     private(set) var url: URL?
@@ -47,7 +49,8 @@ final class Editor {
     /// A slider or wheel is being dragged.
     private(set) var isDragging = false
     private(set) var undoSteps: [Step] = []
-    private var draggingAmount: Double?
+    /// Auto Amount or Preset Amount while it is dragged. Only one of them shows at a time.
+    var draggingAmount: Double?
     private(set) var redoSteps: [Step] = []
     var notice: Notice?
 
@@ -107,7 +110,7 @@ final class Editor {
     @ObservationIgnored private var keepsPicture = false
     @ObservationIgnored private var pictureTask: Task<Void, Never>?
     @ObservationIgnored private var untouched = EditDocumentState()
-    @ObservationIgnored private var beforeChange: EditDocumentState? {
+    @ObservationIgnored private(set) var beforeChange: EditDocumentState? {
         didSet {
             if beforeChange == nil, isDragging { (isDragging, isAdjustingMask) = (false, false) }
             if beforeChange == nil { draggingAmount = nil }
@@ -220,11 +223,12 @@ final class Editor {
     func showMaskWhileDragging() { if canEdit { isAdjustingMask = true } }
 
     /// Ends a drag as one undo step.
-    func commit(_ name: String, learningFrom base: Taste.Base? = nil) {
+    /// `keepsUnchanged` records a step even when nothing changed, for a preset whose choosing or removing must still show.
+    func commit(_ name: String, learningFrom base: Taste.Base? = nil, preset: String? = nil, amount: Double? = nil, keepsUnchanged: Bool = false) {
         guard let before = beforeChange else { return }
         beforeChange = nil
-        guard before != state else { return }
-        undoSteps.append(Step(name: name, before: before, after: state, learningFrom: base))
+        guard before != state || keepsUnchanged else { return }
+        undoSteps.append(Step(name: name, before: before, after: state, learningFrom: base, amount: amount, preset: preset))
         redoSteps = []
         lastCommit = .now
         save()
@@ -280,9 +284,7 @@ final class Editor {
         let amount = amount.isNaN ? 1 : min(max(amount, 0), 1)
         update { $0 = AutoEdit.blend(auto.before, auto.after, amount: amount) }
         guard isDone else { draggingAmount = amount; return }
-        let count = undoSteps.count
-        commit(Self.autoAmountName)
-        if undoSteps.count > count { undoSteps[count].amount = amount }
+        commit(Self.autoAmountName, amount: amount)
     }
 
     func undo() {
@@ -322,7 +324,12 @@ final class Editor {
               !undoSteps[i...].contains(where: { $0.name == Self.revertName }) else { return taste.forget(photo: photoID) }
         // After Forget What Auto Learned, an Auto from before it doesn't count.
         guard base.generation == taste.generation else { return }
-        taste.keep(Taste.Sample(photo: photoID, features: Taste.features(base.facts), offset: Taste.offset(kept: state.globalAdjustments, base: base),
+        // A preset is a look, not taste: what its steps changed is left out.
+        var kept = state.globalAdjustments
+        for step in undoSteps[(i + 1)...] where step.preset != nil {
+            for (slider, _) in Taste.sliders { kept[keyPath: slider] -= step.after.globalAdjustments[keyPath: slider] - step.before.globalAdjustments[keyPath: slider] }
+        }
+        taste.keep(Taste.Sample(photo: photoID, features: Taste.features(base.facts), offset: Taste.offset(kept: kept, base: base),
                                 local: Taste.localOffsets(kept: state.localEdits, base: base)))
     }
 

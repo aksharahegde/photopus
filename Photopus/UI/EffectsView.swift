@@ -7,6 +7,9 @@ struct EffectsView: View {
     var body: some View {
         let blur = editor.state.lensBlur
         Form {
+            Section { PresetsCard(editor: editor) }
+                .controlSize(.small)
+                .font(.callout)
             Section {
                 Toggle("Lens Blur", isOn: .init(get: { blur.enabled }, set: { editor.turnBlur(on: $0) }))
                 if blur.enabled {

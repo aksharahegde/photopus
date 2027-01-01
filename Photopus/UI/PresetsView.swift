@@ -1,0 +1,159 @@
+import CoreImage
+import SwiftUI
+
+/// The first card of the Effects tab, from docs/presets-ui.md: this photo with each preset, and an Amount while one is applied.
+struct PresetsCard: View {
+    let editor: Editor
+    @AppStorage("presets.group") private var group = "All"
+    @AppStorage("presets.showsAll") private var showsAll = false
+    @State private var pictures: [String: CGImage] = [:]
+    /// What `pictures` show, so a drag that ends with nothing changed underneath draws nothing.
+    @State private var drawn: PictureKey?
+    @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+
+    /// Original's key in `pictures`.
+    private static let original = ""
+    private let columns = Array(repeating: GridItem(.flexible(), spacing: 8, alignment: .top), count: 3)
+
+    var body: some View {
+        let applied = editor.appliedPreset
+        HStack {
+            Text("Presets")
+            Spacer()
+            Picker("Group", selection: $group) {
+                Text("All").tag("All")
+                Divider()
+                ForEach(Preset.Group.allCases, id: \.self) { Text($0.rawValue).tag($0.rawValue) }
+            }
+            .labelsHidden()
+            .fixedSize()
+            if applied != nil {
+                Button("Reset Preset", systemImage: "arrow.uturn.backward") { editor.removePreset() }
+                    .labelStyle(.iconOnly)
+                    .buttonStyle(.borderless)
+                    .help("Reset Preset")
+            }
+        }
+        VStack(spacing: 8) {
+            LazyVGrid(columns: columns, spacing: 8) {
+                ForEach(shown, id: \.self) { id in tile(id, isSelected: (applied?.id ?? Self.original) == id) }
+            }
+            .focusable()
+            .focusEffectDisabled()
+            .onKeyPress(keys: [.leftArrow, .rightArrow, .upArrow, .downArrow]) { press in
+                move(by: [.leftArrow: -1, .rightArrow: 1, .upArrow: -3, .downArrow: 3][press.key] ?? 0)
+                return .handled
+            }
+            .onExitCommand { editor.removePreset() }
+            if isCollapsible {
+                Button(showsAll ? "Show Less" : "Show All") { showsAll.toggle() }
+                    .buttonStyle(.link)
+                    .frame(maxWidth: .infinity, alignment: .trailing)
+            }
+        }
+        .task(id: pictureKey) { await drawPictures() }
+        if let amount = editor.presetAmount {
+            AmountSlider(amount: amount, name: "Preset Amount", help: "How much of the preset applies",
+                         current: { editor.presetAmount }, set: editor.setPresetAmount)
+        }
+    }
+
+    // MARK: Tiles
+
+    /// Preset ids in grid order, Original first.
+    private var visible: [String] {
+        [Self.original] + Preset.all.filter { group == "All" || $0.group.rawValue == group }.map(\.id)
+    }
+
+    private var isCollapsible: Bool { visible.count > 6 }
+    private var shown: [String] { isCollapsible && !showsAll ? Array(visible.prefix(6)) : visible }
+
+    private func tile(_ id: String, isSelected: Bool) -> some View {
+        let preset = Preset.named(id), name = preset?.name ?? "Original"
+        return Button {
+            if let preset { editor.choosePreset(preset) } else { editor.removePreset() }
+        } label: {
+            VStack(spacing: 3) {
+                Color.secondary.opacity(0.15)
+                    .aspectRatio(1, contentMode: .fit)
+                    .overlay {
+                        if let picture = pictures[id] { Image(decorative: picture, scale: 2).resizable().scaledToFill() }
+                    }
+                    .clipShape(.rect(cornerRadius: 6))
+                    .overlay {
+                        if isSelected { RoundedRectangle(cornerRadius: 6).strokeBorder(Color.accentColor, lineWidth: contrast == .increased || reduceTransparency ? 3 : 2) }
+                    }
+                Text(name)
+                    .font(.caption)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+                    .foregroundStyle(isSelected ? .primary : .secondary)
+            }
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .focusable(false) // the grid is one focus stop
+        .help(preset?.help ?? "The photo without a preset")
+        .accessibilityLabel(preset == nil ? "Original" : "\(name), preset")
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
+
+    /// Arrow keys move the selection through the visible tiles and apply it, like the filters in Photos.
+    private func move(by step: Int) {
+        // Not from a preset the group or Show All hides.
+        let ids = shown
+        guard let now = ids.firstIndex(of: editor.appliedPreset?.id ?? Self.original) else { return }
+        let next = min(max(now + step, 0), ids.count - 1)
+        guard next != now else { return }
+        if let preset = Preset.named(ids[next]) { editor.choosePreset(preset) } else { editor.removePreset() }
+    }
+
+    // MARK: Pictures
+
+    private struct PictureKey: Equatable {
+        var photo: ObjectIdentifier?
+        var base: EditDocumentState
+        var isDragging: Bool
+    }
+
+    private var pictureKey: PictureKey { PictureKey(photo: editor.photo.map(ObjectIdentifier.init), base: thumbnailBase, isDragging: editor.isDragging) }
+
+    /// What every tile starts from. Lens blur is left out: no preset touches it, and it is the slow part.
+    private var thumbnailBase: EditDocumentState {
+        var base = editor.presetBase
+        base.lensBlur.enabled = false
+        return base
+    }
+
+    /// One after another off the main thread, never during a drag. The old pictures stay until new ones are ready.
+    private func drawPictures() async {
+        let key = pictureKey
+        guard !key.isDragging, let photo = editor.photo, key != drawn else { return }
+        if drawn?.photo != key.photo {
+            pictures = [:] // another photo's pictures would mislead
+        } else {
+            try? await Task.sleep(for: .milliseconds(300))
+        }
+        let base = key.base
+        for preset in [nil] + Preset.all {
+            let state = preset?.apply(to: base) ?? base
+            let picture = await Task.detached(priority: .utility) { Self.picture(photo, state) }.value
+            guard !Task.isCancelled else { return }
+            pictures[preset?.id ?? Self.original] = picture
+        }
+        drawn = key
+    }
+
+    /// 160 pixels on the long edge: 80 points on a Retina screen.
+    nonisolated static func picture(_ photo: Photo, _ state: EditDocumentState) -> CGImage? {
+        Renderer.$isBackground.withValue(true) {
+            let image = Renderer.shared.finished(photo, state, size: .preview, headroom: 1), extent = image.extent
+            let scale = min(160 / max(extent.width, extent.height), 1)
+            let small = image.transformed(by: CGAffineTransform(translationX: -extent.minX, y: -extent.minY))
+                .applyingFilter("CILanczosScaleTransform", parameters: [kCIInputScaleKey: scale])
+            let rect = CGRect(x: 0, y: 0, width: max(1, (extent.width * scale).rounded(.down)), height: max(1, (extent.height * scale).rounded(.down)))
+            return Renderer.shared.background.createCGImage(small, from: rect, format: .RGBA8, colorSpace: Renderer.displayP3)
+        }
+    }
+}
