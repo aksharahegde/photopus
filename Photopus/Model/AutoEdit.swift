@@ -150,8 +150,9 @@ enum AutoEdit {
 
     /// Dodges a face in shadow, from docs/phases/phase-18.md. Brightness alone cannot tell less light from darker skin, so
     /// either the same skin is compared with itself (a shadow across the face, 1 EV), or the face is darker than the darkest
-    /// skin would be in the light around it (2.5 EV below it, and that light counts as no brighter than middle grey, so a
-    /// white wall does not make dark skin look shaded). A face evenly in shade is the Subject edit's.
+    /// skin would be in the light around it (3 EV below it, and that light counts as no brighter than middle grey, so a
+    /// white wall does not make dark skin look shaded). Evenly lit faces in daylight measured down to −2.66 EV
+    /// (docs/phases/phase-23.md), so 3 leaves room. A face evenly in shade is the Subject edit's.
     static func faces(_ f: AutoFacts, in state: EditDocumentState) -> [(Mask, LayerAdjustment)] {
         guard let source = state.source, source.width > 0, source.height > 0 else { return [] }
         let photo = CGSize(width: source.width, height: source.height), long = max(photo.width, photo.height)
@@ -161,7 +162,7 @@ enum AutoEdit {
             return center
         }
         return f.faces.compactMap { face in
-            let excess = max(face.shade - 1, min(f.aroundFaces ?? f.middle, 0) - 2.5 - face.light)
+            let excess = max(face.shade - 1, min(f.aroundFaces ?? f.middle, 0) - 3 - face.light)
             guard excess >= 0.2, excess.isFinite, face.box.width.isFinite, face.box.height.isFinite, face.box.intersects(seen),
                   !theirs.contains(where: face.box.contains) else { return nil }
             let radii = CGSize(width: face.box.width * photo.width / long * 0.7, height: face.box.height * photo.height / long * 0.9)

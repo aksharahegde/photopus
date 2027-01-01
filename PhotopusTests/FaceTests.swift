@@ -17,10 +17,10 @@ struct FaceRuleTests {
     }
     private func face(_ s: EditDocumentState) -> [LocalEdit] { s.localEdits.filter { $0.name.hasPrefix("Face") } }
 
-    /// Evenly lit skin runs from about −2.1 EV (L* 25) to +1.2 EV (L* 70), and the eyes and brows in the box pull it down a
-    /// little more. None of it is lifted, whatever is behind it, a white wall or the sky included.
+    /// Evenly lit faces measured from +1.5 EV down to −2.66 EV in daylight (the darkest skin, eyes and brows included).
+    /// None of it is lifted, whatever is behind it, a white wall or the sky included.
     @Test(arguments: [0, 1, 2.2, 2.5, 4]) func evenLightIsLeftAloneWhateverTheSkin(_ around: Double) {
-        for skin in [1.2, 0.6, 0, -0.6, -1.0, -1.5, -2.1, -2.4] {
+        for skin in [1.5, 0.6, 0, -0.6, -1.0, -1.5, -2.1, -2.4, -2.7, -2.9] {
             var f = portrait(middle: around, faces: [.init(box: box, light: skin, shade: 0.8)])
             f.aroundFaces = around
             #expect(face(plan(f)).isEmpty, "skin \(skin) against \(around)")
@@ -28,7 +28,7 @@ struct FaceRuleTests {
     }
 
     @Test func aFaceInShadowIsDodged() throws {
-        let edits = face(plan(portrait(middle: 0.5, faces: [.init(box: box, light: -3)])))
+        let edits = face(plan(portrait(middle: 0.5, faces: [.init(box: box, light: -3.5)])))
         let edit = try #require(edits.first)
         #expect(edits.count == 1 && edit.name == "Face" && edit.adjustments.exposure == 0.25 && edit.adjustments.shadows == 8 && edit.isAuto == true)
         guard case .radialGradient(let center, let radii, _, let feather, let inverted) = edit.mask else { Issue.record("not a radial"); return }
@@ -36,7 +36,7 @@ struct FaceRuleTests {
         #expect(abs(radii.width - 0.1 * 0.7) < 1e-9 && abs(radii.height - 0.15 * 0.75 * 0.9) < 1e-9, "fractions of the long edge")
         let deep = face(plan(portrait(middle: 0.5, faces: [.init(box: box, light: -9)]))).first?.adjustments
         #expect(deep?.exposure == 0.4 && deep?.shadows == 12)
-        #expect(face(plan(portrait(middle: 0.5, faces: [.init(box: box, light: -2.6)]))).isEmpty, "too little to be worth an edit")
+        #expect(face(plan(portrait(middle: 0.5, faces: [.init(box: box, light: -3.1)]))).isEmpty, "too little to be worth an edit")
     }
 
     /// Half the face in a hat's or a wall's shadow: the same skin against itself, whatever its tone.
@@ -49,7 +49,7 @@ struct FaceRuleTests {
 
     /// A close-up face in shadow darkens the middle of the photo too, so the face is measured against what is around it.
     @Test func measuredAgainstTheSceneAroundTheFace() {
-        var f = portrait(middle: -1, faces: [.init(box: box, light: -3.2)])
+        var f = portrait(middle: -1, faces: [.init(box: box, light: -3.7)])
         #expect(face(plan(f)).isEmpty)
         f.aroundFaces = 0.5
         #expect(face(plan(f)).first?.adjustments.exposure == 0.35)
@@ -78,12 +78,12 @@ struct FaceRuleTests {
     }
 
     @Test func oneEditEachAndTwiceIsTheSameAsOnce() {
-        let f = portrait(faces: [.init(box: box, light: -3), .init(box: box.offsetBy(dx: 0.3, dy: 0), light: -3.5), .init(box: box.offsetBy(dx: -0.3, dy: 0), light: 0.5)])
+        let f = portrait(faces: [.init(box: box, light: -3.5), .init(box: box.offsetBy(dx: 0.3, dy: 0), light: -4), .init(box: box.offsetBy(dx: -0.3, dy: 0), light: 0.5)])
         let once = plan(f)
         #expect(face(once).map(\.name) == ["Face", "Face 2"])
         #expect(AutoEdit.plan(f, for: once) == once)
         // When the faces move, as after a new crop, the old edits go.
-        let moved = portrait(faces: [.init(box: box.offsetBy(dx: 0, dy: -0.2), light: -3)])
+        let moved = portrait(faces: [.init(box: box.offsetBy(dx: 0, dy: -0.2), light: -3.5)])
         #expect(face(AutoEdit.plan(moved, for: once)).count == 1)
     }
 
