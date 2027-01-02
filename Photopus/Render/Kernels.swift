@@ -37,6 +37,7 @@ enum Kernels {
     static let blendEdit = load("blendEdit")
     static let maskOverlay = load("maskOverlay")
     static let hdrStripes = load("hdrStripes")
+    static let clipping = load("clipping")
     static let blurAmounts = load("blurAmounts")
     static let blurTotal = load("blurTotal")
     static let blurFarClosed = load("blurFarClosed")

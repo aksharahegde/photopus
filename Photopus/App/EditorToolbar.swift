@@ -86,6 +86,7 @@ struct ViewToggles: View {
 
     var body: some View {
         Toggle("Show Mask", isOn: $editor.showsMask).disabled(editor.shownID == nil)
+        Toggle("Show Clipping", isOn: $editor.showsClipping)
         Toggle("Show HDR Overlay", isOn: $editor.showsHDROverlay).disabled(!editor.isHDR)
         Toggle("Preview in SDR", isOn: $editor.previewsSDR).disabled(!editor.isHDR)
     }

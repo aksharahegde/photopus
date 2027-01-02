@@ -166,3 +166,8 @@ static float4 fit(float4 s, float target, float peak) {
     bool stripe = fract((p.x + p.y) / (period * M_SQRT2_F)) < 0.4;
     return (max(s.r, max(s.g, s.b)) > 1.0 && stripe) ? color : float4(0);
 }
+
+/// Show Clipping (Phase 43): pure white in any channel in `high`, pure black in all in `low`, nothing elsewhere. Premultiplied colours.
+[[stitchable]] float4 clipping(coreimage::sample_t s, float4 high, float4 low) {
+    return max(s.r, max(s.g, s.b)) >= 0.999 ? high : max(s.r, max(s.g, s.b)) <= 0.0003 ? low : float4(0);
+}

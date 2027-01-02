@@ -39,6 +39,7 @@ struct InspectorView: View {
     @AppStorage("section.color") private var color = true
     @AppStorage("section.grading") private var grading = false
     @AppStorage("section.detail") private var detail = false
+    @AppStorage(HistogramView.key) private var showsHistogram = true
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var hasMaskOptions: Bool {
@@ -49,6 +50,12 @@ struct InspectorView: View {
     var body: some View {
         ScrollViewReader { proxy in
             VStack(spacing: 0) {
+                if showsHistogram {
+                    HistogramView(editor: editor)
+                        .padding(.horizontal, 12)
+                        .padding(.top, 8)
+                        .padding(.bottom, 2)
+                }
                 HStack(spacing: 0) {
                     ForEach(AdjustSection.allCases.filter { $0 != .mask || hasMaskOptions }, id: \.self) { section in
                         SectionButton(section: section, isChanged: isChanged(section)) { show(section, proxy) }
@@ -134,8 +141,8 @@ struct InspectorView: View {
                 slider("Contrast", \.contrast)
                 slider("Highlights", \.highlights)
                 slider("Shadows", \.shadows)
-                slider("Whites", \.whites)
-                slider("Blacks", \.blacks)
+                slider("Whites", \.whites, showsClipping: true)
+                slider("Blacks", \.blacks, showsClipping: true)
                 if editor.canBeHDR, selected == nil { DynamicRangePicker(editor: editor) }
             }
             section(.color) {
@@ -161,9 +168,9 @@ struct InspectorView: View {
         .formStyle(.grouped)
     }
 
-    private func slider(_ name: String, _ value: WritableKeyPath<LayerAdjustment, Double>, _ range: ClosedRange<Double> = -100...100) -> some View {
+    private func slider(_ name: String, _ value: WritableKeyPath<LayerAdjustment, Double>, _ range: ClosedRange<Double> = -100...100, showsClipping: Bool = false) -> some View {
         let edit: WritableKeyPath<EditDocumentState, LayerAdjustment> = \.[adjustments: editor.selectedID]
-        return AdjustmentSlider(name: name, value: edit.appending(path: value), range: range, editor: editor)
+        return AdjustmentSlider(name: name, value: edit.appending(path: value), range: range, showsClipping: showsClipping, editor: editor)
     }
 
     private func wheels(_ diameter: CGFloat) -> some View {

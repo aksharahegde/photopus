@@ -176,6 +176,7 @@ Numbers always use `.monospacedDigit()`, so they do not shift while dragging.
 **View Options menu** (a checkmark shows what is on)
 
 - Show Mask
+- Show Clipping (Phase 43): pure white red, pure black blue. Also on by itself while Whites or Blacks is dragged
 - Show HDR Overlay (dimmed for SDR photos)
 - Preview in SDR (dimmed for SDR photos)
 
@@ -196,6 +197,8 @@ One `Form` with `.formStyle(.grouped)` per tab. The previews below use real syst
 | Adjust | Effects | Crop |
 |---|---|---|
 | ![Adjust](design/inspector-adjust.png) | ![Effects](design/inspector-effects.png) | ![Crop](design/inspector-crop.png) |
+
+**Histogram** (Adjust tab, Phase 43): at the top, above the section buttons, 64 pt high with 12 pt sides, on a 35% black rounded rectangle. Red, green and blue levels of the finished SDR photo, blended with screen so they read white where they agree. A triangle in each top corner is `.tertiary`, or blue (shadows) and red (highlights) when over 0.1% of pixels are pure black or white; clicking one toggles Show Clipping. View ▸ Show Histogram hides it.
 
 **Editing row** (Adjust tab, Phase 37): under the section buttons and outside the scroll, a 30 pt row names what the sliders change. "Whole Photo" with `photo` in `.secondary` for Global; otherwise the edit's name in semibold with its mask symbol in the accent colour, and a small **Whole Photo** button on the right. Clicking the name opens a menu of every edit.
 
@@ -579,6 +582,7 @@ Single-letter keys follow Photos where it has one. They are ignored while typing
 | View | Show Original | hold `M` | same |
 | | Before & After | `Y` | |
 | | Show Mask | `O` | |
+| | Show Clipping / Show Histogram (Phase 43) | `J` / | |
 | | Show HDR Overlay | `H` | |
 | | Preview in SDR | | |
 | | Zoom In / Out | `⌘+` / `⌘−` | same |

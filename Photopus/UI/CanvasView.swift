@@ -31,6 +31,7 @@ struct CanvasView: NSViewRepresentable {
         view.showsDepth = editor.showsDepth && editor.tab == .effects && editor.state.lensBlur.enabled && editor.state.lensBlur.mode == .auto && !editor.showsOriginal
         view.isPainting = editor.painting != nil
         view.showsMask = (editor.showsMask || editor.isAdjustingMask) && !editor.showsOriginal
+        view.showsClipping = (editor.showsClipping || editor.isShowingClipping) && !editor.showsDepth
         view.isWhole = editor.showsWholePhoto
         _ = (editor.viewport, editor.subject, editor.areas, editor.parts, editor.depth, editor.cropProgress, editor.state.crop) // drawing depends on these too
         view.split = editor.showsOriginal || editor.showsWholePhoto ? nil : editor.split
@@ -54,6 +55,7 @@ final class CanvasMetalView: MTKView, MTKViewDelegate {
     var split: Double?
     var original = EditDocumentState()
     var showsMask = false
+    var showsClipping = false
     var showsDepth = false
     /// The Crop tab: the whole photo, turned.
     var isWhole = false
@@ -193,7 +195,7 @@ final class CanvasMetalView: MTKView, MTKViewDelegate {
         var image = Self.compose(photo, state, viewport: viewport, canvas: canvas, margin: margin,
                                  headroom: previewsSDR ? 1 : headroom, stripes: stripes,
                                  selected: selected, maskOpacity: showsMask || isPainting ? 1 : fade,
-                                 isDragging: isMoving || stripes == nil && dragged?.state == state && dragged?.selected == selected, isQuick: stripes == nil, showsDepth: showsDepth, whole: isWhole ? map : nil)
+                                 isDragging: isMoving || stripes == nil && dragged?.state == state && dragged?.selected == selected, isQuick: stripes == nil, showsDepth: showsDepth, whole: isWhole ? map : nil, clipping: showsClipping)
         if let split, !showsDepth {
             // A quick picture: it has no adjustments, and must not take the edits' kept one away.
             let before = Self.compose(photo, original, viewport: viewport, canvas: canvas, margin: margin, headroom: previewsSDR ? 1 : headroom, isDragging: true)
@@ -246,7 +248,8 @@ final class CanvasMetalView: MTKView, MTKViewDelegate {
     /// `selected` is the edit being worked on, nil for Global, or `LensBlur.step`. Core Image renders only the part that lands inside `canvas`.
     static func compose(_ photo: Photo?, _ state: EditDocumentState, viewport: Viewport,
                         canvas: CGSize, margin: CGFloat, headroom: Double,
-                        stripes: CGFloat? = nil, selected: UUID? = nil, maskOpacity: Double = 0, isDragging: Bool = false, isQuick: Bool = false, showsDepth: Bool = false, whole: CanvasMap? = nil) -> CIImage {
+                        stripes: CGFloat? = nil, selected: UUID? = nil, maskOpacity: Double = 0, isDragging: Bool = false, isQuick: Bool = false, showsDepth: Bool = false, whole: CanvasMap? = nil,
+                        clipping: Bool = false) -> CIImage {
         let bounds = CGRect(origin: .zero, size: canvas)
         let backdrop = CIImage(color: background).cropped(to: bounds)
         guard let photo else { return backdrop }
@@ -275,6 +278,11 @@ final class CanvasMetalView: MTKView, MTKViewDelegate {
         if let stripes {
             let graded = place(Renderer.shared.graded(photo, state, size: size, cacheBefore: cacheBefore, isDragging: isDragging))
             image = Kernels.hdrStripes(graded, stripeColor, Float(stripes)).composited(over: image)
+        }
+        // Show Clipping: judged on the SDR picture, as a file would hold it.
+        if clipping {
+            let sdr = headroom == 1 ? image : place(Renderer.shared.finished(photo, state, size: size, headroom: 1, cacheBefore: cacheBefore, isDragging: isDragging))
+            image = Kernels.clipping(sdr, clippedHigh, clippedLow).composited(over: image)
         }
         // At the size being drawn, because a full-size mask is slow to make.
         let area = CGRect(origin: .zero, size: size == .full ? photo.size : photo.proxy(for: state).image.extent.size)
@@ -319,6 +327,7 @@ final class CanvasMetalView: MTKView, MTKViewDelegate {
     }
 
     private static let stripeColor = overlayColor(.systemYellow, opacity: 1)
+    private static let clippedHigh = overlayColor(.systemRed, opacity: 1), clippedLow = overlayColor(.systemBlue, opacity: 1)
 
     /// Premultiplied, as Core Image expects.
     private static func overlayColor(_ color: NSColor, opacity: CGFloat) -> CIVector {

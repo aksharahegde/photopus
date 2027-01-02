@@ -186,12 +186,15 @@ private struct ImageCommands: View {
 
 private struct ViewCommands: View {
     @FocusedValue(\.editor) private var editor
+    @AppStorage(HistogramView.key) private var showsHistogram = true
 
     var body: some View {
         Group {
             Toggle("Show Original", isOn: bind(\.showsOriginal))
             Toggle("Before & After", isOn: editor?.showsSplit ?? .constant(false)).keyboardShortcut("y", modifiers: []).disabled(editor?.tab == .crop)
             Toggle("Show Mask", isOn: bind(\.showsMask)).keyboardShortcut("o", modifiers: []).disabled(editor?.shownID == nil)
+            Toggle("Show Clipping", isOn: bind(\.showsClipping)).keyboardShortcut("j", modifiers: [])
+            Toggle("Show Histogram", isOn: $showsHistogram)
             Toggle("Show HDR Overlay", isOn: bind(\.showsHDROverlay)).keyboardShortcut("h", modifiers: []).disabled(editor?.isHDR != true)
             Toggle("Preview in SDR", isOn: bind(\.previewsSDR)).disabled(editor?.isHDR != true)
             Divider()

@@ -29,6 +29,7 @@ final class Editor {
             let new = Outline(state, untouched: untouched)
             if new != outline { outline = new; findAreas() }
             findDepth() // free unless depth is still unknown
+            if state != oldValue { measureHistogram() }
             // A different crop, such as after undo, has a different Fit.
             if tab != .crop, state.crop != oldValue.crop { viewport = Viewport() }
             // One set of points at a time: the ones that belong to what was changed last.
@@ -63,6 +64,14 @@ final class Editor {
     var previewsSDR = false
     var screenShowsHDR = false
     var showsMask = false
+    /// Phase 43: red where pure white, blue where pure black. `isShowingClipping` is while Whites or Blacks is dragged.
+    var showsClipping = false
+    private(set) var isShowingClipping = false
+    /// Measured while the histogram is on screen. See docs/phases/phase-43.md.
+    private(set) var histogram: Histogram?
+    var wantsHistogram = false { didSet { if wantsHistogram, !oldValue { measureHistogram() } } }
+    @ObservationIgnored private var histogramTask: Task<Void, Never>?
+    @ObservationIgnored private var histogramIsStale = false
     /// The preset tile under the pointer, "" for Original. The canvas shows it until the pointer leaves. See docs/phases/phase-39.md.
     var previewedPreset: String?
     /// Previous or Next Photo: the window opens this one next. See docs/phases/phase-42.md.
@@ -138,7 +147,7 @@ final class Editor {
     @ObservationIgnored private var untouched = EditDocumentState()
     @ObservationIgnored private(set) var beforeChange: EditDocumentState? {
         didSet {
-            if beforeChange == nil, isDragging { (isDragging, isAdjustingMask) = (false, false) }
+            if beforeChange == nil, isDragging { (isDragging, isAdjustingMask, isShowingClipping) = (false, false, false) }
             if beforeChange == nil { draggingAmount = nil }
         }
     }
@@ -256,6 +265,24 @@ final class Editor {
     }
 
     func showMaskWhileDragging() { if canEdit { isAdjustingMask = true } }
+
+    func showClippingWhileDragging() { if canEdit { isShowingClipping = true } }
+
+    /// One at a time. A change meanwhile measures again when it is done, so a drag is followed without piling up work.
+    func measureHistogram() {
+        guard wantsHistogram, photo != nil else { return }
+        guard histogramTask == nil else { histogramIsStale = true; return }
+        histogramTask = Task { [weak self] in
+            while let self, !Task.isCancelled, let photo {
+                histogramIsStale = false
+                let state = state
+                let new = await Task.detached(priority: .utility) { Histogram.measure(photo, state) }.value
+                if self.photo === photo { histogram = new }
+                guard histogramIsStale, wantsHistogram else { break }
+            }
+            self?.histogramTask = nil
+        }
+    }
 
     /// Ends a drag as one undo step.
     /// `keepsUnchanged` records a step even when nothing changed, for a preset whose choosing or removing must still show.
