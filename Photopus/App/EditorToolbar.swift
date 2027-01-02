@@ -50,6 +50,9 @@ struct EditorToolbar: CustomizableToolbarContent {
                 }
                 .help("Share a JPEG of the edited photo, without its location")
                 .disabled(!editor.canEdit)
+            } else {
+                // Never empty: macOS keeps the toolbars of all windows in step, and would add an item that comes and goes twice, which crashes.
+                Button("Share", systemImage: "square.and.arrow.up.on.square") {}.disabled(true)
             }
         }.hidden(editor.photo == nil)
         ToolbarSpacer(.fixed, placement: .primaryAction)
