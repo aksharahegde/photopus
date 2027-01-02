@@ -109,7 +109,7 @@ The **Global** grade and every **local edit** use the same adjustment stack:
 
 ### 3.7 History, Comparison & File Management
 
-* **Undo / Redo:** Snapshot-based state stack (`EditDocumentState`) supporting unlimited lightweight undo/redo with standard `Cmd+Z` / `Cmd+Shift+Z` shortcuts. Record one step per completed slider drag or brush stroke. Selecting an edit or switching panels is not an undo step.
+* **Undo / Redo:** Snapshot-based state stack (`EditDocumentState`) supporting unlimited lightweight undo/redo with standard `Cmd+Z` / `Cmd+Shift+Z` shortcuts. Record one step per completed slider drag or brush stroke. Selecting an edit or switching panels is not an undo step. After each, the badge says what changed. History lasts until the app quits, also after going to another photo.
 * **Before / After Comparison:** Press-and-hold `M` or `Space` (or use the toolbar button) to temporarily bypass the edit graph and view the unedited original. It keeps the crop, so the picture does not jump.
 * **Reset:** Reset individual slider (double-click slider or label), reset selected local edit, or reset entire photo.
 * **Sidecar Persistence:** Save and load non-destructive edit state, including brush strokes, as a JSON file in one folder of the app's own (Application Support), never beside the photo, so work can be resumed. Edits are found again after the photo is renamed or moved. Include a schema version and a fingerprint of the source file so edits are never applied to the wrong photo, and do not rely on the file path alone.
@@ -207,7 +207,7 @@ All mask geometry is stored in source-image coordinates. Canvas handles and brus
 The full specification is in [design.md](design.md). If the two disagree on appearance or interaction, design.md wins.
 
 * **Layout:** Three-zone, always-dark window built from standard macOS controls.
-* **Top Toolbar:** File name; Adjust / Effects / Crop tabs; Auto; Show Original; a View Options menu (Show Mask, Show HDR Overlay, Preview in SDR); Export; Show/Hide Inspector. Open, Undo/Redo (with standard shortcuts) and Revert to Original are menu commands. Undo, Redo and Revert can also be added to the toolbar by customizing it.
+* **Top Toolbar:** File name; Adjust / Effects / Crop tabs; Auto; Show Original; a View Options menu (Show Mask, Show HDR Overlay, Preview in SDR); Export; Show/Hide Inspector. Undo and Redo are in the toolbar and the Edit menu. Open and Revert to Original are menu commands. Revert can also be added to the toolbar by customizing it.
 * **Center Canvas:** Uncluttered image viewport with pinch-to-zoom, pan, double-click to fit/100%, and interactive overlays for Crop, Manual Brush, Gradient Handles, and Depth Focus Point.
 * **Right Inspector Panel:** Can be hidden, with one tab per kind of edit:
   1. **Adjust** (applies to the selected edit): Edit List (Global always first, then local edits, with an Add button: Subject / Background / Sky / Water / Brush / Linear Gradient / Radial Gradient), mask options, Light, Color, Color Grading (Shadows / Midtones / Highlights), Detail. A bar of labelled icons above them opens a section and scrolls to it.

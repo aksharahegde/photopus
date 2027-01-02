@@ -2,6 +2,11 @@
 
 What people using Photopus will notice. Before 1.0, anything may still change, but edits you have saved should keep opening.
 
+## Unreleased
+
+- Undo and Redo are in the toolbar. After each one, a short message over the photo says what changed, such as "Undid Exposure · Subject, +0.85 → +0.40".
+- You can still undo after going to another photo and back, or closing and reopening a window, until you quit Photopus.
+
 ## 1.7.2 (2 January 2027)
 
 - Exporting a photo with many edits needs much less memory: about 3 GB at its highest instead of 5, for a 12-megapixel photo with five local edits.

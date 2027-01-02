@@ -26,7 +26,7 @@ Each rule is tagged with where it comes from:
 |---|---|---|---|
 | Inspector | One scroll of seven sections | Three tabs: **Adjust, Effects, Crop** | Photos splits editing into Adjust, Filters and Crop. It also fits our data: everything in Adjust can apply to a local edit, while everything in Effects and Crop applies to the whole photo. |
 | Toolbar | Eight buttons | Five items, the rest in menus | Apple recommends about three groups at most. |
-| Undo/Redo | Toolbar | Edit menu and shortcuts, optional in the toolbar | Apple says to add these buttons only when necessary. Photos leaves them out. |
+| Undo/Redo | Toolbar | Toolbar, Edit menu and shortcuts (Phase 44) | Only in the menu, as in Photos, people didn't find them. |
 | Capitals | Sentence case everywhere | Title case for sections, buttons, menus and tabs. Sentence case for messages, hints and tooltips. | Apple's macOS convention. |
 | "Monochrome" | Section name | **Black & White** | Photos' name for it. |
 | Appearance | Always dark | **Kept** | Apple discourages dark-only apps but allows it "in rare cases", such as immersive media viewing. Judging colour needs steady surroundings. |
@@ -166,12 +166,13 @@ Numbers always use `.monospacedDigit()`, so they do not shift while dragging.
 |---|---|---|---|
 | Leading | File name, with "Edited" as the subtitle | – | `navigationTitle`, `navigationSubtitle` |
 | Centre | **Adjust / Effects / Crop** | text only | Segmented `Picker` in `.principal` |
-| Trailing, group 1 | Auto | `wand.and.stars` | Edits the photo automatically, as one undo step. A spinner takes the symbol's place while it works. Dimmed in Crop |
-| Trailing, group 2 | Before & After (Phase 40) | `square.split.2x1` | Splits the photo: the original left of a divider you drag, the edits right of it. Hold `M` for the whole original. Dimmed in Crop |
-| Trailing, group 2 | View Options | `eye` | Menu, below |
-| Trailing, group 3 | Export… | `square.and.arrow.up` | Opens the export sheet |
-| Trailing, group 3 | Share (Phase 36) | `square.and.arrow.up.on.square` | The system share menu, with a JPEG of the edits: full size, quality 90, Display P3, no location |
-| Trailing, group 4 | Inspector | `sidebar.trailing` | Shows or hides the inspector |
+| Trailing, group 1 | Undo, Redo (Phase 44) | `arrow.uturn.backward`, `arrow.uturn.forward` | One step. The tooltip names it: "Undo Exposure (⌘Z)". Dimmed when there is nothing to undo or redo |
+| Trailing, group 2 | Auto | `wand.and.stars` | Edits the photo automatically, as one undo step. A spinner takes the symbol's place while it works. Dimmed in Crop |
+| Trailing, group 3 | Before & After (Phase 40) | `square.split.2x1` | Splits the photo: the original left of a divider you drag, the edits right of it. Hold `M` for the whole original. Dimmed in Crop |
+| Trailing, group 3 | View Options | `eye` | Menu, below |
+| Trailing, group 4 | Export… | `square.and.arrow.up` | Opens the export sheet |
+| Trailing, group 4 | Share (Phase 36) | `square.and.arrow.up.on.square` | The system share menu, with a JPEG of the edits: full size, quality 90, Display P3, no location |
+| Trailing, group 5 | Inspector | `sidebar.trailing` | Shows or hides the inspector |
 
 **View Options menu** (a checkmark shows what is on)
 
@@ -187,7 +188,7 @@ Numbers always use `.monospacedDigit()`, so they do not shift while dragging.
 - Every symbol has an accessibility label and a tooltip. [Apple]
 - Every toolbar command is also in the menu bar. [Apple]
 - Export is not tinted. Colour next to the photo should be rare. [Choice]
-- Use `.toolbar(id:)` so people can customise it. Offer Undo, Redo, Zoom and Revert to Original as extras.
+- Use `.toolbar(id:)` so people can customise it. Offer Zoom and Revert to Original as extras.
 - Hiding the inspector while in Crop keeps the crop frame on the canvas.
 
 ## 9. Inspector
@@ -474,6 +475,7 @@ One glass capsule at the top centre of the canvas, 12 pt below the toolbar. It i
 | SDR Preview | While previewing an HDR photo in SDR |
 | Click to change focus | Lens Blur Auto turned on. Fades after 3 seconds. |
 | Nothing to change | Auto or Auto Crop found nothing to do. Fades after 3 seconds. |
+| Undid Exposure · Subject, +0.85 → +0.40 | After Undo or Redo (Phase 44). The place and numbers only when one of them changed. Fades after 2 seconds. |
 | What Describe an Edit did, such as "Sky: cooler. Plants: more colour." | After Describe an Edit. Fades after 4 seconds. |
 
 **Describe an Edit field** (Image ▸ Describe an Edit…, ⌘K): a glass rounded rectangle, 420 pt wide, in the same place at the top centre. It holds the Apple Intelligence symbol, a plain text field and a small spinner while it works. Under it, in `.caption` secondary: "On this Mac, with Apple Intelligence. Only your words are used." Return applies and closes it; Esc closes it. When Apple Intelligence can't be used, it shows why instead of the field.
@@ -546,7 +548,7 @@ Use an alert only when the user must make a choice or something failed. Say what
 | Cannot save edits | Unable to save changes. | Photopus can't write to its folder in Application Support. Check that there is free space on your Mac. | OK |
 | Damaged edits | The saved edits for this photo can't be read. | The file may be damaged. A copy has been kept, and you can start again from the original photo. | OK |
 | Disk full | Unable to export the photo. | There isn't enough free space on "Macintosh HD". | OK |
-| Revert to Original | Revert to the original photo? | You can undo this until you close the photo. | Revert, Cancel |
+| Revert to Original | Revert to the original photo? | You can undo this until you quit Photopus. | Revert, Cancel |
 
 "Start Fresh" must keep the old edits file as a backup.
 

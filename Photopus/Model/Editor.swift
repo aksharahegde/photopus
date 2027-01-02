@@ -157,6 +157,9 @@ final class Editor {
             if beforeChange == nil { draggingAmount = nil }
         }
     }
+    /// History of every photo edited since launch, by its edits file, so Previous and Next Photo or a closed window don't lose it.
+    /// ponytail: kept until quitting; snapshots share their strokes, so drop the oldest photos only if memory ever shows it.
+    private static var histories: [URL: History] = [:]
     @ObservationIgnored private var lastCommit = ContinuousClock.now
     /// What Auto learns from. The real one for photos whose edits are saved in the real folder, so tests never touch it.
     @ObservationIgnored var taste = Taste.Memory(file: nil)
@@ -229,6 +232,8 @@ final class Editor {
             case .edits(let saved):
                 state = saved
                 state.crop = saved.crop.checked(in: photo.size)
+                // Only if its steps lead to these very edits.
+                if let history = Self.histories[sidecar.file], history.state == state { (undoSteps, redoSteps) = (history.undo, history.redo) }
             case .otherPhoto(let saved):
                 notice = Notice(title: "These edits were made for a different version of this photo.",
                                 text: "Applying them may give unexpected results.", choice: .otherPhoto(saved))
@@ -371,6 +376,7 @@ final class Editor {
         state = step.before
         redoSteps.append(step)
         save()
+        showNote(Self.undid(step), for: 2)
     }
 
     func redo() {
@@ -378,6 +384,7 @@ final class Editor {
         state = step.after
         undoSteps.append(step)
         save()
+        showNote(Self.redid(step), for: 2)
     }
 
     /// For the welcome screen. Waits until the editing pauses.
@@ -414,6 +421,7 @@ final class Editor {
         learn()
         followPhoto()
         keepPicture()
+        if let sidecar { Self.histories[sidecar.file] = History(state: state, undo: undoSteps, redo: redoSteps) }
         sidecar?.save(state) { [weak self] in
             Task { @MainActor in
                 guard let self, self.url != nil else { return }
