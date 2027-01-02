@@ -2,7 +2,7 @@
 
 What people using Photopus will notice. Before 1.0, anything may still change, but edits you have saved should keep opening.
 
-## Unreleased
+## 1.7 (2 January 2027)
 
 - A histogram at the top of the Adjust tab, with a triangle at each end that lights when part of the photo is pure black or pure white. Show Clipping (J, or click a triangle) paints those parts blue and red on the photo, and it shows by itself while you drag Whites or Blacks. View ▸ Show Histogram hides it.
 - Copy Edits and Paste Edits (⇧⌘C, ⇧⌘V) carry a look from one photo to another: the sliders, every local edit, Lens Blur, Black & White and Vignette, but not the crop. Subject, Sky and the others are found again on the new photo.
