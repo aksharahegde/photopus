@@ -62,6 +62,9 @@ final class Editor {
     var screenShowsHDR = false
     var showsMask = false
     var viewport = Viewport()
+    /// The canvas in pixels, and its pixels per point. Set by the canvas, for the zoom indicator.
+    var canvasSize = CGSize.zero
+    var canvasBacking: CGFloat = 2
     /// Read `selectedID` instead: this one can name an edit that undo has removed.
     var selection: UUID?
     @ObservationIgnored var brush = BrushSettings.shared

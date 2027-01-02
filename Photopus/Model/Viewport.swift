@@ -10,6 +10,12 @@ struct Viewport: Equatable {
     /// The point of the photo at the middle of the canvas, 0...1.
     var center = CGPoint(x: 0.5, y: 0.5)
 
+    /// For the zoom indicator. `scale` is screen pixels per photo pixel.
+    static func percent(_ scale: CGFloat) -> String {
+        let p = scale * 100
+        return (p < 10 ? String(format: "%.1f", p) : String(Int(p.rounded()))) + "%"
+    }
+
     static func fitScale(photo: CGSize, canvas: CGSize, margin: CGFloat) -> CGFloat {
         max(min((canvas.width - margin * 2) / photo.width, (canvas.height - margin * 2) / photo.height), 0.001)
     }

@@ -94,6 +94,7 @@ final class CanvasMetalView: MTKView, MTKViewDelegate {
 
     @objc private func screenChanged() {
         editor?.screenShowsHDR = (window?.screen?.maximumPotentialExtendedDynamicRangeColorComponentValue ?? 1) > 1
+        noteSize()
         needsDisplay = true
     }
 
@@ -160,7 +161,18 @@ final class CanvasMetalView: MTKView, MTKViewDelegate {
     private var backing: CGFloat { window?.backingScaleFactor ?? 2 }
     private var margin: CGFloat { Viewport.marginPoints * backing }
 
-    func mtkView(_ view: MTKView, drawableSizeWillChange size: CGSize) { needsDisplay = true }
+    func mtkView(_ view: MTKView, drawableSizeWillChange size: CGSize) {
+        noteSize(size)
+        needsDisplay = true
+    }
+
+    /// For the zoom indicator. Only when it changes, as the editor is observed.
+    private func noteSize(_ size: CGSize? = nil) {
+        guard let editor else { return }
+        let size = size ?? drawableSize
+        if editor.canvasSize != size { editor.canvasSize = size }
+        if editor.canvasBacking != backing { editor.canvasBacking = backing }
+    }
 
     func draw(in view: MTKView) {
         let canvas = drawableSize

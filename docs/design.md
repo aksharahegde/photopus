@@ -414,6 +414,7 @@ The tab always fits the photo to the window, without zooming, and hides the vign
 - Fit leaves a 24 pt margin.
 - At 200% and above, show square pixels without smoothing.
 - Double-click does nothing while painting.
+- **Zoom indicator** (Phase 33): a glass capsule at the bottom left, 12 pt from the edges, showing `Fit · 23%` or `240%`. Clicking it offers Zoom to Fit, 50%, Actual Size and 200%. Hidden in the Crop tab.
 
 ### 10.2 Handles
 

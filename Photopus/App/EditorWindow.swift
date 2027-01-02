@@ -20,6 +20,7 @@ struct EditorWindow: View {
             .overlay { if isSlow { ProgressView() } }
             .overlay { if isDropTarget { Rectangle().strokeBorder(Color.accentColor, lineWidth: 3) } }
             .overlay(alignment: .top) { badge }
+            .overlay(alignment: .bottomLeading) { if editor.photo != nil, editor.tab != .crop { ZoomIndicator(editor: editor) } }
             .overlay(alignment: .top) { if editor.showsDescribe, editor.photo != nil { DescribeField(editor: editor) } }
             .frame(minWidth: 500, minHeight: 500)
             .inspector(isPresented: .init(get: { showsInspector && editor.photo != nil }, set: { if editor.photo != nil { showsInspector = $0 } })) {

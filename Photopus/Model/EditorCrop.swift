@@ -4,6 +4,11 @@ extension Editor {
     /// The size after cropping, in pixels.
     var visibleSize: CGSize { photo.map { outline.crop.pixels(in: $0.size).size } ?? .zero }
 
+    /// Screen pixels per photo pixel, as the canvas draws it outside the Crop tab.
+    var zoomScale: CGFloat {
+        viewport.scale(photo: visibleSize, canvas: canvasSize, margin: Viewport.marginPoints * canvasBacking)
+    }
+
     /// The Crop tab's picture is on screen, or still easing in or out. It shows the whole photo.
     var showsWholePhoto: Bool { cropProgress > 0 }
 
