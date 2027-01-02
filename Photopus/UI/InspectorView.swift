@@ -57,6 +57,8 @@ struct InspectorView: View {
                 .padding(.horizontal, 10)
                 .padding(.vertical, 4)
                 Divider()
+                EditingRow(editor: editor)
+                Divider()
                 form
             }
         }
@@ -193,6 +195,49 @@ struct InspectorView: View {
             }
             .id(section)
         }
+    }
+}
+
+/// What the sliders change: the whole photo or one edit. It stays put while the form scrolls. See docs/phases/phase-37.md.
+private struct EditingRow: View {
+    let editor: Editor
+
+    var body: some View {
+        let edit = editor.outline.edits.first { $0.id == editor.selectedID }
+        HStack(spacing: 6) {
+            Menu {
+                Button("Whole Photo", systemImage: "photo") { editor.selectedID = nil }
+                if !editor.outline.edits.isEmpty { Divider() }
+                ForEach(editor.outline.edits) { e in
+                    Button(e.name, systemImage: e.mask.symbol) { editor.selectedID = e.id }
+                }
+            } label: {
+                HStack(spacing: 6) {
+                    Image(systemName: edit?.mask.symbol ?? "photo")
+                        .foregroundStyle(edit == nil ? AnyShapeStyle(.secondary) : AnyShapeStyle(Color.accentColor))
+                    Text(edit?.name ?? "Whole Photo").fontWeight(edit == nil ? .regular : .semibold).lineLimit(1)
+                    Image(systemName: "chevron.up.chevron.down").font(.caption2).foregroundStyle(.secondary)
+                }
+                .contentShape(.rect)
+            }
+            .menuStyle(.button)
+            .buttonStyle(.plain)
+            .menuIndicator(.hidden)
+            .fixedSize()
+            .help("Choose what the sliders change")
+            .accessibilityLabel("Editing")
+            .accessibilityValue(edit?.name ?? "Whole Photo")
+            Spacer(minLength: 0)
+            if edit != nil {
+                Button("Whole Photo") { editor.selectedID = nil }
+                    .buttonStyle(.borderless)
+                    .controlSize(.small)
+                    .help("Go back to changing the whole photo")
+            }
+        }
+        .font(.callout)
+        .padding(.horizontal, 16)
+        .frame(height: 30)
     }
 }
 

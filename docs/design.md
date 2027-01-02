@@ -197,6 +197,8 @@ One `Form` with `.formStyle(.grouped)` per tab. The previews below use real syst
 |---|---|---|
 | ![Adjust](design/inspector-adjust.png) | ![Effects](design/inspector-effects.png) | ![Crop](design/inspector-crop.png) |
 
+**Editing row** (Adjust tab, Phase 37): under the section buttons and outside the scroll, a 30 pt row names what the sliders change. "Whole Photo" with `photo` in `.secondary` for Global; otherwise the edit's name in semibold with its mask symbol in the accent colour, and a small **Whole Photo** button on the right. Clicking the name opens a menu of every edit.
+
 ### 9.1 Adjustment slider
 
 The most used component. Build it once and use it everywhere.
