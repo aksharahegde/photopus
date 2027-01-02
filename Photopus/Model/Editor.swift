@@ -29,6 +29,11 @@ final class Editor {
             let new = Outline(state, untouched: untouched)
             if new != outline { outline = new; findAreas() }
             findDepth() // free unless depth is still unknown
+            if state != oldValue {
+                measureHistogram()
+                // A preview shows a look from the old edits; the pointer has to move again to see one.
+                previewedPreset = nil
+            }
             // A different crop, such as after undo, has a different Fit.
             if tab != .crop, state.crop != oldValue.crop { viewport = Viewport() }
             // One set of points at a time: the ones that belong to what was changed last.
@@ -57,11 +62,30 @@ final class Editor {
 
     // How the photo is viewed. Never saved and never undone.
     var showsOriginal = false
+    /// Before & After: where the divider is, as a fraction of the canvas width. Nil is off. See docs/phases/phase-40.md.
+    var split: Double?
     var showsHDROverlay = false
     var previewsSDR = false
     var screenShowsHDR = false
     var showsMask = false
+    /// Phase 43: red where pure white, blue where pure black. `isShowingClipping` is while Whites or Blacks is dragged.
+    var showsClipping = false
+    private(set) var isShowingClipping = false
+    /// Measured while the histogram is on screen. See docs/phases/phase-43.md.
+    private(set) var histogram: Histogram?
+    var wantsHistogram = false { didSet { if wantsHistogram, !oldValue { measureHistogram() } } }
+    @ObservationIgnored private var histogramTask: Task<Void, Never>?
+    @ObservationIgnored private var histogramIsStale = false
+    /// The preset tile under the pointer, "" for Original. The canvas shows it until the pointer leaves. See docs/phases/phase-39.md.
+    var previewedPreset: String?
+    /// Previous or Next Photo: the window opens this one next. See docs/phases/phase-42.md.
+    var wantsURL: URL?
+    /// Save as Preset… asks for a name.
+    var showsSavePreset = false
     var viewport = Viewport()
+    /// The canvas in pixels, and its pixels per point. Set by the canvas, for the zoom indicator.
+    var canvasSize = CGSize.zero
+    var canvasBacking: CGFloat = 2
     /// Read `selectedID` instead: this one can name an edit that undo has removed.
     var selection: UUID?
     @ObservationIgnored var brush = BrushSettings.shared
@@ -74,6 +98,8 @@ final class Editor {
     var tab = Tab.adjust {
         didSet {
             findDepth()
+            previewedPreset = nil
+            if tab == .crop { split = nil }
             tabChanged(from: oldValue)
         }
     }
@@ -103,6 +129,9 @@ final class Editor {
     var describeFocus = 0
     var isDescribing = false
     var note: String?
+    /// The file the latest export wrote, while its Show in Finder capsule shows. See docs/phases/phase-36.md.
+    var exported: URL?
+    @ObservationIgnored var exportedTask: Task<Void, Never>?
     @ObservationIgnored var noteTask: Task<Void, Never>?
 
     enum Search { case finding, missing, found }
@@ -122,7 +151,7 @@ final class Editor {
     @ObservationIgnored private var untouched = EditDocumentState()
     @ObservationIgnored private(set) var beforeChange: EditDocumentState? {
         didSet {
-            if beforeChange == nil, isDragging { (isDragging, isAdjustingMask) = (false, false) }
+            if beforeChange == nil, isDragging { (isDragging, isAdjustingMask, isShowingClipping) = (false, false, false) }
             if beforeChange == nil { draggingAmount = nil }
         }
     }
@@ -139,14 +168,31 @@ final class Editor {
     var visibleState: EditDocumentState {
         var shown = state
         if showsOriginal {
-            // The crop stays, so the picture does not jump.
-            shown = untouched
-            (shown.dynamicRange, shown.crop) = (state.dynamicRange, state.crop)
+            shown = originalState
         } else if let painting {
             shown[edit: painting.edit].mask.add(painting.stroke)
+        } else if let id = previewedPreset, beforeChange == nil {
+            let base = presetBase
+            shown = Preset.named(id)?.apply(to: base) ?? base
+            shown.crop = state.crop
         }
         // The Crop tab shows the whole photo. The canvas turns it, and a vignette belongs to the finished frame.
         if showsWholePhoto { (shown.crop, shown.vignette) = (Crop(), Vignette()) }
+        return shown
+    }
+
+    /// The canvas shows the depth map instead of the photo.
+    var showsDepthMap: Bool {
+        showsDepth && tab == .effects && state.lensBlur.enabled && state.lensBlur.mode == .auto && !showsOriginal
+    }
+
+    /// Before & After is drawn: not over the original, the depth map or the Crop tab's whole photo.
+    var drawnSplit: Double? { showsOriginal || showsDepthMap || showsWholePhoto ? nil : split }
+
+    /// The photo without edits. The crop stays, so the picture does not jump.
+    var originalState: EditDocumentState {
+        var shown = untouched
+        (shown.dynamicRange, shown.crop) = (state.dynamicRange, state.crop)
         return shown
     }
 
@@ -231,6 +277,24 @@ final class Editor {
     }
 
     func showMaskWhileDragging() { if canEdit { isAdjustingMask = true } }
+
+    func showClippingWhileDragging() { if canEdit { isShowingClipping = true } }
+
+    /// One at a time. A change meanwhile measures again when it is done, so a drag is followed without piling up work.
+    func measureHistogram() {
+        guard wantsHistogram, photo != nil else { return }
+        guard histogramTask == nil else { histogramIsStale = true; return }
+        histogramTask = Task { [weak self] in
+            while let self, !Task.isCancelled, let photo {
+                histogramIsStale = false
+                let state = state
+                let new = await Task.detached(priority: .utility) { Histogram.measure(photo, state) }.value
+                if self.photo === photo { histogram = new }
+                guard histogramIsStale, wantsHistogram else { break }
+            }
+            self?.histogramTask = nil
+        }
+    }
 
     /// Ends a drag as one undo step.
     /// `keepsUnchanged` records a step even when nothing changed, for a preset whose choosing or removing must still show.
@@ -330,8 +394,9 @@ final class Editor {
     /// Keeps how far you are from the latest Auto that can still be undone. Undoing it, or going back to the original, takes back what was learned.
     private func learn() {
         guard let photoID = state.source?.fingerprint else { return }
+        // A pasted look is another photo's, not a correction to Auto.
         guard let i = undoSteps.lastIndex(where: { $0.learningFrom != nil }), let base = undoSteps[i].learningFrom,
-              !undoSteps[i...].contains(where: { $0.name == Self.revertName }) else { return taste.forget(photo: photoID) }
+              !undoSteps[i...].contains(where: { $0.name == Self.revertName || $0.name == Self.pasteName }) else { return taste.forget(photo: photoID) }
         // After Forget What Auto Learned, an Auto from before it doesn't count.
         guard base.generation == taste.generation else { return }
         // A preset is a look, not taste: what its steps changed is left out.
@@ -375,9 +440,21 @@ final class Editor {
     // MARK: Export
 
     /// Every export still being written, in all windows. Quitting waits for them.
-    private(set) static var exports: [UUID: Task<Void, any Error>] = [:]
+    static var exports: [UUID: Task<Void, any Error>] = [:]
     /// Originals of open photos, which an export must not replace.
     private static let open = NSHashTable<Editor>.weakObjects()
+
+    /// Whether another window already has this photo.
+    static func isOpen(_ url: URL) -> Bool { open.allObjects.contains { $0.url == url.standardizedFileURL } }
+
+    /// Its window moved on to another photo. Tasks still holding it must not make it count as open, or keep measuring.
+    func close() {
+        Self.open.remove(self)
+        wantsHistogram = false
+        histogramTask?.cancel()
+        noteTask?.cancel()
+        exportedTask?.cancel()
+    }
 
     /// Exports the edits as they are now. Later changes do not get in.
     func export(to target: URL, _ settings: ExportSettings = ExportSettings()) async {
@@ -400,13 +477,31 @@ final class Editor {
         guard exportTask == task else { return } // cancelled
         (exportTask, isExporting) = (nil, false)
         switch result {
-        case .success: showsExport = false
+        case .success:
+            showsExport = false
+            showExported(target)
         case .failure(let error): notice = Notice(title: "Unable to export the photo.", text: ExportError.text(error, target: target))
         }
     }
 
+    private func showExported(_ url: URL) {
+        exportedTask?.cancel()
+        exported = url
+        AccessibilityNotification.Announcement("Exported \(url.lastPathComponent)").post()
+        exportedTask = Task {
+            try? await Task.sleep(for: .seconds(6))
+            if !Task.isCancelled { exported = nil }
+        }
+    }
+
+    /// What Share sends: the edits as they are now.
+    var shared: SharedPhoto? {
+        guard let photo, let url else { return nil }
+        return SharedPhoto(editor: self, photo: photo, name: url.deletingPathExtension().lastPathComponent + " Edited")
+    }
+
     /// Without this, exporting right after opening would miss the subject, or the sky.
-    private nonisolated static func findWhatIsNeeded(_ state: EditDocumentState, in photo: Photo) async {
+    nonisolated static func findWhatIsNeeded(_ state: EditDocumentState, in photo: Photo) async {
         let isAuto = state.lensBlur.isActive && state.lensBlur.mode == .auto
         if isAuto || state.addsHaze { _ = await photo.depth.find(in: photo) }
         if isAuto || state.localEdits.contains(where: \.mask.needsSubject) { _ = await photo.subject.find(in: photo) }

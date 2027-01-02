@@ -6,7 +6,7 @@ A lightweight, high-throughput, non-destructive photo editor for macOS built nat
 
 * **Target Platform:** macOS 27+, Apple Silicon only (relies on the Neural Engine and unified memory). Intel Macs are not supported.
 * **Core Philosophy:** Zero-copy GPU pipeline, non-destructive edit stack, minimalist dark-mode interface, and instant visual feedback at 60–120 fps during slider adjustments.
-* **Out of Scope (v1):** Cloud syncing, layer-based raster compositing/cloning, text/sticker overlays, video editing, multi-device library management, 90° rotation, copy/paste of edits between photos, and a histogram.
+* **Out of Scope (v1):** Cloud syncing, layer-based raster compositing/cloning, text/sticker overlays, video editing, multi-device library management, and 90° rotation. (Copy/paste of edits and a histogram came in Phases 41 and 43.)
 * **Distribution:** Direct download as a DMG. Not notarized for now, because there is no paid Apple Developer membership. Not sandboxed, not on the Mac App Store.
 
 ---

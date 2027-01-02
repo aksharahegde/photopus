@@ -11,6 +11,8 @@ struct AdjustmentSlider: View {
     var standard = 0.0
     /// Feather shows the mask while it changes.
     var showsMask = false
+    /// Whites and Blacks show the clipping while they change.
+    var showsClipping = false
     /// Shown after the number.
     var symbol = ""
     /// For a value that other values depend on.
@@ -79,6 +81,7 @@ private struct AdjustmentRow: View, @MainActor Equatable {
 
     private func set(_ new: Double) {
         if slider.showsMask { editor.showMaskWhileDragging() }
+        if slider.showsClipping { editor.showClippingWhileDragging() }
         editor.update { put(NumberField.rounded(new, decimals, range), &$0) }
     }
 

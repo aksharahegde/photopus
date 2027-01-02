@@ -250,14 +250,21 @@ final class Photo: Sendable {
     func proxy(for state: EditDocumentState) -> (image: CIImage, peak: Double) { proxy(version(for: state)) }
 
     private func proxy(_ wanted: Version) -> (image: CIImage, peak: Double) {
-        if let hit = cache.withLock({ $0.first { $0.0 == wanted }?.1 }) { return (hit.proxy, hit.peak) }
+        // A hit moves to the front, so Before & After's original stays while a drag makes new edited versions.
+        let hit = cache.withLock { cache -> Cached? in
+            guard let i = cache.firstIndex(where: { $0.0 == wanted }) else { return nil }
+            let entry = cache.remove(at: i)
+            cache.insert(entry, at: 0)
+            return entry.1
+        }
+        if let hit { return (hit.proxy, hit.peak) }
 
         let scale = min(1, Self.proxyLongEdge / max(size.width, size.height))
         let image = Renderer.shared.bake(decode(wanted, scale: scale))
         // Scaling overshoots slightly at bright edges, so never trust more than the file can hold.
         let peak = wanted.range == .hdr ? max(1, min(headroom, Renderer.shared.brightest(image))) : 1
-        // Two entries, so switching between HDR and SDR is instant.
-        cache.withLock { $0 = Array(([(wanted, Cached(proxy: image, peak: peak))] + $0).prefix(2)) }
+        // Three entries, so switching between HDR and SDR is instant, and Before & After's original survives a RAW drag.
+        cache.withLock { $0 = Array(([(wanted, Cached(proxy: image, peak: peak))] + $0).prefix(3)) }
         return (image, peak)
     }
 

@@ -7,8 +7,30 @@ import Testing
 struct PresetTests {
     @Test func namesAreUniqueAndEveryGroupHasSome() {
         #expect(Set(Preset.all.map(\.id)).count == Preset.all.count && Preset.all.count == 21)
-        #expect(Set(Preset.all.map(\.group)) == Set(Preset.Group.allCases))
+        #expect(Set(Preset.all.map(\.group)) == Set(Preset.Group.allCases).subtracting([.mine]))
         #expect(Preset.all.allSatisfy { $0.hasAmount == ($0.group != .mono) })
+    }
+
+    /// Phase 41: a saved preset keeps what a preset can hold, and applies back. Never in the real defaults.
+    @Test func yourPresetsSaveApplyAndDelete() throws {
+        let suite = "PresetTests.\(UUID().uuidString)", defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+
+        var look = EditDocumentState()
+        look.globalAdjustments.contrast = 30
+        look.globalAdjustments.shadowGrade = ToneGrade(hue: 0.5, saturation: 0.2)
+        (look.vignette.enabled, look.vignette.intensity) = (true, -40)
+        look.localEdits = [LocalEdit(name: "Subject", mask: .subject)]
+        let saved = try #require(Preset.save("Beach", from: look, in: defaults))
+        #expect(saved.name == "Beach" && saved.group == .mine && saved.hasAmount && Preset.all.count == 21)
+        let applied = saved.apply(to: EditDocumentState())
+        #expect(applied.globalAdjustments == look.globalAdjustments && applied.vignette.intensity == -40 && applied.localEdits.isEmpty)
+        Preset.delete(saved.id, in: defaults)
+        #expect(Preset.mine(in: defaults).isEmpty)
+
+        // What can't be read is never overwritten.
+        defaults.set(Data("not json".utf8), forKey: Preset.mineKey)
+        #expect(Preset.save("Lost", from: look, in: defaults) == nil && defaults.data(forKey: Preset.mineKey) == Data("not json".utf8))
     }
 
     /// On untouched edits, a preset is exactly its row in docs/presets.md.
@@ -125,6 +147,21 @@ struct PresetEditorTests {
         #expect(editor.state.globalAdjustments.saturation == 20 && editor.state.globalAdjustments.shadows == 5, "nothing to blend or remove any more")
         editor.undo()
         #expect(editor.appliedPreset == vivid)
+    }
+
+    /// Phase 39: pointing at a tile shows the look on the canvas and changes nothing else.
+    @Test func previewingChangesNothing() async throws {
+        let editor = await editor()
+        let before = editor.state, vivid = try #require(Preset.named("Vivid")), film = try #require(Preset.named("Warm Film"))
+        editor.previewedPreset = vivid.id
+        #expect(editor.visibleState.globalAdjustments == vivid.apply(to: before).globalAdjustments)
+        #expect(editor.state == before && editor.undoSteps.isEmpty)
+        editor.choosePreset(film)
+        editor.previewedPreset = ""
+        #expect(editor.visibleState.globalAdjustments == before.globalAdjustments, "Original shows the photo under the applied preset")
+        editor.tab = .adjust
+        editor.tab = .effects
+        #expect(editor.previewedPreset == nil)
     }
 
     /// Steps that change nothing still count, or the preset could neither be removed at 0% nor show as chosen.

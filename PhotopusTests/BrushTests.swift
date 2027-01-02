@@ -258,10 +258,10 @@ struct BrushEditingTests {
         #expect(brush.size == 400)
     }
 
-    /// B, O and H are menu shortcuts without Command. macOS must offer them to a name being typed first.
+    /// B, O and H are menu shortcuts without Command. macOS must offer them to a name being typed first. The test uses G, which no menu owns.
     @Test func plainMenuShortcutsLeaveTypingAlone() throws {
         final class Target: NSObject { var fired = 0; @objc func fire() { fired += 1 } }
-        let target = Target(), item = NSMenuItem(title: "Test", action: #selector(Target.fire), keyEquivalent: "j"), menu = try #require(NSApp.mainMenu?.items.first?.submenu)
+        let target = Target(), item = NSMenuItem(title: "Test", action: #selector(Target.fire), keyEquivalent: "g"), menu = try #require(NSApp.mainMenu?.items.first?.submenu)
         item.keyEquivalentModifierMask = []
         item.target = target
         menu.addItem(item)
@@ -275,14 +275,14 @@ struct BrushEditingTests {
         defer { panel.close() }
         func press() throws {
             NSApp.sendEvent(try #require(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: panel.windowNumber,
-                                                          context: nil, characters: "j", charactersIgnoringModifiers: "j", isARepeat: false, keyCode: 38)))
+                                                          context: nil, characters: "g", charactersIgnoringModifiers: "g", isARepeat: false, keyCode: 5)))
         }
         panel.makeFirstResponder(text)
         try press()
-        #expect(text.string == "j" && target.fired == 0)
+        #expect(text.string == "g" && target.fired == 0)
         panel.makeFirstResponder(nil)
         try press()
-        #expect(text.string == "j" && target.fired == 1)
+        #expect(text.string == "g" && target.fired == 1)
     }
 
     @Test func realMouseAndKeys() async throws {

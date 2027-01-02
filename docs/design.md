@@ -167,14 +167,16 @@ Numbers always use `.monospacedDigit()`, so they do not shift while dragging.
 | Leading | File name, with "Edited" as the subtitle | – | `navigationTitle`, `navigationSubtitle` |
 | Centre | **Adjust / Effects / Crop** | text only | Segmented `Picker` in `.principal` |
 | Trailing, group 1 | Auto | `wand.and.stars` | Edits the photo automatically, as one undo step. A spinner takes the symbol's place while it works. Dimmed in Crop |
-| Trailing, group 2 | Show Original | `square.split.2x1` | Hold to view, or click to toggle |
+| Trailing, group 2 | Before & After (Phase 40) | `square.split.2x1` | Splits the photo: the original left of a divider you drag, the edits right of it. Hold `M` for the whole original. Dimmed in Crop |
 | Trailing, group 2 | View Options | `eye` | Menu, below |
 | Trailing, group 3 | Export… | `square.and.arrow.up` | Opens the export sheet |
+| Trailing, group 3 | Share (Phase 36) | `square.and.arrow.up.on.square` | The system share menu, with a JPEG of the edits: full size, quality 90, Display P3, no location |
 | Trailing, group 4 | Inspector | `sidebar.trailing` | Shows or hides the inspector |
 
 **View Options menu** (a checkmark shows what is on)
 
 - Show Mask
+- Show Clipping (Phase 43): pure white red, pure black blue. Also on by itself while Whites or Blacks is dragged
 - Show HDR Overlay (dimmed for SDR photos)
 - Preview in SDR (dimmed for SDR photos)
 
@@ -195,6 +197,10 @@ One `Form` with `.formStyle(.grouped)` per tab. The previews below use real syst
 | Adjust | Effects | Crop |
 |---|---|---|
 | ![Adjust](design/inspector-adjust.png) | ![Effects](design/inspector-effects.png) | ![Crop](design/inspector-crop.png) |
+
+**Histogram** (Adjust tab, Phase 43): at the top, above the section buttons, 64 pt high with 12 pt sides, on a 35% black rounded rectangle. Red, green and blue levels of the finished SDR photo, blended with screen so they read white where they agree. A triangle in each top corner is `.tertiary`, or blue (shadows) and red (highlights) when over 0.1% of pixels are pure black or white; clicking one toggles Show Clipping. View ▸ Show Histogram hides it.
+
+**Editing row** (Adjust tab, Phase 37): under the section buttons and outside the scroll, a 30 pt row names what the sliders change. "Whole Photo" with `photo` in `.secondary` for Global; otherwise the edit's name in semibold with its mask symbol in the accent colour, and a small **Whole Photo** button on the right. Clicking the name opens a menu of every edit.
 
 ### 9.1 Adjustment slider
 
@@ -267,6 +273,8 @@ Right after Auto, an "Auto" section with one slider, **Amount**, 0–100%, sits 
 | Right-click | Rename, Duplicate, Turn Off, Reset, Delete |
 | Below the rows | Opacity slider, for local edits only |
 | Many edits | Grows to six rows, then scrolls inside itself |
+| Only Global (Phase 38) | "Change just one part of the photo:" in `.subheadline` secondary, then a 3 × 2 grid of small bordered buttons: Subject, Background, Sky, Brush, Linear, Radial. Dimmed with a tooltip when the mask was not found |
+| Not found, in menus | "Sky (None Found)", dimmed |
 | New edit names | "Subject", then "Subject 2" |
 
 `listRowBackground` did not draw the selection inside a grouped form in testing. [Measured] The preview uses plain rows with their own background, so arrow keys, focus and drag must be added by hand.
@@ -345,8 +353,9 @@ Each effect is a card with a small switch in its first row. Its controls appear 
 | Presets | Three-column grid of this photo with each preset, Original first. The applied one has an accent outline. Two rows, then Show All. |
 | Amount | Slider, 0–100%, only while a preset other than Mono is applied. Like Auto Amount. |
 | Reset | `arrow.uturn.backward` in the first row while a preset is applied |
+| Save as Preset… | `plus` in the first row (Phase 41). An alert asks for a name. Yours show in a **Mine** group; right-click one for Delete Preset |
 
-Arrow keys move through the grid and apply, `Esc` removes. Image ▸ Presets lists them too.
+Arrow keys move through the grid and apply, `Esc` removes. Image ▸ Presets lists them too. Resting the pointer on a tile for 0.15 s shows that look on the canvas without applying it (Phase 39).
 
 **Lens Blur**
 
@@ -410,10 +419,12 @@ The tab always fits the photo to the window, without zooming, and hides the vign
 | Fit / 100% | Double-click, or `Z` |
 | Pan | Two-finger scroll, or drag when zoomed in. In Brush, hold `Space` and drag. |
 | Show original | Hold `M`, or hold `Space` when no brush is active |
+| Before & After | `Y`. A white 1.5 pt divider with a 24 pt round glass handle; "Before" and "After" glass labels 64 pt from the top (Phase 40) |
 
 - Fit leaves a 24 pt margin.
 - At 200% and above, show square pixels without smoothing.
 - Double-click does nothing while painting.
+- **Zoom indicator** (Phase 33): a glass capsule at the bottom left, 12 pt from the edges, showing `Fit · 23%` or `240%`. Clicking it offers Zoom to Fit, 50%, Actual Size and 200%. Hidden in the Crop tab.
 
 ### 10.2 Handles
 
@@ -434,6 +445,7 @@ Shared by crop, gradients, focus and vignette. Handles are **content, not glass*
 - A rule-of-thirds grid shows while dragging. A finer grid shows while straightening.
 - Dragging outside the frame rotates the photo. [Photos]
 - `Shift` keeps the ratio while in Freeform.
+- **Cancel** and **Done** (Phase 34) sit in a glass capsule at the bottom centre. Done is the default button; Return and Esc do the same.
 
 ### 10.4 Gradients and focus
 
@@ -458,6 +470,7 @@ One glass capsule at the top centre of the canvas, 12 pt below the toolbar. It i
 | Text | When |
 |---|---|
 | Original | While showing the original |
+| Previewing Vivid | While the pointer rests on a preset tile (Phase 39) |
 | SDR Preview | While previewing an HDR photo in SDR |
 | Click to change focus | Lens Blur Auto turned on. Fades after 3 seconds. |
 | Nothing to change | Auto or Auto Crop found nothing to do. Fades after 3 seconds. |
@@ -490,7 +503,7 @@ A standard sheet on the window, about 420 pt wide, with a grouped form.
 - Exports longer than one second show a moving bar without a percentage, with Cancel in the same sheet.
 - A failed export shows its message on the sheet, which stays open for another try.
 - Large is 4,096 px on the longest edge and Medium 2,048. Photos are never enlarged.
-- Success closes the sheet with no message. Remember the last settings.
+- Success closes the sheet and shows "Exported “IMG_2041 Edited.jpg”" with **Show in Finder** in a glass capsule at the bottom centre of the canvas for 6 seconds (Phase 36). Remember the last settings.
 
 ### 11.2 Welcome screen
 
@@ -547,9 +560,12 @@ Single-letter keys follow Photos where it has one. They are ignored while typing
 |---|---|---|---|
 | File | Open… | `⌘O` | |
 | | Open Recent | | |
+| | Previous Photo / Next Photo (Phase 42) | `⌘[` / `⌘]` | In this window, in Finder's name order |
 | | Export… | `⇧⌘E` | |
+| | Share ▸ (Phase 36) | | |
 | | Close | `⌘W` | |
 | Edit | Undo / Redo | `⌘Z` / `⇧⌘Z` | same |
+| | Copy Edits / Paste Edits (Phase 41) | `⇧⌘C` / `⇧⌘V` | |
 | | Duplicate Edit | `⌘D` | |
 | | Delete Edit | `Delete` | |
 | Image | Adjust | `A` | same |
@@ -564,7 +580,9 @@ Single-letter keys follow Photos where it has one. They are ignored while typing
 | | Reset Selected Edit | | |
 | | Revert to Original | | same name |
 | View | Show Original | hold `M` | same |
+| | Before & After | `Y` | |
 | | Show Mask | `O` | |
+| | Show Clipping / Show Histogram (Phase 43) | `J` / | |
 | | Show HDR Overlay | `H` | |
 | | Preview in SDR | | |
 | | Zoom In / Out | `⌘+` / `⌘−` | same |
@@ -572,6 +590,7 @@ Single-letter keys follow Photos where it has one. They are ignored while typing
 | | Fit or 100% | `Z` | same |
 | | Show Inspector | set by `InspectorCommands` | |
 | Canvas | Brush size | `[` and `]` | |
+| Help | Keyboard Shortcuts (Phase 35) | `⌘/` | |
 
 - Undo names the action: "Undo Exposure", "Undo Brush Stroke". [Apple]
 - Commands that need more input end with an ellipsis. [Apple]

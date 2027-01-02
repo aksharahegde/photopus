@@ -18,11 +18,13 @@ struct PhotopusApp: App {
             CommandGroup(before: .toolbar) { ViewCommands() }
             CommandMenu("Image") { ImageCommands() }
             // There is no help book, and the standard item would only say so.
-            CommandGroup(replacing: .help) {}
+            CommandGroup(replacing: .help) { HelpCommands() }
             ToolbarCommands()
             InspectorCommands()
         }
         Settings { SettingsView() }
+        Window("Keyboard Shortcuts", id: ShortcutsView.windowID) { ShortcutsView() }
+            .windowResizability(.contentSize)
     }
 }
 
@@ -42,6 +44,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationWillTerminate(_ notification: Notification) { Sidecar.waitForSaves() }
 }
 
+private struct HelpCommands: View {
+    @Environment(\.openWindow) private var openWindow
+
+    var body: some View {
+        Button("Keyboard Shortcuts") { openWindow(id: ShortcutsView.windowID) }.keyboardShortcut("/")
+    }
+}
+
 private struct FileCommands: View {
     @FocusedValue(\.editor) private var editor
     @Environment(\.openWindow) private var openWindow
@@ -58,6 +68,9 @@ private struct FileCommands: View {
             Divider()
             Button("Clear Menu") { RecentPhotos.clear() }.disabled(recent.isEmpty)
         }
+        Divider()
+        Button("Previous Photo") { Task { await editor?.goToNeighbour(-1) } }.keyboardShortcut("[").disabled(editor?.photo == nil)
+        Button("Next Photo") { Task { await editor?.goToNeighbour(1) } }.keyboardShortcut("]").disabled(editor?.photo == nil)
     }
 }
 
@@ -66,6 +79,12 @@ struct EditCommands: View {
 
     var body: some View {
         Divider()
+        Button("Copy Edits") { editor?.copyEdits() }
+            .keyboardShortcut("c", modifiers: [.command, .shift])
+            .disabled(editor?.photo == nil)
+        Button("Paste Edits") { editor?.pasteEdits() }
+            .keyboardShortcut("v", modifiers: [.command, .shift])
+            .disabled(editor?.canEdit != true)
         Button("Duplicate Edit") { if let id = editor?.shownID { editor?.duplicateEdit(id) } }
             .keyboardShortcut("d")
             .disabled(editor?.shownID == nil)
@@ -113,6 +132,11 @@ private struct ExportCommand: View {
         Button("Export…") { editor?.showsExport = true }
             .keyboardShortcut("e", modifiers: [.command, .shift])
             .disabled(editor?.photo == nil || editor?.isExporting == true)
+        if let shared = editor?.shared {
+            ShareLink(item: shared, preview: SharePreview(shared.name + ".jpg")).disabled(editor?.canEdit != true)
+        } else {
+            Button("Share") {}.disabled(true)
+        }
     }
 }
 
@@ -131,15 +155,16 @@ private struct ImageCommands: View {
         Toggle("Auto Learns From My Edits", isOn: $taste.isOn)
         Button("Forget What Auto Learned") { Taste.Memory.shared.forgetAll() }.disabled(Taste.Memory.shared.taste.samples.isEmpty)
         Menu("Presets") {
-            ForEach(Preset.Group.allCases, id: \.self) { group in
+            ForEach(Preset.groups, id: \.self) { group in
                 Section(group.rawValue) {
-                    ForEach(Preset.all.filter { $0.group == group }) { preset in
+                    ForEach(Preset.shown.filter { $0.group == group }) { preset in
                         Toggle(preset.name, isOn: Binding(get: { editor?.appliedPreset == preset }, set: { _ in editor?.choosePreset(preset) }))
                     }
                 }
             }
             Divider()
             Button("Remove Preset") { editor?.removePreset() }.disabled(editor?.appliedPreset == nil)
+            Button("Save as Preset…") { editor?.showsSavePreset = true }
         }
         .disabled(editor?.canEdit != true)
         Menu("Add Edit") { AddEditItems(editor: editor, hasShortcut: true) }.disabled(editor?.canEdit != true)
@@ -161,11 +186,15 @@ private struct ImageCommands: View {
 
 private struct ViewCommands: View {
     @FocusedValue(\.editor) private var editor
+    @AppStorage(HistogramView.key) private var showsHistogram = true
 
     var body: some View {
         Group {
             Toggle("Show Original", isOn: bind(\.showsOriginal))
+            Toggle("Before & After", isOn: editor?.showsSplit ?? .constant(false)).keyboardShortcut("y", modifiers: []).disabled(editor?.tab == .crop)
             Toggle("Show Mask", isOn: bind(\.showsMask)).keyboardShortcut("o", modifiers: []).disabled(editor?.shownID == nil)
+            Toggle("Show Clipping", isOn: bind(\.showsClipping)).keyboardShortcut("j", modifiers: [])
+            Toggle("Show Histogram", isOn: $showsHistogram)
             Toggle("Show HDR Overlay", isOn: bind(\.showsHDROverlay)).keyboardShortcut("h", modifiers: []).disabled(editor?.isHDR != true)
             Toggle("Preview in SDR", isOn: bind(\.previewsSDR)).disabled(editor?.isHDR != true)
             Divider()

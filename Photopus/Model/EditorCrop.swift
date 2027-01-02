@@ -4,6 +4,14 @@ extension Editor {
     /// The size after cropping, in pixels.
     var visibleSize: CGSize { photo.map { outline.crop.pixels(in: $0.size).size } ?? .zero }
 
+    /// Screen pixels per photo pixel, as the canvas draws it outside the Crop tab.
+    var zoomScale: CGFloat {
+        viewport.scale(photo: visibleSize, canvas: canvasSize, margin: Viewport.marginPoints * canvasBacking)
+    }
+
+    /// Points kept free at the bottom of the Crop tab for its Cancel and Done bar.
+    static let cropBarRoom: CGFloat = 56
+
     /// The Crop tab's picture is on screen, or still easing in or out. It shows the whole photo.
     var showsWholePhoto: Bool { cropProgress > 0 }
 
@@ -16,8 +24,10 @@ extension Editor {
         let r = crop.normalizedRect, a = crop.rotationDegrees * .pi / 180, from = normal.frame, size = CGSize(width: from.width / r.width, height: from.height / r.height)
         let start = CGRect(x: from.minX - r.minX * size.width, y: from.minY - (1 - r.maxY) * size.height, width: size.width, height: size.height)
         let bounds = CGSize(width: photo.size.width * cos(a) + photo.size.height * abs(sin(a)), height: photo.size.width * abs(sin(a)) + photo.size.height * cos(a))
-        let scale = Viewport.fitScale(photo: bounds, canvas: view, margin: Viewport.marginPoints), w = photo.size.width * scale, h = photo.size.height * scale
-        let end = CGRect(x: (view.width - w) / 2, y: (view.height - h) / 2, width: w, height: h), t = cropProgress
+        // Above Cancel and Done, so the bar never covers the bottom handles.
+        let room = CGSize(width: view.width, height: max(view.height - Self.cropBarRoom, 1))
+        let scale = Viewport.fitScale(photo: bounds, canvas: room, margin: Viewport.marginPoints), w = photo.size.width * scale, h = photo.size.height * scale
+        let end = CGRect(x: (view.width - w) / 2, y: (room.height - h) / 2, width: w, height: h), t = cropProgress
         func mix(_ a: CGFloat, _ b: CGFloat) -> CGFloat { a + (b - a) * t }
         return CanvasMap(photo: photo.size, frame: CGRect(x: mix(start.minX, end.minX), y: mix(start.minY, end.minY), width: mix(start.width, end.width), height: mix(start.height, end.height)),
                          crop: Crop(rotationDegrees: crop.rotationDegrees))

@@ -129,6 +129,30 @@ struct CropFrame: View {
     }
 }
 
+/// Cancel and Done over the photo in the Crop tab. Return and Esc do the same, through the canvas. See docs/phases/phase-34.md.
+struct CropBar: View {
+    let editor: Editor
+    @Environment(\.colorSchemeContrast) private var contrast
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Button("Cancel") { editor.cancelCrop() }
+                .help("Put the crop back as it was (Esc)")
+            Button("Done") { editor.finishCrop() }
+                .buttonStyle(.borderedProminent)
+                .help("Keep the crop (Return)")
+        }
+        .controlSize(.large)
+        .padding(6)
+        .glassEffect(.regular, in: .capsule)
+        .overlay { if contrast == .increased { Capsule().strokeBorder(.primary, lineWidth: 1) } }
+        .padding(.bottom, 12)
+        .opacity(editor.cropProgress)
+        .allowsHitTesting(editor.cropProgress == 1)
+        .disabled(!editor.canEdit)
+    }
+}
+
 struct CropInspector: View {
     let editor: Editor
 

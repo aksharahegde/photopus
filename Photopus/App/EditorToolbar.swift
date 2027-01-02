@@ -12,6 +12,7 @@ struct EditorToolbar: CustomizableToolbarContent {
                 Text("Crop").tag(Editor.Tab.crop)
             }
             .pickerStyle(.segmented)
+            .help("Adjust (A), Effects (E) or Crop (C)")
             .disabled(editor.photo == nil)
         }.hidden(editor.photo == nil)
         ToolbarItem(id: "auto", placement: .primaryAction) {
@@ -27,9 +28,9 @@ struct EditorToolbar: CustomizableToolbarContent {
         }.hidden(editor.photo == nil)
         ToolbarSpacer(.fixed, placement: .primaryAction)
         ToolbarItem(id: "original", placement: .primaryAction) {
-            Toggle("Show Original", systemImage: "square.split.2x1", isOn: $editor.showsOriginal)
-                .help("Show Original (hold M)")
-                .disabled(editor.photo == nil)
+            Toggle("Before & After", systemImage: "square.split.2x1", isOn: editor.showsSplit)
+                .help("Compare before and after (Y). Hold M for the whole original")
+                .disabled(editor.photo == nil || editor.tab == .crop)
         }.hidden(editor.photo == nil)
         ToolbarItem(id: "view", placement: .primaryAction) {
             Menu("View Options", systemImage: "eye") { ViewToggles(editor: editor) }
@@ -39,8 +40,17 @@ struct EditorToolbar: CustomizableToolbarContent {
         ToolbarSpacer(.fixed, placement: .primaryAction)
         ToolbarItem(id: "export", placement: .primaryAction) {
             Button("Export…", systemImage: "square.and.arrow.up") { editor.showsExport = true }
-                .help("Export")
+                .help("Export (⇧⌘E)")
                 .disabled(editor.photo == nil || editor.isExporting)
+        }.hidden(editor.photo == nil)
+        ToolbarItem(id: "share", placement: .primaryAction) {
+            if let shared = editor.shared {
+                ShareLink(item: shared, preview: SharePreview(shared.name + ".jpg")) {
+                    Label("Share", systemImage: "square.and.arrow.up.on.square")
+                }
+                .help("Share a JPEG of the edited photo, without its location")
+                .disabled(!editor.canEdit)
+            }
         }.hidden(editor.photo == nil)
         ToolbarSpacer(.fixed, placement: .primaryAction)
         ToolbarItem(id: "inspector", placement: .primaryAction) {
@@ -76,12 +86,18 @@ struct ViewToggles: View {
 
     var body: some View {
         Toggle("Show Mask", isOn: $editor.showsMask).disabled(editor.shownID == nil)
+        Toggle("Show Clipping", isOn: $editor.showsClipping)
         Toggle("Show HDR Overlay", isOn: $editor.showsHDROverlay).disabled(!editor.isHDR)
         Toggle("Preview in SDR", isOn: $editor.previewsSDR).disabled(!editor.isHDR)
     }
 }
 
 extension Editor {
+    /// For the Before & After toggles. It starts in the middle.
+    var showsSplit: Binding<Bool> {
+        Binding(get: { self.split != nil }, set: { self.split = $0 ? 0.5 : nil })
+    }
+
     func askToRevert() {
         notice = Notice(title: "Revert to the original photo?", text: "You can undo this until you close the photo.", choice: .revert)
     }

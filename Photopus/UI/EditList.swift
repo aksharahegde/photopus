@@ -15,6 +15,7 @@ struct EditList: View {
     var body: some View {
         VStack(spacing: 10) {
             rows
+            if editor.outline.edits.isEmpty { Suggestions(editor: editor) }
             if let id = editor.selectedID {
                 AdjustmentSlider(name: "Opacity", value: \.[edit: id].opacityPercent, range: 0...100, standard: 100, editor: editor)
                 if let mask = editor.selectedMask, editor.search(for: mask) == .missing {
@@ -167,8 +168,41 @@ struct AddEditItems: View {
     }
 
     private func item(_ mask: Mask) -> some View {
-        Button(mask.title, systemImage: mask.symbol) { editor?.addEdit(mask) }
-            .disabled(editor?.search(for: mask) == .missing)
+        let isMissing = editor?.search(for: mask) == .missing
+        // A dimmed menu item can't say why, and menus show no tooltips.
+        return Button(isMissing ? "\(mask.title) (None Found)" : mask.title, systemImage: mask.symbol) { editor?.addEdit(mask) }
+            .disabled(isMissing)
+    }
+}
+
+/// Under a list that holds only Global: the local edits most photos can use. See docs/phases/phase-38.md.
+private struct Suggestions: View {
+    let editor: Editor
+
+    private static let masks: [(Mask, String)] = [(.subject, "Subject"), (.background, "Background"), (.sky, "Sky"),
+                                                  (.newBrush, "Brush"), (.newLinear, "Linear"), (.newRadial, "Radial")]
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("Change just one part of the photo:").font(.subheadline).foregroundStyle(.secondary)
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 3), spacing: 6) {
+                ForEach(Self.masks, id: \.1) { mask, name in
+                    let isMissing = editor.search(for: mask) == .missing
+                    Button { editor.addEdit(mask) } label: {
+                        VStack(spacing: 2) {
+                            Image(systemName: mask.symbol).frame(height: 16)
+                            Text(name).font(.caption).lineLimit(1)
+                        }
+                        .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.bordered)
+                    .controlSize(.small)
+                    .disabled(isMissing)
+                    .help(isMissing ? "No \(mask.wanted) found in this photo" : "Add a \(mask.title) edit")
+                    .accessibilityLabel("Add \(mask.title)")
+                }
+            }
+        }
     }
 }
 

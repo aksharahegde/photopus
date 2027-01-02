@@ -2,6 +2,21 @@
 
 What people using Photopus will notice. Before 1.0, anything may still change, but edits you have saved should keep opening.
 
+## 1.7 (2 January 2027)
+
+- A histogram at the top of the Adjust tab, with a triangle at each end that lights when part of the photo is pure black or pure white. Show Clipping (J, or click a triangle) paints those parts blue and red on the photo, and it shows by itself while you drag Whites or Blacks. View ▸ Show Histogram hides it.
+- Copy Edits and Paste Edits (⇧⌘C, ⇧⌘V) carry a look from one photo to another: the sliders, every local edit, Lens Blur, Black & White and Vignette, but not the crop. Subject, Sky and the others are found again on the new photo.
+- Save as Preset…, in the Presets card and Image ▸ Presets, keeps your whole-photo sliders as a preset of your own, in a Mine group. Right-click one to delete it.
+- Previous Photo and Next Photo (⌘[, ⌘]) go through the photos in a folder in the same window, in Finder's order.
+- Before & After (Y, or the toolbar button that used to be Show Original) shows the original and your edits either side of a divider you drag. Holding M still shows the whole original.
+- Resting the pointer on a preset shows it on the photo before you click.
+- A row above the sliders says whether they change the whole photo or one edit, and switches between them.
+- With no local edits yet, buttons under the list offer Subject, Background, Sky, Brush and the gradients. A mask that wasn't found says "(None Found)" in the menus.
+- After an export, a message says where it went, with Show in Finder. Share, in the toolbar and the File menu, sends a JPEG of the edits to Messages, Mail, AirDrop or Photos, without its location.
+- The zoom level shows at the bottom left of the photo; click it for Fit, 50%, 100% or 200%.
+- Cancel and Done buttons in the Crop tab.
+- Help ▸ Keyboard Shortcuts (⌘/) lists every key.
+
 ## 1.6 (2 January 2027)
 
 - Dehaze below 0 adds haze by distance, from the depth map: the far hills fade and the near water stays clear, where before a pale wall in front got as much haze as the far ridge. The haze takes a tint from the far part of the photo, so it is bluish over a valley and warm at sunset. The first time a photo gets it, finding the depth takes a moment. Dehaze above 0 is unchanged. Edits you saved with negative Dehaze look different, the new way.

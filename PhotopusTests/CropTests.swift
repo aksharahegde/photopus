@@ -226,6 +226,16 @@ struct CropEditingTests {
         #expect(again.state == editor.state)
     }
 
+    /// Phase 40: the original keeps the crop, and the Crop tab turns Before & After off.
+    @Test func beforeAndAfterKeepsTheCrop() async throws {
+        let editor = try await open()
+        editor.change("Crop") { $0.crop.normalizedRect = CGRect(x: 0.1, y: 0.1, width: 0.5, height: 0.5); $0.globalAdjustments.exposure = 1 }
+        #expect(editor.originalState.crop == editor.state.crop && editor.originalState.globalAdjustments.exposure == 0)
+        editor.split = 0.5
+        editor.tab = .crop
+        #expect(editor.split == nil)
+    }
+
     @Test func damagedCropOpens() async throws {
         let editor = try await open()
         editor.change("c") { $0.crop.normalizedRect = CGRect(x: 3, y: 0, width: -1, height: 0) }

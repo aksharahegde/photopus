@@ -13,14 +13,7 @@ struct EditorWindow: View {
     @Environment(\.colorSchemeContrast) private var contrast
 
     var body: some View {
-        CanvasView(editor: editor)
-            .accessibilityLabel(editor.photo == nil ? "Empty canvas" : "Photo")
-            .overlay { MaskHandles(editor: editor) }
-            .overlay { if url == nil, editor.photo == nil, !editor.isLoading { WelcomeView(editor: editor, isDropTarget: isDropTarget) } }
-            .overlay { if isSlow { ProgressView() } }
-            .overlay { if isDropTarget { Rectangle().strokeBorder(Color.accentColor, lineWidth: 3) } }
-            .overlay(alignment: .top) { badge }
-            .overlay(alignment: .top) { if editor.showsDescribe, editor.photo != nil { DescribeField(editor: editor) } }
+        canvas
             .frame(minWidth: 500, minHeight: 500)
             .inspector(isPresented: .init(get: { showsInspector && editor.photo != nil }, set: { if editor.photo != nil { showsInspector = $0 } })) {
                 // An overlay, so the panel's size does not depend on what is inside. Otherwise macOS measures every row again whenever a number changes.
@@ -40,6 +33,7 @@ struct EditorWindow: View {
             .navigationSubtitle(editor.isEdited ? "Edited" : "")
             // Menu commands rest while the export sheet is open.
             .focusedSceneValue(\.editor, editor.showsExport ? nil : editor)
+            .background { Color.clear.modifier(SavePresetAlert(editor: editor)) }
             .sheet(isPresented: $editor.showsExport) { ExportSheet(editor: editor).interactiveDismissDisabled() }
             .dropDestination(for: URL.self) { urls, _ in
                 PhotoOpener.open(urls, from: editor, openWindow)
@@ -54,6 +48,8 @@ struct EditorWindow: View {
                 // It could not be opened, so this is a welcome window again.
                 if editor.photo == nil, !Task.isCancelled { self.url = nil }
             }
+            // Previous or Next Photo: a fresh editor, so nothing of the last photo stays.
+            .onChange(of: editor.wantsURL) { _, new in if let new { go(to: new) } }
             // After a move, this window still belongs to the same photo.
             .onChange(of: editor.url) { if let new = editor.url { url = new } }
             .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in editor.followPhoto() }
@@ -76,8 +72,44 @@ struct EditorWindow: View {
             } message: { Text($0.text) }
     }
 
+    /// Loads into a fresh editor first, so the panel and photo don't flash, and a photo that can't be opened leaves this one here.
+    private func go(to new: URL) {
+        let old = editor
+        guard !Editor.isOpen(new) else { old.wantsURL = nil; return openWindow(value: new) }
+        Task {
+            let next = Editor()
+            if old.tab != .crop { next.tab = old.tab }
+            (next.canvasSize, next.canvasBacking, next.wantsHistogram) = (old.canvasSize, old.canvasBacking, old.wantsHistogram)
+            await next.load(new)
+            old.wantsURL = nil
+            guard next.photo != nil, editor === old else {
+                if let notice = next.notice { old.notice = notice }
+                return
+            }
+            old.close()
+            editor = next
+            url = new // the window's photo; the load above already happened, so its task does nothing
+        }
+    }
+
+    /// The photo and everything over it.
+    private var canvas: some View {
+        CanvasView(editor: editor)
+            .accessibilityLabel(editor.photo == nil ? "Empty canvas" : "Photo")
+            // Under the handles, so a gradient or crop handle on the line still moves.
+            .overlay { if let split = editor.drawnSplit, editor.photo != nil { SplitDivider(editor: editor, split: split) } }
+            .overlay { MaskHandles(editor: editor) }
+            .overlay { if url == nil, editor.photo == nil, !editor.isLoading { WelcomeView(editor: editor, isDropTarget: isDropTarget) } }
+            .overlay { if isSlow { ProgressView() } }
+            .overlay { if isDropTarget { Rectangle().strokeBorder(Color.accentColor, lineWidth: 3) } }
+            .overlay(alignment: .top) { badge }
+            .overlay(alignment: .bottom) { if editor.photo != nil, editor.tab == .crop { CropBar(editor: editor) } else { ExportedBar(editor: editor) } }
+            .overlay(alignment: .bottomLeading) { if editor.photo != nil, editor.tab != .crop { ZoomIndicator(editor: editor) } }
+            .overlay(alignment: .top) { if editor.showsDescribe, editor.photo != nil { DescribeField(editor: editor) } }
+    }
+
     @ViewBuilder private var badge: some View {
-        let text = editor.showsOriginal ? "Original" : editor.previewsSDR && editor.isHDR ? "SDR Preview" : editor.showsFocusHint && editor.canFocus ? "Click to change focus" : editor.note ?? (editor.showsNothingToDo ? Editor.nothingToDo : nil)
+        let text = editor.showsOriginal ? "Original" : editor.previewedPreset.map { "Previewing " + (Preset.named($0)?.name ?? "Original") } ?? (editor.previewsSDR && editor.isHDR ? "SDR Preview" : editor.showsFocusHint && editor.canFocus ? "Click to change focus" : editor.note ?? (editor.showsNothingToDo ? Editor.nothingToDo : nil))
         ZStack {
             if let text, editor.photo != nil {
                 Text(text)
