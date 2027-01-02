@@ -120,6 +120,19 @@ final class CanvasMetalView: MTKView, MTKViewDelegate {
         }
         guard let window else { return }
         NotificationCenter.default.addObserver(self, selector: #selector(lostKeyboard), name: NSWindow.didResignKeyNotification, object: window)
+        NotificationCenter.default.addObserver(self, selector: #selector(releaseHidden), name: NSWindow.didMiniaturizeNotification, object: window)
+        NotificationCenter.default.addObserver(self, selector: #selector(screenChanged), name: NSWindow.didDeminiaturizeNotification, object: window)
+    }
+
+    /// In the Dock nothing is drawn, so nothing else would free the full-size images of a zoomed photo: 900 MB at 50 MP.
+    @objc private func releaseHidden() {
+        let last = keeping?.task
+        last?.cancel()
+        keeping = nil
+        Task { [weak self] in
+            await last?.value // it may still be decoding the photo
+            if let self, window?.isMiniaturized == true { photo?.releaseFull() }
+        }
     }
 
     private var isHoldingOriginal = false
@@ -188,6 +201,8 @@ final class CanvasMetalView: MTKView, MTKViewDelegate {
     }
 
     func draw(in view: MTKView) {
+        // Drawing would decode the full-size photo again.
+        if window?.isMiniaturized == true { return releaseHidden() }
         let canvas = drawableSize
         guard canvas.width >= 1, let buffer = Renderer.shared.queue.makeCommandBuffer(), let drawable = currentDrawable else { return }
         let headroom = window?.screen?.maximumExtendedDynamicRangeColorComponentValue ?? 1

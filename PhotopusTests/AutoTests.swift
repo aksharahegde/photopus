@@ -226,6 +226,42 @@ struct AutoButtonTests {
         #expect(!editor.isEdited && editor.undoSteps.isEmpty)
     }
 
+    /// Closing a window lets go of its editor. Auto must neither save its result nor keep the editor, even halfway through a drag.
+    @Test(arguments: [false, true]) func aClosedWindowGetsNothing(isDragging: Bool) async throws {
+        var (editor, edits): (Editor?, URL) = await open(try darkPhoto())
+        weak let closed = editor
+        let photo = try #require(editor?.photo)
+        if isDragging { editor?.update { $0.globalAdjustments.contrast = 25 } }
+        editor?.auto()
+        #expect(closed?.isFindingAuto == true)
+        editor = nil
+        _ = await AutoFacts.look(at: photo, crop: Crop())
+        for _ in 0..<100 where closed != nil { try await Task.sleep(for: .milliseconds(50)) }
+        try await Task.sleep(for: .milliseconds(300))
+        Sidecar.waitForSaves()
+        #expect(closed == nil)
+        #expect(((try? FileManager.default.contentsOfDirectory(atPath: edits.path)) ?? []).isEmpty)
+    }
+
+    /// Next Photo replaces the editor, but an export may still hold the old one.
+    @Test func thePhotoBeforeNextGetsNothing() async throws {
+        let (editor, _) = await open(try darkPhoto())
+        editor.auto()
+        editor.close()
+        try await waitForAuto(editor)
+        #expect(!editor.isEdited && editor.undoSteps.isEmpty)
+    }
+
+    @Test func modelsAreFreedAfterARest() async throws {
+        let model = BundledModel("DepthAnythingV2SmallF16", rest: .milliseconds(500)), picture = Fixtures.color(0.2, 0.3, 0.4).cropped(to: CGRect(x: 0, y: 0, width: 64, height: 64))
+        #expect(!model.isLoaded)
+        guard model.look(at: picture) != nil else { return } // not downloaded
+        #expect(model.isLoaded)
+        for _ in 0..<100 where model.isLoaded { try await Task.sleep(for: .milliseconds(50)) }
+        #expect(!model.isLoaded)
+        #expect(model.look(at: picture) != nil, "it loads again")
+    }
+
     @Test func notInCrop() async throws {
         let (editor, _) = await open()
         editor.tab = .crop

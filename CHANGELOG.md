@@ -2,6 +2,11 @@
 
 What people using Photopus will notice. Before 1.0, anything may still change, but edits you have saved should keep opening.
 
+## Unreleased
+
+- Closing a window, or going to the next photo, while Auto is still looking no longer edits the photo you left.
+- Photopus uses less memory: the models behind Auto, Sky and Lens Blur are freed after a minute without use, and a zoomed photo's full-size images while its window is in the Dock.
+
 ## 1.7 (2 January 2027)
 
 - A histogram at the top of the Adjust tab, with a triangle at each end that lights when part of the photo is pure black or pure white. Show Clipping (J, or click a triangle) paints those parts blue and red on the photo, and it shows by itself while you drag Whites or Blacks. View ▸ Show Histogram hides it.

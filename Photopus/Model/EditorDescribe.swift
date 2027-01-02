@@ -25,14 +25,14 @@ extension Editor {
                 if self?.photo === photo { self?.showNote("Apple Intelligence couldn't do that.") }
                 return
             }
-            guard let self, self.photo === photo else { return }
+            guard self?.photo === photo else { return }
             // Which parts the photo has is only known once they have been looked for, and only the named ones are.
             let named = moves.compactMap(\.part.mask)
             let hasSubject = named.contains(where: \.needsSubject) ? await photo.subject.find(in: photo) : false
             let hasAreas = named.contains(where: \.needsAreas) ? await photo.areas.find(in: photo) : false
             let hasParts = named.contains(where: \.needsParts) ? await photo.areas.findParts(in: photo) : false
-            while self.photo === photo, isDragging || painting != nil { try? await Task.sleep(for: .milliseconds(50)) }
-            guard self.photo === photo else { return }
+            while self?.isBusy(with: photo) == true { try? await Task.sleep(for: .milliseconds(50)) }
+            guard let self, self.photo === photo else { return }
             applyDescribed(moves) { mask in
                 mask.needsSubject ? hasSubject : (mask.needsParts ? hasParts : hasAreas) && photo.areas.share(mask) > 0
             }

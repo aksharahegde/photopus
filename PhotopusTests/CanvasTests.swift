@@ -1,5 +1,6 @@
 import CoreImage
 import Metal
+import SwiftUI
 import Testing
 @testable import Photopus
 
@@ -79,5 +80,29 @@ struct CanvasTests {
             }
             print("time \(url.lastPathComponent) \(name): \(times.sorted()[times.count / 2]) ms")
         }
+    }
+}
+
+@MainActor @Suite(.serialized) struct MinimisedCanvasTests {
+    @Test func aMinimisedWindowFreesTheFullSizePhoto() async throws {
+        let editor = Editor()
+        await editor.load(Fixtures.jpeg, editsFolder: Fixtures.folder.appending(path: UUID().uuidString))
+        let photo = try #require(editor.photo), size = CGSize(width: 600, height: 440)
+        let window = NSWindow(contentRect: CGRect(origin: .zero, size: size), styleMask: [.titled, .miniaturizable], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.contentView = NSHostingView(rootView: CanvasView(editor: editor).frame(width: size.width, height: size.height))
+        window.orderFront(nil)
+        defer { window.close() }
+        func wait(_ isDone: () -> Bool) async throws { for _ in 0..<100 where !isDone() { try await Task.sleep(for: .milliseconds(50)) } }
+        try await wait { editor.canvas != nil }
+        editor.viewport = Viewport(zoom: 1)
+        try await wait { photo.hasFull(for: editor.state) }
+        #expect(photo.hasFull(for: editor.state))
+        window.miniaturize(nil)
+        try await wait { window.isMiniaturized && !photo.hasFull(for: editor.state) }
+        #expect(window.isMiniaturized && !photo.hasFull(for: editor.state))
+        window.deminiaturize(nil)
+        try await wait { photo.hasFull(for: editor.state) }
+        #expect(photo.hasFull(for: editor.state), "it is sharp again")
     }
 }

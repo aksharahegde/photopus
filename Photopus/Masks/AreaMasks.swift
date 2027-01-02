@@ -32,7 +32,7 @@ final class AreaMasks: Sendable {
     var arePartsFound: Bool { found.withLock { $0?.arePartsDrawn == true } }
 
     /// Apple's Core ML version of DETR, from scripts/get-model.sh.
-    private static let model = Mutex<MLModel?>(.bundled("DETRResnet50SemanticSegmentationF16P8"))
+    private static let model = BundledModel("DETRResnet50SemanticSegmentationF16P8")
     /// The model's numbers for its 200 kinds of things. Water is river, sea and other water.
     private static let sky: Set<Int32> = [187], water: Set<Int32> = [148, 155, 178]
     /// Tree, grass, flower and potted plant.
@@ -71,7 +71,7 @@ final class AreaMasks: Sendable {
         _ = await photo.subject.find(in: photo)
         // Always the unedited SDR photo, so the masks never depend on the edits.
         let guide = photo.plain(fullSize: false)
-        guard let result = Self.model.withLock({ $0?.look(at: guide) })?.multiArrayValue, result.dataType == .int32, result.shape.count == 2 else { return false }
+        guard let result = Self.model.look(at: guide)?.multiArrayValue, result.dataType == .int32, result.shape.count == 2 else { return false }
         let height = result.shape[0].intValue, width = result.shape[1].intValue, row = result.strides[0].intValue, column = result.strides[1].intValue
         let kinds = result.withUnsafeBufferPointer(ofType: Int32.self) { kinds in (0..<width * height).map { kinds[$0 / width * row + $0 % width * column] } }
         let raw = kinds.map(Self.area(of:))
