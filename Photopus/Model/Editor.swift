@@ -65,6 +65,8 @@ final class Editor {
     var showsMask = false
     /// The preset tile under the pointer, "" for Original. The canvas shows it until the pointer leaves. See docs/phases/phase-39.md.
     var previewedPreset: String?
+    /// Previous or Next Photo: the window opens this one next. See docs/phases/phase-42.md.
+    var wantsURL: URL?
     /// Save as Preset… asks for a name.
     var showsSavePreset = false
     var viewport = Viewport()
@@ -401,6 +403,9 @@ final class Editor {
     private(set) static var exports: [UUID: Task<Void, any Error>] = [:]
     /// Originals of open photos, which an export must not replace.
     private static let open = NSHashTable<Editor>.weakObjects()
+
+    /// Whether another window already has this photo.
+    static func isOpen(_ url: URL) -> Bool { open.allObjects.contains { $0.url == url.standardizedFileURL } }
 
     /// Exports the edits as they are now. Later changes do not get in.
     func export(to target: URL, _ settings: ExportSettings = ExportSettings()) async {

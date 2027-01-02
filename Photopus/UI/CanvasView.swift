@@ -13,6 +13,11 @@ struct CanvasView: NSViewRepresentable {
     }
 
     func updateNSView(_ view: CanvasMetalView, context: Context) {
+        // Previous or Next Photo gives the window a new editor.
+        if view.editor !== editor {
+            view.editor = editor
+            editor.canvas = view
+        }
         if view.photo !== editor.photo {
             view.window?.makeFirstResponder(view)
         }

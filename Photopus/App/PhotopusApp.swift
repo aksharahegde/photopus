@@ -68,6 +68,9 @@ private struct FileCommands: View {
             Divider()
             Button("Clear Menu") { RecentPhotos.clear() }.disabled(recent.isEmpty)
         }
+        Divider()
+        Button("Previous Photo") { editor?.goToNeighbour(-1) }.keyboardShortcut("[").disabled(editor?.photo == nil)
+        Button("Next Photo") { editor?.goToNeighbour(1) }.keyboardShortcut("]").disabled(editor?.photo == nil)
     }
 }
 

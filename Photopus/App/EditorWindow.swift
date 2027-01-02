@@ -13,17 +13,7 @@ struct EditorWindow: View {
     @Environment(\.colorSchemeContrast) private var contrast
 
     var body: some View {
-        CanvasView(editor: editor)
-            .accessibilityLabel(editor.photo == nil ? "Empty canvas" : "Photo")
-            .overlay { MaskHandles(editor: editor) }
-            .overlay { if let split = editor.split, editor.photo != nil, !editor.showsOriginal, !editor.showsWholePhoto { SplitDivider(editor: editor, split: split) } }
-            .overlay { if url == nil, editor.photo == nil, !editor.isLoading { WelcomeView(editor: editor, isDropTarget: isDropTarget) } }
-            .overlay { if isSlow { ProgressView() } }
-            .overlay { if isDropTarget { Rectangle().strokeBorder(Color.accentColor, lineWidth: 3) } }
-            .overlay(alignment: .top) { badge }
-            .overlay(alignment: .bottom) { if editor.photo != nil, editor.tab == .crop { CropBar(editor: editor) } else { ExportedBar(editor: editor) } }
-            .overlay(alignment: .bottomLeading) { if editor.photo != nil, editor.tab != .crop { ZoomIndicator(editor: editor) } }
-            .overlay(alignment: .top) { if editor.showsDescribe, editor.photo != nil { DescribeField(editor: editor) } }
+        canvas
             .frame(minWidth: 500, minHeight: 500)
             .inspector(isPresented: .init(get: { showsInspector && editor.photo != nil }, set: { if editor.photo != nil { showsInspector = $0 } })) {
                 // An overlay, so the panel's size does not depend on what is inside. Otherwise macOS measures every row again whenever a number changes.
@@ -58,6 +48,8 @@ struct EditorWindow: View {
                 // It could not be opened, so this is a welcome window again.
                 if editor.photo == nil, !Task.isCancelled { self.url = nil }
             }
+            // Previous or Next Photo: a fresh editor, so nothing of the last photo stays.
+            .onChange(of: editor.wantsURL) { _, new in if let new { go(to: new) } }
             // After a move, this window still belongs to the same photo.
             .onChange(of: editor.url) { if let new = editor.url { url = new } }
             .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in editor.followPhoto() }
@@ -78,6 +70,30 @@ struct EditorWindow: View {
                     Button("Cancel", role: .cancel) {}
                 }
             } message: { Text($0.text) }
+    }
+
+    private func go(to new: URL) {
+        editor.wantsURL = nil
+        if Editor.isOpen(new) { return openWindow(value: new) }
+        let tab = editor.tab
+        editor = Editor()
+        if tab != .crop { editor.tab = tab }
+        url = new
+    }
+
+    /// The photo and everything over it.
+    private var canvas: some View {
+        CanvasView(editor: editor)
+            .accessibilityLabel(editor.photo == nil ? "Empty canvas" : "Photo")
+            .overlay { MaskHandles(editor: editor) }
+            .overlay { if let split = editor.split, editor.photo != nil, !editor.showsOriginal, !editor.showsWholePhoto { SplitDivider(editor: editor, split: split) } }
+            .overlay { if url == nil, editor.photo == nil, !editor.isLoading { WelcomeView(editor: editor, isDropTarget: isDropTarget) } }
+            .overlay { if isSlow { ProgressView() } }
+            .overlay { if isDropTarget { Rectangle().strokeBorder(Color.accentColor, lineWidth: 3) } }
+            .overlay(alignment: .top) { badge }
+            .overlay(alignment: .bottom) { if editor.photo != nil, editor.tab == .crop { CropBar(editor: editor) } else { ExportedBar(editor: editor) } }
+            .overlay(alignment: .bottomLeading) { if editor.photo != nil, editor.tab != .crop { ZoomIndicator(editor: editor) } }
+            .overlay(alignment: .top) { if editor.showsDescribe, editor.photo != nil { DescribeField(editor: editor) } }
     }
 
     @ViewBuilder private var badge: some View {
