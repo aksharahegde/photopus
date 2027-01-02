@@ -29,8 +29,11 @@ final class Renderer: Sendable {
         export = CIContext(mtlDevice: device, options: [
             .workingColorSpace: Self.workingSpace, .workingFormat: CIFormat.RGBAf, .cacheIntermediates: false,
         ])
+        // The limit, in MB, makes Core Image work in tiles. Without it, preparing a 12 MP export with many edits took the app to 5 GB
+        // instead of 3, in the same time. 128 was slower and saved less. Tiles can leave seams: on real skies they stayed
+        // under 0.15 of one 8-bit level, and under 1 with every slider at its end.
         background = CIContext(mtlCommandQueue: device.makeCommandQueue() ?? queue, options: [
-            .workingColorSpace: Self.workingSpace, .workingFormat: CIFormat.RGBAh, .cacheIntermediates: false, .priorityRequestLow: true,
+            .workingColorSpace: Self.workingSpace, .workingFormat: CIFormat.RGBAh, .cacheIntermediates: false, .priorityRequestLow: true, .memoryTarget: 256,
         ])
     }
 

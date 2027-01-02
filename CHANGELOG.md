@@ -2,6 +2,10 @@
 
 What people using Photopus will notice. Before 1.0, anything may still change, but edits you have saved should keep opening.
 
+## Unreleased
+
+- Exporting a photo with many edits needs much less memory: about 3 GB at its highest instead of 5, for a 12-megapixel photo with five local edits.
+
 ## 1.7.1 (2 January 2027)
 
 - Opening a second photo while another is open no longer crashes Photopus.

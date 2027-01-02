@@ -56,3 +56,27 @@ struct FastExportTests {
         #expect(!photo.isPrepared, "an export without the sheet frees it too")
     }
 }
+
+struct TiledExportTests {
+    /// The background context has a memory limit, so Core Image draws a full-size photo in tiles. Their edges must not show in a smooth sky.
+    @Test func tilesLeaveNoSeams() throws {
+        let size = CGRect(x: 0, y: 0, width: 6000, height: 4000), url = Fixtures.folder.appending(path: "sky-\(UUID()).jpg")
+        func c(_ r: Double, _ g: Double, _ b: Double) -> CIColor { CIColor(red: r, green: g, blue: b, colorSpace: Renderer.workingSpace)! }
+        let sky = try #require(CIFilter(name: "CISmoothLinearGradient", parameters: [
+            "inputPoint0": CIVector(x: 0, y: 0), "inputPoint1": CIVector(x: 3000, y: 4000), "inputColor0": c(0.5, 0.6, 0.75), "inputColor1": c(0.08, 0.2, 0.5)])?.outputImage).cropped(to: size)
+        try Renderer.shared.export.writeJPEGRepresentation(of: sky, to: url, colorSpace: Renderer.displayP3, options: [:])
+        defer { try? FileManager.default.removeItem(at: url) }
+        let photo = try Photo(url: url)
+        var state = EditDocumentState()
+        (state.globalAdjustments.clarity, state.globalAdjustments.sharpening, state.globalAdjustments.noiseReduction, state.globalAdjustments.dehaze) = (40, 30, 40, 30)
+        state.globalAdjustments.contrast = 25
+        // The preview context has no limit.
+        let whole = Renderer.shared.bake(Renderer.shared.edited(photo, state, size: .full).image), tiled = photo.prepare(state).image
+        // Averaged over a few pixels, as the eye does, in the levels of a display.
+        let shown = [tiled, whole].map { $0.applyingFilter("CILinearToSRGBToneCurve") }
+        let difference = shown[0].applyingFilter("CIDifferenceBlendMode", parameters: [kCIInputBackgroundImageKey: shown[1]])
+            .clampedToExtent().applyingFilter("CIBoxBlur", parameters: [kCIInputRadiusKey: 8]).cropped(to: size)
+        let levels = Renderer.shared.brightest(difference) * 255
+        #expect(levels < 0.75, "\(levels) of one 8-bit level")
+    }
+}
