@@ -84,3 +84,34 @@ struct WelcomeTests {
         #expect(shown.opened == [Fixtures.jpeg])
     }
 }
+
+@MainActor @Suite(.serialized) struct ToolbarWelcomeTests {
+    /// macOS keeps the toolbars of all windows in step. An item whose content came and went with the photo was added twice,
+    /// and a second photo window crashed the app.
+    @Test func aSecondPhotoWindowOpens() async throws {
+        struct Root: View {
+            let editor: Editor
+            var body: some View { Color.clear.frame(width: 900, height: 300).toolbar(id: "editor") { EditorToolbar(editor: editor, showsInspector: .constant(true)) } }
+        }
+        func window() -> (Editor, NSWindow) {
+            let editor = Editor(), controller = NSHostingController(rootView: Root(editor: editor))
+            controller.sceneBridgingOptions = .all
+            let window = NSWindow(contentViewController: controller)
+            window.isReleasedWhenClosed = false
+            window.orderFront(nil)
+            return (editor, window)
+        }
+        var windows: [NSWindow] = []
+        defer { windows.forEach { $0.close() } }
+        for _ in 0..<2 {
+            // The second window comes when the first already shows its photo.
+            let (editor, window) = window()
+            windows.append(window)
+            try await Task.sleep(for: .milliseconds(300))
+            await editor.load(Fixtures.jpeg, editsFolder: Fixtures.folder.appending(path: UUID().uuidString))
+            try await Task.sleep(for: .milliseconds(300))
+            let ids = try #require(window.toolbar).items.map(\.itemIdentifier.rawValue)
+            #expect(ids.count { $0.contains("share") } == 1)
+        }
+    }
+}

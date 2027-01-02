@@ -4,6 +4,7 @@ What people using Photopus will notice. Before 1.0, anything may still change, b
 
 ## Unreleased
 
+- Opening a second photo while another is open no longer crashes Photopus.
 - Closing a window, or going to the next photo, while Auto is still looking no longer edits the photo you left.
 - Photopus uses less memory: the models behind Auto, Sky and Lens Blur are freed after a minute without use, and a zoomed photo's full-size images while its window is in the Dock.
 
