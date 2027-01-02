@@ -557,6 +557,7 @@ Single-letter keys follow Photos where it has one. They are ignored while typing
 |---|---|---|---|
 | File | Open… | `⌘O` | |
 | | Open Recent | | |
+| | Previous Photo / Next Photo (Phase 42) | `⌘[` / `⌘]` | In this window, in Finder's name order |
 | | Export… | `⇧⌘E` | |
 | | Share ▸ (Phase 36) | | |
 | | Close | `⌘W` | |
