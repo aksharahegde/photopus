@@ -32,7 +32,7 @@ final class Editor {
             if state != oldValue {
                 measureHistogram()
                 // A preview shows a look from the old edits; the pointer has to move again to see one.
-                previewedPreset = nil
+                (previewedPreset, previewedStep) = (nil, nil)
             }
             // A different crop, such as after undo, has a different Fit.
             if tab != .crop, state.crop != oldValue.crop { viewport = Viewport() }
@@ -80,6 +80,9 @@ final class Editor {
     @ObservationIgnored private var histogramIsStale = false
     /// The preset tile under the pointer, "" for Original. The canvas shows it until the pointer leaves. See docs/phases/phase-39.md.
     var previewedPreset: String?
+    /// History: where its list shows, and the step pointed at, as in `state(afterStep:)`. See docs/phases/phase-44.md.
+    var historyPlace: HistoryPlace?
+    var previewedStep: Int?
     /// Previous or Next Photo: the window opens this one next. See docs/phases/phase-42.md.
     var wantsURL: URL?
     /// Save as Preset… asks for a name.
@@ -100,7 +103,7 @@ final class Editor {
     var tab = Tab.adjust {
         didSet {
             findDepth()
-            previewedPreset = nil
+            (previewedPreset, previewedStep) = (nil, nil)
             if tab == .crop { split = nil }
             tabChanged(from: oldValue)
         }
@@ -176,6 +179,10 @@ final class Editor {
             shown = originalState
         } else if let painting {
             shown[edit: painting.edit].mask.add(painting.stroke)
+        } else if let previewedStep, beforeChange == nil, let then = self.state(afterStep: previewedStep) {
+            shown = then
+            // The position of a zoomed photo belongs to the crop it has now.
+            if viewport.zoom != nil { shown.crop = state.crop }
         } else if let id = previewedPreset, beforeChange == nil {
             let base = presetBase
             shown = Preset.named(id)?.apply(to: base) ?? base
@@ -192,7 +199,7 @@ final class Editor {
     }
 
     /// Before & After is drawn: not over the original, the depth map or the Crop tab's whole photo.
-    var drawnSplit: Double? { showsOriginal || showsDepthMap || showsWholePhoto ? nil : split }
+    var drawnSplit: Double? { showsOriginal || showsDepthMap || showsWholePhoto || previewedStep != nil ? nil : split }
 
     /// The photo without edits. The crop stays, so the picture does not jump.
     var originalState: EditDocumentState {
@@ -385,6 +392,14 @@ final class Editor {
         undoSteps.append(step)
         save()
         showNote(Self.redid(step), for: 2)
+    }
+
+    /// For `go(toStep:)`, which has checked both.
+    func move(toStep end: Int, _ new: EditDocumentState) {
+        while undoSteps.count > end, let step = undoSteps.popLast() { redoSteps.append(step) }
+        while undoSteps.count < end, let step = redoSteps.popLast() { undoSteps.append(step) }
+        state = new
+        save()
     }
 
     /// For the welcome screen. Waits until the editing pauses.

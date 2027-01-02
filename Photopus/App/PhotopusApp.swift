@@ -117,6 +117,9 @@ private struct UndoCommands: View {
         }
         .keyboardShortcut("z", modifiers: [.command, .shift])
         .disabled(editor?.redoSteps.isEmpty != false)
+        Button("History…") { editor?.toggleHistory() }
+            .keyboardShortcut("z", modifiers: [.command, .option])
+            .disabled(editor?.hasHistory != true)
     }
 
     /// While a number is being typed, undo belongs to the text.

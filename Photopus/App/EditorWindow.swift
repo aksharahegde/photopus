@@ -103,13 +103,23 @@ struct EditorWindow: View {
             .overlay { if isSlow { ProgressView() } }
             .overlay { if isDropTarget { Rectangle().strokeBorder(Color.accentColor, lineWidth: 3) } }
             .overlay(alignment: .top) { badge }
+            // Without its button in the toolbar, History hangs here.
+            .overlay(alignment: .topTrailing) {
+                Color.clear.frame(width: 1, height: 1).padding(.trailing, 60)
+                    .popover(isPresented: editor.showsHistory(in: .canvas), arrowEdge: .bottom) { HistoryView(editor: editor) }
+            }
             .overlay(alignment: .bottom) { if editor.photo != nil, editor.tab == .crop { CropBar(editor: editor) } else { ExportedBar(editor: editor) } }
             .overlay(alignment: .bottomLeading) { if editor.photo != nil, editor.tab != .crop { ZoomIndicator(editor: editor) } }
             .overlay(alignment: .top) { if editor.showsDescribe, editor.photo != nil { DescribeField(editor: editor) } }
     }
 
+    private var previewedStep: String? {
+        guard let end = editor.previewedStep, end != editor.undoSteps.count else { return nil }
+        return "Previewing " + (editor.name(ofStep: end) ?? "When Opened")
+    }
+
     @ViewBuilder private var badge: some View {
-        let text = editor.showsOriginal ? "Original" : editor.previewedPreset.map { "Previewing " + (Preset.named($0)?.name ?? "Original") } ?? (editor.previewsSDR && editor.isHDR ? "SDR Preview" : editor.showsFocusHint && editor.canFocus ? "Click to change focus" : editor.note ?? (editor.showsNothingToDo ? Editor.nothingToDo : nil))
+        let text = editor.showsOriginal ? "Original" : previewedStep ?? editor.previewedPreset.map { "Previewing " + (Preset.named($0)?.name ?? "Original") } ?? (editor.previewsSDR && editor.isHDR ? "SDR Preview" : editor.showsFocusHint && editor.canFocus ? "Click to change focus" : editor.note ?? (editor.showsNothingToDo ? Editor.nothingToDo : nil))
         ZStack {
             if let text, editor.photo != nil {
                 Text(text)

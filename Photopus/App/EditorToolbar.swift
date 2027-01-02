@@ -25,6 +25,7 @@ struct EditorToolbar: CustomizableToolbarContent {
                 .help((editor.redoSteps.last.map { "Redo \($0.name)" } ?? "Redo") + " (⇧⌘Z)")
                 .disabled(!editor.canEdit || editor.redoSteps.isEmpty)
         }.hidden(editor.photo == nil)
+        ToolbarItem(id: "history", placement: .primaryAction) { HistoryButton(editor: editor) }.hidden(editor.photo == nil)
         ToolbarSpacer(.fixed, placement: .primaryAction)
         ToolbarItem(id: "auto", placement: .primaryAction) {
             Button { editor.auto() } label: {

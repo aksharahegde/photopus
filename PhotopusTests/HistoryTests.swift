@@ -55,6 +55,72 @@ struct HistoryTests {
         #expect(editor.note == nil, "nothing was undone")
     }
 
+    @Test func goingToAnyMomentAndBack() async throws {
+        let editor = try await open()
+        var states = [editor.state]
+        for i in 1...6 {
+            editor.change("Step \(i)") { $0.globalAdjustments.contrast = Double(i); if i == 4 { $0.crop.rotationDegrees = 2 } }
+            states.append(editor.state)
+        }
+        for end in [2, 5, 0, 6, 3] {
+            editor.go(toStep: end)
+            #expect(editor.state == states[end] && editor.undoSteps.count == end && editor.redoSteps.count == 6 - end)
+            #expect((0...6).map { editor.state(afterStep: $0) } == states, "the others can still be reached")
+            #expect(editor.historyRows.map(\.end) == [6, 5, 4, 3, 2, 1, 0])
+        }
+        editor.go(toStep: 7)
+        editor.go(toStep: -1)
+        #expect(editor.undoSteps.count == 3, "there is nothing there")
+        editor.undo()
+        editor.redo()
+        #expect(editor.state == states[3])
+
+        // Pointing at a moment shows it and changes nothing.
+        editor.split = 0.5
+        editor.previewedStep = 5
+        #expect(editor.visibleState == states[5] && editor.state == states[3] && editor.undoSteps.count == 3 && editor.drawnSplit == nil)
+        editor.viewport = Viewport(zoom: 2)
+        #expect(editor.visibleState.globalAdjustments.contrast == 5 && editor.visibleState.crop == states[3].crop, "zoomed in, the photo stays where it is")
+        editor.change("New") { $0.globalAdjustments.tint = 9 }
+        #expect(editor.previewedStep == nil && editor.visibleState == editor.state)
+        #expect(editor.historyRows.map(\.title) == ["New", "Step 3", "Step 2", "Step 1", "When Opened"], "a new change ends the undone ones")
+
+        // Not during a drag.
+        editor.update { $0.globalAdjustments.tint = 20 }
+        editor.go(toStep: 0)
+        #expect(editor.undoSteps.count == 4)
+    }
+
+    @Test func repeatsShareARow() async throws {
+        let editor = try await open()
+        func rows() -> [String] { editor.historyRows.map { [$0.title, $0.detail].compactMap(\.self).joined(separator: " | ") } }
+        for value in [0.2, 0.5, 0.85] { editor.change("Exposure") { $0.globalAdjustments.exposure = value } }
+        editor.addEdit(.newLinear)
+        let id = try #require(editor.selectedID)
+        editor.change("Exposure") { $0[adjustments: id].exposure = -1 }
+        editor.change("Exposure") { $0.globalAdjustments.exposure = 1 }
+        #expect(rows() == ["Exposure | +0.85 → +1.00", "Exposure | Linear Gradient, 0.00 → -1.00", "Add Linear Gradient", "Exposure ×3 | 0.00 → +0.85", "When Opened"])
+
+        // Now is always a row, also halfway through repeats.
+        editor.go(toStep: 2)
+        #expect(Array(rows().suffix(3)) == ["Exposure | +0.50 → +0.85", "Exposure ×2 | 0.00 → +0.50", "When Opened"])
+        #expect(editor.historyRows.contains { $0.end == 2 })
+        editor.go(toStep: 6)
+
+        // Presets tried one after another, with their Amount.
+        editor.choosePreset(try #require(Preset.named("Vivid")))
+        editor.setPresetAmount(0.6, isDone: true)
+        #expect(rows().first == "Preset Vivid | Amount 60%")
+        editor.choosePreset(try #require(Preset.named("Dramatic")))
+        #expect(rows().first == "Preset Dramatic" && editor.historyRows.count == 6)
+
+        // Auto with its Amount.
+        editor.change(Editor.autoName) { $0.globalAdjustments.contrast = 40; $0.globalAdjustments.shadows = 10 }
+        editor.setAutoAmount(0.5, isDone: true)
+        editor.setAutoAmount(0.3, isDone: true)
+        #expect(rows().first == "Auto | Amount 30%" && editor.historyRows.count == 7)
+    }
+
     @Test func historyComesBackWithThePhoto() async throws {
         let first = try await open(), url = try #require(first.url)
         first.change("Exposure") { $0.globalAdjustments.exposure = 1 }

@@ -31,7 +31,7 @@ struct CanvasView: NSViewRepresentable {
         view.selected = selected
         view.showsDepth = editor.showsDepthMap
         view.isPainting = editor.painting != nil
-        view.showsMask = (editor.showsMask || editor.isAdjustingMask) && !editor.showsOriginal
+        view.showsMask = (editor.showsMask || editor.isAdjustingMask) && !editor.showsOriginal && editor.previewedStep == nil
         view.showsClipping = editor.showsClipping || editor.isShowingClipping
         view.isWhole = editor.showsWholePhoto
         _ = (editor.viewport, editor.subject, editor.areas, editor.parts, editor.depth, editor.cropProgress, editor.state.crop) // drawing depends on these too

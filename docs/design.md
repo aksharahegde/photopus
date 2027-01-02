@@ -167,6 +167,7 @@ Numbers always use `.monospacedDigit()`, so they do not shift while dragging.
 | Leading | File name, with "Edited" as the subtitle | – | `navigationTitle`, `navigationSubtitle` |
 | Centre | **Adjust / Effects / Crop** | text only | Segmented `Picker` in `.principal` |
 | Trailing, group 1 | Undo, Redo (Phase 44) | `arrow.uturn.backward`, `arrow.uturn.forward` | One step. The tooltip names it: "Undo Exposure (⌘Z)". Dimmed when there is nothing to undo or redo |
+| Trailing, group 1 | History (Phase 44) | `clock.arrow.circlepath` | Popover, 300 pt wide and at most 420 pt high, with every change, newest first. Point to preview, click to go there. Undone changes are at half strength, now has the accent colour |
 | Trailing, group 2 | Auto | `wand.and.stars` | Edits the photo automatically, as one undo step. A spinner takes the symbol's place while it works. Dimmed in Crop |
 | Trailing, group 3 | Before & After (Phase 40) | `square.split.2x1` | Splits the photo: the original left of a divider you drag, the edits right of it. Hold `M` for the whole original. Dimmed in Crop |
 | Trailing, group 3 | View Options | `eye` | Menu, below |
@@ -475,6 +476,7 @@ One glass capsule at the top centre of the canvas, 12 pt below the toolbar. It i
 | SDR Preview | While previewing an HDR photo in SDR |
 | Click to change focus | Lens Blur Auto turned on. Fades after 3 seconds. |
 | Nothing to change | Auto or Auto Crop found nothing to do. Fades after 3 seconds. |
+| Previewing Exposure | While the pointer rests on a row of History (Phase 44) |
 | Undid Exposure · Subject, +0.85 → +0.40 | After Undo or Redo (Phase 44). The place and numbers only when one of them changed. Fades after 2 seconds. |
 | What Describe an Edit did, such as "Sky: cooler. Plants: more colour." | After Describe an Edit. Fades after 4 seconds. |
 
@@ -567,6 +569,7 @@ Single-letter keys follow Photos where it has one. They are ignored while typing
 | | Share ▸ (Phase 36) | | |
 | | Close | `⌘W` | |
 | Edit | Undo / Redo | `⌘Z` / `⇧⌘Z` | same |
+| | History… (Phase 44) | `⌥⌘Z` | |
 | | Copy Edits / Paste Edits (Phase 41) | `⇧⌘C` / `⇧⌘V` | |
 | | Duplicate Edit | `⌘D` | |
 | | Delete Edit | `Delete` | |

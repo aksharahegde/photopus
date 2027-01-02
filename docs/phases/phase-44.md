@@ -2,7 +2,7 @@
 
 **Goal:** Going back is easy to find, shows you the result before you choose it, and doesn't cost you the good changes you made since.
 
-Planned on 2 January 2027. Step 1 is built; steps 2 and 3 are not.
+Planned on 2 January 2027. Steps 1 and 2 are built; step 3 is not.
 
 ## Why
 
@@ -89,6 +89,8 @@ func pick<T: Equatable>(_ now: T, _ before: T, _ after: T) -> T { now == after ?
 
 **Also:** `EditorToolbar`, `UndoCommands`, `ShortcutsView`, the badge, the Revert alert ("You can undo this until you quit Photopus."), prd.md, design.md §2, §8, §10.6, §12, and the README.
 
+**Without its button** (a customised or hidden toolbar), ⌥⌘Z opens the list from the top right of the canvas.
+
 ## Risks
 
 - **Auto would learn the wrong thing.** `learn()` reads how far you are from the last Auto step. Removing Auto would look like you corrected every slider to zero, the bug Phase 16's review found with Revert. Removing an Auto row must forget the sample, as Revert does, and removing a preset row must not count as taste.
@@ -96,7 +98,7 @@ func pick<T: Equatable>(_ now: T, _ before: T, _ after: T) -> T { now == after ?
 - **Previewing a different crop.** The canvas fits the previewed crop, but while zoomed the position belongs to the current one. Zoomed in, the preview keeps the current crop. Mask handles and the Before & After line hide during a preview. In the Crop tab rows don't preview; clicking works.
 - **Undo during a drag or stroke** keeps today's rules. Going to a row and removing do nothing meanwhile.
 - **⌘Z while typing a number** still belongs to the text field. The toolbar arrows always belong to the photo.
-- **Toolbar width.** Three more buttons at the 900 pt minimum may push others into the overflow menu. Measure first. If so, History stays and Share becomes an extra.
+- **Toolbar width.** Measured: all buttons fit at the 900 pt minimum.
 - **Memory.** Snapshots share their brush strokes until they change, so history in memory is small. Measure with 500 strokes.
 
 ## Keyboard and VoiceOver
@@ -110,23 +112,23 @@ func pick<T: Equatable>(_ now: T, _ before: T, _ after: T) -> T { now == after ?
 Each can ship alone.
 
 1. [x] **Visible undo.** Toolbar arrows, tooltips, badge, and history kept until you quit.
-2. [ ] **History popover.** Rows, folding, preview, going to a row, keyboard, VoiceOver.
+2. [x] **History popover.** Rows, folding, preview, going to a row, keyboard, VoiceOver.
 3. [ ] **Remove This Change.** The merge, `learn()`, ⊖.
 
 ## Tests
 
 `HistoryTests`:
 
-- [ ] Going to any row gives exactly that state, with one save. Going back again returns the same state.
-- [ ] Folding: same name and target fold; the same slider on another edit doesn't; Auto and its Amount do; presets in a row do; done and undone don't.
+- [x] Going to any row gives exactly that state, with one save. Going back again returns the same state.
+- [x] Folding: same name and target fold; the same slider on another edit doesn't; Auto and its Amount do; presets in a row do; done and undone don't.
 - [ ] Removing the last row equals undoing it.
 - [ ] Removing a middle change keeps later ones, for each line of the merge table.
 - [ ] A slider changed since stays, and a row with nothing left to remove is dimmed.
 - [ ] Removing, then undo, gives back the exact state.
 - [ ] Removing Auto forgets its sample. Removing a preset teaches nothing.
 - [x] History returns after Next then Previous Photo, and not if the saved edits changed elsewhere.
-- [ ] A preview changes neither `state` nor the steps.
-- [ ] `HardeningTests`: add going to a row and removing to the random actions. Every state still saves and reopens.
+- [x] A preview changes neither `state` nor the steps.
+- [ ] `HardeningTests`: add going to a row (done) and removing to the random actions. Every state still saves and reopens.
 
 By hand: the toolbar at 900 pt, both arrows with a number field active, previews with lens blur on a RAW photo, VoiceOver.
 
