@@ -7,8 +7,30 @@ import Testing
 struct PresetTests {
     @Test func namesAreUniqueAndEveryGroupHasSome() {
         #expect(Set(Preset.all.map(\.id)).count == Preset.all.count && Preset.all.count == 21)
-        #expect(Set(Preset.all.map(\.group)) == Set(Preset.Group.allCases))
+        #expect(Set(Preset.all.map(\.group)) == Set(Preset.Group.allCases).subtracting([.mine]))
         #expect(Preset.all.allSatisfy { $0.hasAmount == ($0.group != .mono) })
+    }
+
+    /// Phase 41: a saved preset keeps what a preset can hold, and applies back. Never in the real defaults.
+    @Test func yourPresetsSaveApplyAndDelete() throws {
+        let suite = "PresetTests.\(UUID().uuidString)", defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let real = Preset.defaults
+        Preset.defaults = defaults
+        defer { Preset.defaults = real }
+
+        var look = EditDocumentState()
+        look.globalAdjustments.contrast = 30
+        look.globalAdjustments.shadowGrade = ToneGrade(hue: 0.5, saturation: 0.2)
+        (look.vignette.enabled, look.vignette.intensity) = (true, -40)
+        look.localEdits = [LocalEdit(name: "Subject", mask: .subject)]
+        let saved = Preset.save("Beach", from: look)
+        #expect(saved.name == "Beach" && saved.group == .mine && saved.hasAmount && Preset.groups.last == .mine)
+        #expect(Preset.all.count == 21 && Preset.named(saved.id) == saved)
+        let applied = saved.apply(to: EditDocumentState())
+        #expect(applied.globalAdjustments == look.globalAdjustments && applied.vignette.intensity == -40 && applied.localEdits.isEmpty)
+        Preset.delete(saved.id)
+        #expect(Preset.mine.isEmpty && Preset.named(saved.id) == nil && !Preset.groups.contains(.mine))
     }
 
     /// On untouched edits, a preset is exactly its row in docs/presets.md.

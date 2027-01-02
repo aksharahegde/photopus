@@ -43,6 +43,7 @@ struct EditorWindow: View {
             .navigationSubtitle(editor.isEdited ? "Edited" : "")
             // Menu commands rest while the export sheet is open.
             .focusedSceneValue(\.editor, editor.showsExport ? nil : editor)
+            .background { Color.clear.modifier(SavePresetAlert(editor: editor)) }
             .sheet(isPresented: $editor.showsExport) { ExportSheet(editor: editor).interactiveDismissDisabled() }
             .dropDestination(for: URL.self) { urls, _ in
                 PhotoOpener.open(urls, from: editor, openWindow)

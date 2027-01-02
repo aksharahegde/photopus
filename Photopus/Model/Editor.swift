@@ -65,6 +65,8 @@ final class Editor {
     var showsMask = false
     /// The preset tile under the pointer, "" for Original. The canvas shows it until the pointer leaves. See docs/phases/phase-39.md.
     var previewedPreset: String?
+    /// Save as Preset… asks for a name.
+    var showsSavePreset = false
     var viewport = Viewport()
     /// The canvas in pixels, and its pixels per point. Set by the canvas, for the zoom indicator.
     var canvasSize = CGSize.zero

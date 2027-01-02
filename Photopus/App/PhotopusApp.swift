@@ -76,6 +76,12 @@ struct EditCommands: View {
 
     var body: some View {
         Divider()
+        Button("Copy Edits") { editor?.copyEdits() }
+            .keyboardShortcut("c", modifiers: [.command, .shift])
+            .disabled(editor?.photo == nil)
+        Button("Paste Edits") { editor?.pasteEdits() }
+            .keyboardShortcut("v", modifiers: [.command, .shift])
+            .disabled(editor?.canEdit != true)
         Button("Duplicate Edit") { if let id = editor?.shownID { editor?.duplicateEdit(id) } }
             .keyboardShortcut("d")
             .disabled(editor?.shownID == nil)
@@ -146,15 +152,16 @@ private struct ImageCommands: View {
         Toggle("Auto Learns From My Edits", isOn: $taste.isOn)
         Button("Forget What Auto Learned") { Taste.Memory.shared.forgetAll() }.disabled(Taste.Memory.shared.taste.samples.isEmpty)
         Menu("Presets") {
-            ForEach(Preset.Group.allCases, id: \.self) { group in
+            ForEach(Preset.groups, id: \.self) { group in
                 Section(group.rawValue) {
-                    ForEach(Preset.all.filter { $0.group == group }) { preset in
+                    ForEach(Preset.shown.filter { $0.group == group }) { preset in
                         Toggle(preset.name, isOn: Binding(get: { editor?.appliedPreset == preset }, set: { _ in editor?.choosePreset(preset) }))
                     }
                 }
             }
             Divider()
             Button("Remove Preset") { editor?.removePreset() }.disabled(editor?.appliedPreset == nil)
+            Button("Save as Preset…") { editor?.showsSavePreset = true }
         }
         .disabled(editor?.canEdit != true)
         Menu("Add Edit") { AddEditItems(editor: editor, hasShortcut: true) }.disabled(editor?.canEdit != true)

@@ -350,6 +350,7 @@ Each effect is a card with a small switch in its first row. Its controls appear 
 | Presets | Three-column grid of this photo with each preset, Original first. The applied one has an accent outline. Two rows, then Show All. |
 | Amount | Slider, 0–100%, only while a preset other than Mono is applied. Like Auto Amount. |
 | Reset | `arrow.uturn.backward` in the first row while a preset is applied |
+| Save as Preset… | `plus` in the first row (Phase 41). An alert asks for a name. Yours show in a **Mine** group; right-click one for Delete Preset |
 
 Arrow keys move through the grid and apply, `Esc` removes. Image ▸ Presets lists them too. Resting the pointer on a tile for 0.15 s shows that look on the canvas without applying it (Phase 39).
 
@@ -560,6 +561,7 @@ Single-letter keys follow Photos where it has one. They are ignored while typing
 | | Share ▸ (Phase 36) | | |
 | | Close | `⌘W` | |
 | Edit | Undo / Redo | `⌘Z` / `⇧⌘Z` | same |
+| | Copy Edits / Paste Edits (Phase 41) | `⇧⌘C` / `⇧⌘V` | |
 | | Duplicate Edit | `⌘D` | |
 | | Delete Edit | `Delete` | |
 | Image | Adjust | `A` | same |

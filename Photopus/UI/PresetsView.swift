@@ -6,6 +6,8 @@ struct PresetsCard: View {
     let editor: Editor
     @AppStorage("presets.group") private var group = "All"
     @AppStorage("presets.showsAll") private var showsAll = false
+    /// Redraws when you save or delete a preset of your own.
+    @AppStorage(Preset.mineKey) private var mine = Data()
     @State private var pictures: [String: CGImage] = [:]
     /// What `pictures` show, so a drag that ends with nothing changed underneath draws nothing.
     @State private var drawn: PictureKey?
@@ -26,10 +28,14 @@ struct PresetsCard: View {
             Picker("Group", selection: $group) {
                 Text("All").tag("All")
                 Divider()
-                ForEach(Preset.Group.allCases, id: \.self) { Text($0.rawValue).tag($0.rawValue) }
+                ForEach(Preset.groups, id: \.self) { Text($0.rawValue).tag($0.rawValue) }
             }
             .labelsHidden()
             .fixedSize()
+            Button("Save as Preset…", systemImage: "plus") { editor.showsSavePreset = true }
+                .labelStyle(.iconOnly)
+                .buttonStyle(.borderless)
+                .help("Save the whole-photo sliders as a preset")
             if applied != nil {
                 Button("Reset Preset", systemImage: "arrow.uturn.backward") { editor.removePreset() }
                     .labelStyle(.iconOnly)
@@ -66,7 +72,10 @@ struct PresetsCard: View {
 
     /// Preset ids in grid order, Original first.
     private var visible: [String] {
-        [Self.original] + Preset.all.filter { group == "All" || $0.group.rawValue == group }.map(\.id)
+        _ = mine
+        // After the last of yours is deleted, Mine has nothing to show.
+        let group = Preset.groups.contains { $0.rawValue == group } ? group : "All"
+        return [Self.original] + Preset.shown.filter { group == "All" || $0.group.rawValue == group }.map(\.id)
     }
 
     private var isCollapsible: Bool { visible.count > 6 }
@@ -97,6 +106,14 @@ struct PresetsCard: View {
         }
         .buttonStyle(.plain)
         .onHover { hover(id, $0) }
+        .contextMenu {
+            if preset?.group == .mine {
+                Button("Delete Preset", role: .destructive) {
+                    if editor.previewedPreset == id { editor.previewedPreset = nil }
+                    Preset.delete(id)
+                }
+            }
+        }
         .focusable(false) // the grid is one focus stop
         .help(preset?.help ?? "The photo without a preset")
         .accessibilityLabel(preset == nil ? "Original" : "\(name), preset")
@@ -131,9 +148,10 @@ struct PresetsCard: View {
         var photo: ObjectIdentifier?
         var base: EditDocumentState
         var isDragging: Bool
+        var mine: Data
     }
 
-    private var pictureKey: PictureKey { PictureKey(photo: editor.photo.map(ObjectIdentifier.init), base: thumbnailBase, isDragging: editor.isDragging) }
+    private var pictureKey: PictureKey { PictureKey(photo: editor.photo.map(ObjectIdentifier.init), base: thumbnailBase, isDragging: editor.isDragging, mine: mine) }
 
     /// What every tile starts from. Lens blur is left out: no preset touches it, and it is the slow part.
     private var thumbnailBase: EditDocumentState {
@@ -152,7 +170,7 @@ struct PresetsCard: View {
             try? await Task.sleep(for: .milliseconds(300))
         }
         let base = key.base
-        for preset in [nil] + Preset.all {
+        for preset in [nil] + Preset.shown {
             let state = preset?.apply(to: base) ?? base
             let picture = await Task.detached(priority: .utility) { Self.picture(photo, state) }.value
             guard !Task.isCancelled else { return }
@@ -170,6 +188,27 @@ struct PresetsCard: View {
                 .applyingFilter("CILanczosScaleTransform", parameters: [kCIInputScaleKey: scale])
             let rect = CGRect(x: 0, y: 0, width: max(1, (extent.width * scale).rounded(.down)), height: max(1, (extent.height * scale).rounded(.down)))
             return Renderer.shared.background.createCGImage(small, from: rect, format: .RGBA8, colorSpace: Renderer.displayP3)
+        }
+    }
+}
+
+/// Save as Preset…: asks for a name. From the Presets card and Image ▸ Presets. See docs/phases/phase-41.md.
+struct SavePresetAlert: ViewModifier {
+    @Bindable var editor: Editor
+    @State private var name = ""
+
+    func body(content: Content) -> some View {
+        content.alert("Save as Preset", isPresented: $editor.showsSavePreset) {
+            TextField("Name", text: $name)
+            Button("Save") {
+                let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
+                if !name.isEmpty { Preset.save(name, from: editor.state) }
+                self.name = ""
+            }
+            .keyboardShortcut(.defaultAction)
+            Button("Cancel", role: .cancel) { name = "" }
+        } message: {
+            Text("Keeps the whole-photo sliders and colour wheels, the vignette and the black & white style. Local edits and the crop stay with this photo.")
         }
     }
 }
