@@ -45,6 +45,8 @@ final class Editor {
     private(set) var isLoading = false
     /// Edits from a newer version of the app are never changed.
     private(set) var isLocked = false
+    /// Its window shows another photo now. What Auto still finds for this one must not be saved.
+    @ObservationIgnored private var isClosed = false
     private(set) var isExporting = false
     var showsExport = false {
         didSet { if showsExport != oldValue { if showsExport { prepareExport() } else { releasePrepared() } } }
@@ -159,7 +161,7 @@ final class Editor {
     /// What Auto learns from. The real one for photos whose edits are saved in the real folder, so tests never touch it.
     @ObservationIgnored var taste = Taste.Memory(file: nil)
 
-    var canEdit: Bool { photo != nil && !isLoading && !isLocked }
+    var canEdit: Bool { photo != nil && !isLoading && !isLocked && !isClosed }
     var isEdited: Bool { photo != nil && outline.isEdited }
     var canBeHDR: Bool { photo.map { $0.isHDR || $0.isRAW } ?? false }
     var isHDR: Bool { outline.isHDR }
@@ -449,6 +451,7 @@ final class Editor {
 
     /// Its window moved on to another photo. Tasks still holding it must not make it count as open, or keep measuring.
     func close() {
+        isClosed = true
         Self.open.remove(self)
         wantsHistogram = false
         histogramTask?.cancel()

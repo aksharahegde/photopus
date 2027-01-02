@@ -35,7 +35,7 @@ final class DepthMap: Sendable {
     var found: Found? { state.withLock { $0 } }
 
     /// Without it the app works, except for Auto focus.
-    private static let model = Mutex<MLModel?>(.bundled("DepthAnythingV2SmallF16"))
+    private static let model = BundledModel("DepthAnythingV2SmallF16")
 
     /// False if depth is not available. Later calls wait for, or reuse, the first one.
     func find(in photo: Photo) async -> Bool {
@@ -50,7 +50,7 @@ final class DepthMap: Sendable {
 
     private func search(_ photo: Photo) -> Bool {
         let guide = photo.plain(fullSize: false), context = Renderer.shared.export
-        guard let result = Self.model.withLock({ $0?.look(at: guide) })?.imageBufferValue else { return false }
+        guard let result = Self.model.look(at: guide)?.imageBufferValue else { return false }
         let raw = CIImage(cvPixelBuffer: result, options: [.colorSpace: NSNull()]), width = Int(raw.extent.width), height = Int(raw.extent.height)
         var values = [Float](repeating: 0, count: width * height)
         context.render(raw, toBitmap: &values, rowBytes: width * 4, bounds: raw.extent, format: .Rf, colorSpace: nil)

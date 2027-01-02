@@ -9,14 +9,19 @@ extension Editor {
         guard canAuto, let photo else { return }
         isFindingAuto = true
         let crop = state.crop
-        Task {
+        // Weak, so a window closed meanwhile doesn't get the edit saved after all.
+        Task { [weak self] in
             let facts = await Task.detached(priority: .userInitiated) { await AutoFacts.look(at: photo, crop: crop) }.value
             // A drag or stroke that is still going on would end up in the same step.
-            while self.photo === photo, isDragging || painting != nil { try? await Task.sleep(for: .milliseconds(50)) }
+            while self?.isBusy(with: photo) == true { try? await Task.sleep(for: .milliseconds(50)) }
+            guard let self else { return }
             isFindingAuto = false
             if self.photo === photo { applyAuto(facts) }
         }
     }
+
+    /// A drag or stroke is still going on. Ask through a weak reference: a window closed halfway through a drag never ends it.
+    func isBusy(with photo: Photo) -> Bool { canEdit && self.photo === photo && (isDragging || painting != nil) }
 
     /// On the edits as they are now, not as they were when Auto started.
     func applyAuto(_ facts: AutoFacts) {
@@ -59,9 +64,10 @@ extension Editor {
         guard canAutoCrop, let photo else { return }
         isFindingAuto = true
         let now = state.crop
-        Task {
+        Task { [weak self] in
             let crop = await Task.detached(priority: .userInitiated) { await AutoFrame.propose(for: photo, instead: now) }.value
-            while self.photo === photo, isDragging { try? await Task.sleep(for: .milliseconds(50)) }
+            while self?.isBusy(with: photo) == true { try? await Task.sleep(for: .milliseconds(50)) }
+            guard let self else { return }
             isFindingAuto = false
             if self.photo === photo { applyAutoCrop(crop) }
         }
