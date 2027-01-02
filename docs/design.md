@@ -435,6 +435,7 @@ Shared by crop, gradients, focus and vignette. Handles are **content, not glass*
 - A rule-of-thirds grid shows while dragging. A finer grid shows while straightening.
 - Dragging outside the frame rotates the photo. [Photos]
 - `Shift` keeps the ratio while in Freeform.
+- **Cancel** and **Done** (Phase 34) sit in a glass capsule at the bottom centre. Done is the default button; Return and Esc do the same.
 
 ### 10.4 Gradients and focus
 
