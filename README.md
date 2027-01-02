@@ -93,8 +93,8 @@ Photopus works fully without one. To scan photos with a vision model (coming in 
 
 ## Known limits
 
-- One photo per window. There is no library, batch editing or copying of edits between photos.
-- No histogram, and no turning by 90°.
+- One photo per window. There is no library or batch editing.
+- No turning by 90°.
 - PNG and TIFF are exported without HDR.
 - HDR on screen is checked by tests that measure values, but has not been judged by eye on an HDR display.
 - RAW support depends on the camera, because macOS does the decoding.
