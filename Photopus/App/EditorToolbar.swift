@@ -28,9 +28,9 @@ struct EditorToolbar: CustomizableToolbarContent {
         }.hidden(editor.photo == nil)
         ToolbarSpacer(.fixed, placement: .primaryAction)
         ToolbarItem(id: "original", placement: .primaryAction) {
-            Toggle("Show Original", systemImage: "square.split.2x1", isOn: $editor.showsOriginal)
-                .help("Show Original (hold M)")
-                .disabled(editor.photo == nil)
+            Toggle("Before & After", systemImage: "square.split.2x1", isOn: editor.showsSplit)
+                .help("Compare before and after (Y). Hold M for the whole original")
+                .disabled(editor.photo == nil || editor.tab == .crop)
         }.hidden(editor.photo == nil)
         ToolbarItem(id: "view", placement: .primaryAction) {
             Menu("View Options", systemImage: "eye") { ViewToggles(editor: editor) }
@@ -92,6 +92,11 @@ struct ViewToggles: View {
 }
 
 extension Editor {
+    /// For the Before & After toggles. It starts in the middle.
+    var showsSplit: Binding<Bool> {
+        Binding(get: { self.split != nil }, set: { self.split = $0 ? 0.5 : nil })
+    }
+
     func askToRevert() {
         notice = Notice(title: "Revert to the original photo?", text: "You can undo this until you close the photo.", choice: .revert)
     }

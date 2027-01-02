@@ -57,6 +57,8 @@ final class Editor {
 
     // How the photo is viewed. Never saved and never undone.
     var showsOriginal = false
+    /// Before & After: where the divider is, as a fraction of the canvas width. Nil is off. See docs/phases/phase-40.md.
+    var split: Double?
     var showsHDROverlay = false
     var previewsSDR = false
     var screenShowsHDR = false
@@ -80,6 +82,7 @@ final class Editor {
         didSet {
             findDepth()
             previewedPreset = nil
+            if tab == .crop { split = nil }
             tabChanged(from: oldValue)
         }
     }
@@ -148,9 +151,7 @@ final class Editor {
     var visibleState: EditDocumentState {
         var shown = state
         if showsOriginal {
-            // The crop stays, so the picture does not jump.
-            shown = untouched
-            (shown.dynamicRange, shown.crop) = (state.dynamicRange, state.crop)
+            shown = originalState
         } else if let painting {
             shown[edit: painting.edit].mask.add(painting.stroke)
         } else if let id = previewedPreset, beforeChange == nil {
@@ -160,6 +161,13 @@ final class Editor {
         }
         // The Crop tab shows the whole photo. The canvas turns it, and a vignette belongs to the finished frame.
         if showsWholePhoto { (shown.crop, shown.vignette) = (Crop(), Vignette()) }
+        return shown
+    }
+
+    /// The photo without edits. The crop stays, so the picture does not jump.
+    var originalState: EditDocumentState {
+        var shown = untouched
+        (shown.dynamicRange, shown.crop) = (state.dynamicRange, state.crop)
         return shown
     }
 

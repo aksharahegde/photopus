@@ -26,6 +26,24 @@ struct CanvasTests {
         return half.map(Float.init)
     }
 
+    /// Phase 40: Before & After shows the original left of the divider and the edits right of it, lined up.
+    @Test @MainActor func splitShowsBeforeLeftAndAfterRight() throws {
+        let size = CGSize(width: 1500, height: 1000), photo = try Photo(url: Fixtures.jpeg)
+        var edited = EditDocumentState()
+        edited.globalAdjustments.exposure = 2
+        let after = CanvasMetalView.compose(photo, edited, viewport: .init(), canvas: size, margin: 48, headroom: 1)
+        let before = CanvasMetalView.compose(photo, .init(), viewport: .init(), canvas: size, margin: 48, headroom: 1)
+        let split = CanvasMetalView.splitting(after, before, at: 750)
+        let context = CIContext()
+        func pixel(_ image: CIImage, _ x: Int) -> [UInt8] {
+            var p = [UInt8](repeating: 0, count: 4)
+            context.render(image, toBitmap: &p, rowBytes: 4, bounds: CGRect(x: x, y: 500, width: 1, height: 1), format: .RGBA8, colorSpace: nil)
+            return p
+        }
+        #expect(pixel(split, 700) == pixel(before, 700) && pixel(split, 800) == pixel(after, 800))
+        #expect(pixel(before, 700) != pixel(after, 700), "the edit shows")
+    }
+
     /// The scene's red patch is low and its white patch is high. Row zero is the top of the screen.
     @Test @MainActor func photoIsUprightAndFramed() throws {
         let size = CGSize(width: 1500, height: 1000), photo = try Photo(url: Fixtures.jpeg)

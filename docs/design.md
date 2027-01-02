@@ -167,7 +167,7 @@ Numbers always use `.monospacedDigit()`, so they do not shift while dragging.
 | Leading | File name, with "Edited" as the subtitle | – | `navigationTitle`, `navigationSubtitle` |
 | Centre | **Adjust / Effects / Crop** | text only | Segmented `Picker` in `.principal` |
 | Trailing, group 1 | Auto | `wand.and.stars` | Edits the photo automatically, as one undo step. A spinner takes the symbol's place while it works. Dimmed in Crop |
-| Trailing, group 2 | Show Original | `square.split.2x1` | Hold to view, or click to toggle |
+| Trailing, group 2 | Before & After (Phase 40) | `square.split.2x1` | Splits the photo: the original left of a divider you drag, the edits right of it. Hold `M` for the whole original. Dimmed in Crop |
 | Trailing, group 2 | View Options | `eye` | Menu, below |
 | Trailing, group 3 | Export… | `square.and.arrow.up` | Opens the export sheet |
 | Trailing, group 3 | Share (Phase 36) | `square.and.arrow.up.on.square` | The system share menu, with a JPEG of the edits: full size, quality 90, Display P3, no location |
@@ -415,6 +415,7 @@ The tab always fits the photo to the window, without zooming, and hides the vign
 | Fit / 100% | Double-click, or `Z` |
 | Pan | Two-finger scroll, or drag when zoomed in. In Brush, hold `Space` and drag. |
 | Show original | Hold `M`, or hold `Space` when no brush is active |
+| Before & After | `Y`. A white 1.5 pt divider with a 24 pt round glass handle; "Before" and "After" glass labels 64 pt from the top (Phase 40) |
 
 - Fit leaves a 24 pt margin.
 - At 200% and above, show square pixels without smoothing.
@@ -573,6 +574,7 @@ Single-letter keys follow Photos where it has one. They are ignored while typing
 | | Reset Selected Edit | | |
 | | Revert to Original | | same name |
 | View | Show Original | hold `M` | same |
+| | Before & After | `Y` | |
 | | Show Mask | `O` | |
 | | Show HDR Overlay | `H` | |
 | | Preview in SDR | | |

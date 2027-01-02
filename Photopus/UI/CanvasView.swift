@@ -28,6 +28,8 @@ struct CanvasView: NSViewRepresentable {
         view.showsMask = (editor.showsMask || editor.isAdjustingMask) && !editor.showsOriginal
         view.isWhole = editor.showsWholePhoto
         _ = (editor.viewport, editor.subject, editor.areas, editor.parts, editor.depth, editor.cropProgress, editor.state.crop) // drawing depends on these too
+        view.split = editor.showsOriginal || editor.showsWholePhoto ? nil : editor.split
+        view.original = editor.originalState
         view.previewsSDR = editor.previewsSDR
         view.showsHDROverlay = editor.showsHDROverlay && editor.isHDR
         view.updateBrush()
@@ -43,6 +45,9 @@ final class CanvasMetalView: MTKView, MTKViewDelegate {
     var isDragging = false
     var showsHDROverlay = false
     var selected: UUID?
+    /// Before & After: the divider as a fraction of the width, and what the left side shows.
+    var split: Double?
+    var original = EditDocumentState()
     var showsMask = false
     var showsDepth = false
     /// The Crop tab: the whole photo, turned.
@@ -180,10 +185,15 @@ final class CanvasMetalView: MTKView, MTKViewDelegate {
         let headroom = window?.screen?.maximumExtendedDynamicRangeColorComponentValue ?? 1
         let stripes = showsHDROverlay ? 6 * backing : nil, isMoving = isDragging || isPainting || fade > 0
         if isDragging || isPainting { dragged = (state, selected) }
-        let image = Self.compose(photo, state, viewport: viewport, canvas: canvas, margin: margin,
+        var image = Self.compose(photo, state, viewport: viewport, canvas: canvas, margin: margin,
                                  headroom: previewsSDR ? 1 : headroom, stripes: stripes,
                                  selected: selected, maskOpacity: showsMask || isPainting ? 1 : fade,
                                  isDragging: isMoving || stripes == nil && dragged?.state == state && dragged?.selected == selected, isQuick: stripes == nil, showsDepth: showsDepth, whole: isWhole ? map : nil)
+        if let split, !showsDepth {
+            // A quick picture: it has no adjustments, and must not take the edits' kept one away.
+            let before = Self.compose(photo, original, viewport: viewport, canvas: canvas, margin: margin, headroom: previewsSDR ? 1 : headroom, isDragging: true)
+            image = Self.splitting(image, before, at: canvas.width * split)
+        }
         photo?.brush.releaseUnused()
         keepFinished(headroom: previewsSDR ? 1 : headroom, canvas)
 
@@ -267,6 +277,12 @@ final class CanvasMetalView: MTKView, MTKViewDelegate {
             image = Kernels.maskOverlay(place(Cut(state.crop, photo: photo.size, extent: area)(mask)), overlayColor(.systemRed, opacity: 0.5 * maskOpacity)).composited(over: image)
         }
         return image.composited(over: backdrop).cropped(to: bounds)
+    }
+
+    /// Before & After: `before` left of `x`, in canvas pixels, and `after` right of it.
+    static func splitting(_ after: CIImage, _ before: CIImage, at x: CGFloat) -> CIImage {
+        let left = CGRect(x: after.extent.minX, y: after.extent.minY, width: max(x.rounded() - after.extent.minX, 0), height: after.extent.height)
+        return before.cropped(to: left).composited(over: after)
     }
 
     /// The largest size that keeps a drag smooth. Everything is redrawn in full when the drag ends.

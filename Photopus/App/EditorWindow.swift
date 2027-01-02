@@ -16,6 +16,7 @@ struct EditorWindow: View {
         CanvasView(editor: editor)
             .accessibilityLabel(editor.photo == nil ? "Empty canvas" : "Photo")
             .overlay { MaskHandles(editor: editor) }
+            .overlay { if let split = editor.split, editor.photo != nil, !editor.showsOriginal, !editor.showsWholePhoto { SplitDivider(editor: editor, split: split) } }
             .overlay { if url == nil, editor.photo == nil, !editor.isLoading { WelcomeView(editor: editor, isDropTarget: isDropTarget) } }
             .overlay { if isSlow { ProgressView() } }
             .overlay { if isDropTarget { Rectangle().strokeBorder(Color.accentColor, lineWidth: 3) } }

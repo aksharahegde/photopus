@@ -7,7 +7,7 @@ struct ShortcutsView: View {
         ("Tools", [("Adjust", "A"), ("Effects", "E"), ("Crop", "C"), ("Describe an Edit", "⌘K"), ("Add a Brush Edit", "B")]),
         ("Edits", [("Undo / Redo", "⌘Z / ⇧⌘Z"), ("Duplicate Edit", "⌘D"), ("Delete Edit", "Delete"), ("Move Edit Up / Down", "⌥⌘↑ / ⌥⌘↓"),
                    ("Copy / Paste Edits", "⇧⌘C / ⇧⌘V"), ("Reset a Slider", "Double-click")]),
-        ("Viewing", [("Show Original", "Hold M"), ("Show Mask", "O"), ("Show HDR Overlay", "H"), ("Show Clipping", "J"),
+        ("Viewing", [("Show Original", "Hold M"), ("Before & After", "Y"), ("Show Mask", "O"), ("Show HDR Overlay", "H"), ("Show Clipping", "J"),
                      ("Zoom In / Out", "⌘+ / ⌘−"), ("Actual Size", "⌘0"), ("Zoom to Fit", "⌘9"), ("Fit or 100%", "Z or double-click")]),
         ("Canvas", [("Move the Photo", "Drag, or hold Space with a brush"), ("Brush Size", "[ and ]"), ("Erase", "Hold ⌥ while painting"),
                     ("Finish / Cancel Crop", "Return / Esc"), ("Keep Shape in Freeform Crop", "Hold ⇧")]),
