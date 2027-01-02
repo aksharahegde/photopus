@@ -20,6 +20,9 @@ final class Editor {
         var amount: Double?
         /// Set on a preset's steps (choosing, Amount and removing it): which preset. Taste leaves out what they changed.
         var preset: String?
+        /// Set when it took another change out, if that matters to Taste.
+        var removed: Removed?
+        enum Removed { case auto, preset }
     }
 
     private(set) var url: URL?
@@ -32,7 +35,7 @@ final class Editor {
             if state != oldValue {
                 measureHistogram()
                 // A preview shows a look from the old edits; the pointer has to move again to see one.
-                previewedPreset = nil
+                (previewedPreset, previewedStep) = (nil, nil)
             }
             // A different crop, such as after undo, has a different Fit.
             if tab != .crop, state.crop != oldValue.crop { viewport = Viewport() }
@@ -80,6 +83,11 @@ final class Editor {
     @ObservationIgnored private var histogramIsStale = false
     /// The preset tile under the pointer, "" for Original. The canvas shows it until the pointer leaves. See docs/phases/phase-39.md.
     var previewedPreset: String?
+    /// History: where its list shows, and the step pointed at, as in `state(afterStep:)`. See docs/phases/phase-44.md.
+    var historyPlace: HistoryPlace?
+    var previewedStep: Int? { didSet { if previewedStep == nil { previewedRemoval = nil } } }
+    /// Its remove button is pointed at: the photo shows without that change.
+    var previewedRemoval: HistoryRow?
     /// Previous or Next Photo: the window opens this one next. See docs/phases/phase-42.md.
     var wantsURL: URL?
     /// Save as Preset… asks for a name.
@@ -100,7 +108,7 @@ final class Editor {
     var tab = Tab.adjust {
         didSet {
             findDepth()
-            previewedPreset = nil
+            (previewedPreset, previewedStep) = (nil, nil)
             if tab == .crop { split = nil }
             tabChanged(from: oldValue)
         }
@@ -157,6 +165,9 @@ final class Editor {
             if beforeChange == nil { draggingAmount = nil }
         }
     }
+    /// History of every photo edited since launch, by its edits file, so Previous and Next Photo or a closed window don't lose it.
+    /// ponytail: kept until quitting; snapshots share their strokes, so drop the oldest photos only if memory ever shows it.
+    private static var histories: [URL: History] = [:]
     @ObservationIgnored private var lastCommit = ContinuousClock.now
     /// What Auto learns from. The real one for photos whose edits are saved in the real folder, so tests never touch it.
     @ObservationIgnored var taste = Taste.Memory(file: nil)
@@ -173,6 +184,10 @@ final class Editor {
             shown = originalState
         } else if let painting {
             shown[edit: painting.edit].mask.add(painting.stroke)
+        } else if let previewedStep, beforeChange == nil, let then = previewedRemoval.flatMap(stateWithout) ?? self.state(afterStep: previewedStep) {
+            shown = then
+            // The position of a zoomed photo belongs to the crop it has now.
+            if viewport.zoom != nil { shown.crop = state.crop }
         } else if let id = previewedPreset, beforeChange == nil {
             let base = presetBase
             shown = Preset.named(id)?.apply(to: base) ?? base
@@ -189,7 +204,7 @@ final class Editor {
     }
 
     /// Before & After is drawn: not over the original, the depth map or the Crop tab's whole photo.
-    var drawnSplit: Double? { showsOriginal || showsDepthMap || showsWholePhoto ? nil : split }
+    var drawnSplit: Double? { showsOriginal || showsDepthMap || showsWholePhoto || previewedStep != nil ? nil : split }
 
     /// The photo without edits. The crop stays, so the picture does not jump.
     var originalState: EditDocumentState {
@@ -229,6 +244,8 @@ final class Editor {
             case .edits(let saved):
                 state = saved
                 state.crop = saved.crop.checked(in: photo.size)
+                // Only if its steps lead to these very edits.
+                if let history = Self.histories[sidecar.file], history.state == state { (undoSteps, redoSteps) = (history.undo, history.redo) }
             case .otherPhoto(let saved):
                 notice = Notice(title: "These edits were made for a different version of this photo.",
                                 text: "Applying them may give unexpected results.", choice: .otherPhoto(saved))
@@ -300,11 +317,11 @@ final class Editor {
 
     /// Ends a drag as one undo step.
     /// `keepsUnchanged` records a step even when nothing changed, for a preset whose choosing or removing must still show.
-    func commit(_ name: String, learningFrom base: Taste.Base? = nil, preset: String? = nil, amount: Double? = nil, keepsUnchanged: Bool = false) {
+    func commit(_ name: String, learningFrom base: Taste.Base? = nil, preset: String? = nil, amount: Double? = nil, removed: Step.Removed? = nil, keepsUnchanged: Bool = false) {
         guard let before = beforeChange else { return }
         beforeChange = nil
         guard before != state || keepsUnchanged else { return }
-        undoSteps.append(Step(name: name, before: before, after: state, learningFrom: base, amount: amount, preset: preset))
+        undoSteps.append(Step(name: name, before: before, after: state, learningFrom: base, amount: amount, preset: preset, removed: removed))
         redoSteps = []
         lastCommit = .now
         save()
@@ -371,12 +388,22 @@ final class Editor {
         state = step.before
         redoSteps.append(step)
         save()
+        showNote(Self.undid(step), for: 2)
     }
 
     func redo() {
         guard canEdit, beforeChange == nil, painting == nil, let step = redoSteps.popLast() else { return }
         state = step.after
         undoSteps.append(step)
+        save()
+        showNote(Self.redid(step), for: 2)
+    }
+
+    /// For `go(toStep:)`, which has checked both.
+    func move(toStep end: Int, _ new: EditDocumentState) {
+        while undoSteps.count > end, let step = undoSteps.popLast() { redoSteps.append(step) }
+        while undoSteps.count < end, let step = redoSteps.popLast() { undoSteps.append(step) }
+        state = new
         save()
     }
 
@@ -396,14 +423,14 @@ final class Editor {
     /// Keeps how far you are from the latest Auto that can still be undone. Undoing it, or going back to the original, takes back what was learned.
     private func learn() {
         guard let photoID = state.source?.fingerprint else { return }
-        // A pasted look is another photo's, not a correction to Auto.
+        // A pasted look is another photo's, not a correction to Auto. Removing Auto isn't one either.
         guard let i = undoSteps.lastIndex(where: { $0.learningFrom != nil }), let base = undoSteps[i].learningFrom,
-              !undoSteps[i...].contains(where: { $0.name == Self.revertName || $0.name == Self.pasteName }) else { return taste.forget(photo: photoID) }
+              !undoSteps[i...].contains(where: { $0.name == Self.revertName || $0.name == Self.pasteName || $0.removed == .auto }) else { return taste.forget(photo: photoID) }
         // After Forget What Auto Learned, an Auto from before it doesn't count.
         guard base.generation == taste.generation else { return }
         // A preset is a look, not taste: what its steps changed is left out.
         var kept = state.globalAdjustments
-        for step in undoSteps[(i + 1)...] where step.preset != nil {
+        for step in undoSteps[(i + 1)...] where step.preset != nil || step.removed == .preset {
             for (slider, _) in Taste.sliders { kept[keyPath: slider] -= step.after.globalAdjustments[keyPath: slider] - step.before.globalAdjustments[keyPath: slider] }
         }
         taste.keep(Taste.Sample(photo: photoID, features: Taste.features(base.facts), offset: Taste.offset(kept: kept, base: base),
@@ -414,6 +441,7 @@ final class Editor {
         learn()
         followPhoto()
         keepPicture()
+        if let sidecar { Self.histories[sidecar.file] = History(state: state, undo: undoSteps, redo: redoSteps) }
         sidecar?.save(state) { [weak self] in
             Task { @MainActor in
                 guard let self, self.url != nil else { return }

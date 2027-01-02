@@ -92,7 +92,8 @@ struct EditCommands: View {
             if !Self.deleteInText(NSApp.keyWindow?.firstResponder), let id = editor?.shownID { editor?.deleteEdit(id) }
         }
         .keyboardShortcut(.delete, modifiers: [])
-        .disabled(editor?.shownID == nil)
+        // In History, Delete removes the change pointed at.
+        .disabled(editor?.shownID == nil || editor?.historyPlace != nil)
     }
 
     /// While a name or number is being typed, Delete belongs to the text.
@@ -117,6 +118,9 @@ private struct UndoCommands: View {
         }
         .keyboardShortcut("z", modifiers: [.command, .shift])
         .disabled(editor?.redoSteps.isEmpty != false)
+        Button("History…") { editor?.toggleHistory() }
+            .keyboardShortcut("z", modifiers: [.command, .option])
+            .disabled(editor?.hasHistory != true)
     }
 
     /// While a number is being typed, undo belongs to the text.

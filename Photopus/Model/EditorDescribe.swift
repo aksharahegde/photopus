@@ -55,12 +55,12 @@ extension Editor {
     static let describeName = "Describe Edit"
 
     /// A short line over the photo that fades, like "Nothing to change".
-    func showNote(_ text: String) {
+    func showNote(_ text: String, for seconds: Double = 4) {
         noteTask?.cancel()
         note = text
         AccessibilityNotification.Announcement(text).post()
         noteTask = Task {
-            try? await Task.sleep(for: .seconds(4))
+            try? await Task.sleep(for: .seconds(seconds))
             if !Task.isCancelled { note = nil }
         }
     }

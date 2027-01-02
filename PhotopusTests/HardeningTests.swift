@@ -150,14 +150,15 @@ struct RandomUseTests {
 
         for step in 0..<1500 {
             let map = try #require(editor.map(view: canvas, backing: 1)), id = editor.state.localEdits.randomElement(using: &dice)?.id
-            switch Int.random(in: 0..<34, using: &dice) {
+            switch Int.random(in: 0..<35, using: &dice) {
             case 0...5:
                 let slider = Self.sliders.randomElement(using: &dice)!, target = editor.selectedID
                 for _ in 0..<3 { let v = random(-100...100); editor.update { $0[adjustments: target][keyPath: slider] = slider == \.shadowGrade.saturation || slider == \.midtoneGrade.hue ? abs(v) / 100 : slider == \.sharpening ? abs(v) : v } }
                 editor.commit("Slider")
             case 6: let v = random(-5...5); editor.change("Exposure") { $0.globalAdjustments.exposure = v }
             case 7...10: editor.undo()
-            case 11...12: editor.redo()
+            case 11: editor.redo()
+            case 12: editor.go(toStep: Int.random(in: -1...(editor.undoSteps.count + editor.redoSteps.count + 1), using: &dice))
             case 13...14 where editor.state.localEdits.count < 6: editor.addEdit([.newLinear, .newRadial, .newBrush, .subject, .background, .sky, .water, .land, .plants, .buildings, .ground].randomElement(using: &dice)!)
             case 15: if let id { editor.deleteEdit(id) }
             case 16: if let id { editor.duplicateEdit(id) }
@@ -176,6 +177,7 @@ struct RandomUseTests {
             case 24: editor.chooseAspect([nil, "original", "1:1", "4:5", "16:9", "9:16"].randomElement(using: &dice)!)
             case 25: editor.dragCrop(handles.randomElement(using: &dice)!, from: editor.state.crop, by: CGSize(width: random(-3000...3000), height: random(-3000...3000)), keepsShape: Bool.random(using: &dice)); editor.commit("Crop")
             case 26: Bool.random(using: &dice) ? editor.cancelCrop() : editor.finishCrop()
+            case 34: if let row = editor.historyRows.randomElement(using: &dice) { editor.remove(row) }
             case 27: editor.turnBlur(on: Bool.random(using: &dice))
             case 28: editor.setBlurMode([.auto, .radial, .linear].randomElement(using: &dice)!)
             case 29: editor.setFocus(point())

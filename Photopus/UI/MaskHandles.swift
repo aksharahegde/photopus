@@ -94,7 +94,7 @@ struct MaskHandles: View {
 
     var body: some View {
         GeometryReader { geometry in
-            if let map = editor.map(view: geometry.size, backing: displayScale), !editor.showsOriginal || editor.showsWholePhoto {
+            if let map = editor.map(view: geometry.size, backing: displayScale), !(editor.showsOriginal || editor.previewedStep != nil) || editor.showsWholePhoto {
                 Group {
                     if editor.showsWholePhoto {
                         CropFrame(editor: editor, map: map)

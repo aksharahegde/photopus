@@ -15,6 +15,18 @@ struct EditorToolbar: CustomizableToolbarContent {
             .help("Adjust (A), Effects (E) or Crop (C)")
             .disabled(editor.photo == nil)
         }.hidden(editor.photo == nil)
+        ToolbarItem(id: "undo", placement: .primaryAction) {
+            Button("Undo", systemImage: "arrow.uturn.backward") { editor.undo() }
+                .help((editor.undoSteps.last.map { "Undo \($0.name)" } ?? "Undo") + " (⌘Z)")
+                .disabled(!editor.canEdit || editor.undoSteps.isEmpty)
+        }.hidden(editor.photo == nil)
+        ToolbarItem(id: "redo", placement: .primaryAction) {
+            Button("Redo", systemImage: "arrow.uturn.forward") { editor.redo() }
+                .help((editor.redoSteps.last.map { "Redo \($0.name)" } ?? "Redo") + " (⇧⌘Z)")
+                .disabled(!editor.canEdit || editor.redoSteps.isEmpty)
+        }.hidden(editor.photo == nil)
+        ToolbarItem(id: "history", placement: .primaryAction) { HistoryButton(editor: editor) }.hidden(editor.photo == nil)
+        ToolbarSpacer(.fixed, placement: .primaryAction)
         ToolbarItem(id: "auto", placement: .primaryAction) {
             Button { editor.auto() } label: {
                 // The symbol keeps its place, so the toolbar does not move.
@@ -66,12 +78,6 @@ struct EditorToolbar: CustomizableToolbarContent {
 
     /// Only shown if the user adds them with Customize Toolbar.
     @ToolbarContentBuilder private var extras: some CustomizableToolbarContent {
-        ToolbarItem(id: "undo", placement: .primaryAction) {
-            Button("Undo", systemImage: "arrow.uturn.backward") { editor.undo() }.help("Undo").disabled(editor.undoSteps.isEmpty)
-        }.defaultCustomization(.hidden)
-        ToolbarItem(id: "redo", placement: .primaryAction) {
-            Button("Redo", systemImage: "arrow.uturn.forward") { editor.redo() }.help("Redo").disabled(editor.redoSteps.isEmpty)
-        }.defaultCustomization(.hidden)
         ToolbarItem(id: "zoom", placement: .primaryAction) {
             Button("Fit or 100%", systemImage: "arrow.up.left.and.down.right.magnifyingglass") { editor.canvas?.toggleFit() }.help("Fit or 100%")
         }.defaultCustomization(.hidden)
@@ -102,6 +108,6 @@ extension Editor {
     }
 
     func askToRevert() {
-        notice = Notice(title: "Revert to the original photo?", text: "You can undo this until you close the photo.", choice: .revert)
+        notice = Notice(title: "Revert to the original photo?", text: "You can undo this until you quit Photopus.", choice: .revert)
     }
 }
