@@ -31,3 +31,8 @@ From the UI review of 1.6, item 10. Today a tile applies on click (or arrow key)
 ## Tests
 
 - `PresetTests`: with `previewedPreset = "Vivid"`, `visibleState.globalAdjustments` equals Vivid applied to the base, and `state` and `undoSteps` are unchanged. `""` over an applied preset gives the base.
+
+## What review changed
+
+- Any change to the edits ends the preview, so → , Esc or ⌘Z with the pointer resting on a tile no longer keeps showing the old look.
+- Leaving the grid, its gaps included, ends the preview at once; moving from tile to tile still waits 0.15 s.

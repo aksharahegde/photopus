@@ -351,6 +351,8 @@ struct EditorTests {
         let defaults = try #require(UserDefaults(suiteName: "PhotopusSectionTests"))
         defaults.removePersistentDomain(forName: "PhotopusSectionTests")
         defer { defaults.removePersistentDomain(forName: "PhotopusSectionTests") }
+        // The histogram sits above the buttons and has its own tests. Without it, the buttons are where the clicks go.
+        defaults.set(false, forKey: HistogramView.key)
         let size = CGSize(width: 300, height: 400)
         let window = ActiveWindow(contentRect: CGRect(origin: .zero, size: size), styleMask: [.titled], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false

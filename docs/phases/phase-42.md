@@ -44,3 +44,11 @@ From the UI review of 1.6, item 3. Today every photo needs Open…, a drop, the 
 
 - Finder's name order ignores case, so `b.heic` comes before `IMG_2.jpg`; the test uses `z.heic`.
 - `EditorWindow`'s body grew past what the type checker handles; the canvas and its overlays moved into their own property.
+
+## What review changed
+
+- The next photo loads into a fresh editor before the swap, so the panel and photo don't flash, and one that can't be opened leaves the current photo in place with its message.
+- The old editor leaves the list of open photos at once (`Editor.close`). Tasks still holding it made ⌘] then ⌘[ open a second window.
+- Only types the system can decode count, so an SVG in the folder is skipped.
+- The folder is listed off the main thread, and not in the middle of a brush stroke.
+- The new editor carries the canvas size and whether the histogram is showing.

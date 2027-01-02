@@ -15,22 +15,22 @@ struct PresetTests {
     @Test func yourPresetsSaveApplyAndDelete() throws {
         let suite = "PresetTests.\(UUID().uuidString)", defaults = try #require(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
-        let real = Preset.defaults
-        Preset.defaults = defaults
-        defer { Preset.defaults = real }
 
         var look = EditDocumentState()
         look.globalAdjustments.contrast = 30
         look.globalAdjustments.shadowGrade = ToneGrade(hue: 0.5, saturation: 0.2)
         (look.vignette.enabled, look.vignette.intensity) = (true, -40)
         look.localEdits = [LocalEdit(name: "Subject", mask: .subject)]
-        let saved = Preset.save("Beach", from: look)
-        #expect(saved.name == "Beach" && saved.group == .mine && saved.hasAmount && Preset.groups.last == .mine)
-        #expect(Preset.all.count == 21 && Preset.named(saved.id) == saved)
+        let saved = try #require(Preset.save("Beach", from: look, in: defaults))
+        #expect(saved.name == "Beach" && saved.group == .mine && saved.hasAmount && Preset.all.count == 21)
         let applied = saved.apply(to: EditDocumentState())
         #expect(applied.globalAdjustments == look.globalAdjustments && applied.vignette.intensity == -40 && applied.localEdits.isEmpty)
-        Preset.delete(saved.id)
-        #expect(Preset.mine.isEmpty && Preset.named(saved.id) == nil && !Preset.groups.contains(.mine))
+        Preset.delete(saved.id, in: defaults)
+        #expect(Preset.mine(in: defaults).isEmpty)
+
+        // What can't be read is never overwritten.
+        defaults.set(Data("not json".utf8), forKey: Preset.mineKey)
+        #expect(Preset.save("Lost", from: look, in: defaults) == nil && defaults.data(forKey: Preset.mineKey) == Data("not json".utf8))
     }
 
     /// On untouched edits, a preset is exactly its row in docs/presets.md.

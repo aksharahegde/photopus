@@ -69,8 +69,8 @@ private struct FileCommands: View {
             Button("Clear Menu") { RecentPhotos.clear() }.disabled(recent.isEmpty)
         }
         Divider()
-        Button("Previous Photo") { editor?.goToNeighbour(-1) }.keyboardShortcut("[").disabled(editor?.photo == nil)
-        Button("Next Photo") { editor?.goToNeighbour(1) }.keyboardShortcut("]").disabled(editor?.photo == nil)
+        Button("Previous Photo") { Task { await editor?.goToNeighbour(-1) } }.keyboardShortcut("[").disabled(editor?.photo == nil)
+        Button("Next Photo") { Task { await editor?.goToNeighbour(1) } }.keyboardShortcut("]").disabled(editor?.photo == nil)
     }
 }
 
@@ -133,7 +133,7 @@ private struct ExportCommand: View {
             .keyboardShortcut("e", modifiers: [.command, .shift])
             .disabled(editor?.photo == nil || editor?.isExporting == true)
         if let shared = editor?.shared {
-            ShareLink(item: shared, preview: SharePreview(shared.name + ".jpg"))
+            ShareLink(item: shared, preview: SharePreview(shared.name + ".jpg")).disabled(editor?.canEdit != true)
         } else {
             Button("Share") {}.disabled(true)
         }

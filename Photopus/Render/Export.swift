@@ -155,8 +155,9 @@ extension Renderer {
 /// What Share sends: a JPEG of the edits, written only once a destination is picked. Location is left out, as `ExportSettings()` does.
 /// See docs/phases/phase-36.md.
 struct SharedPhoto: Transferable, Sendable {
+    /// Read when a destination is picked, so the toolbar isn't rebuilt on every slider step.
+    let editor: Editor
     let photo: Photo
-    let state: EditDocumentState
     let name: String
 
     static var transferRepresentation: some TransferRepresentation {
@@ -164,18 +165,39 @@ struct SharedPhoto: Transferable, Sendable {
             .suggestedFileName { $0.name + ".jpg" }
     }
 
-    /// In a new folder in the temporary directory, so two shares never share a name.
+    static let folderPrefix = "Shared "
+
+    /// In a new folder in the temporary directory, so two shares never share a name. Counts as an export, so exports
+    /// run one at a time and quitting waits for it.
     func file() async throws -> URL {
-        let folder = FileManager.default.temporaryDirectory.appending(path: "Shared \(UUID().uuidString)")
+        Self.removeOld()
+        let folder = FileManager.default.temporaryDirectory.appending(path: Self.folderPrefix + UUID().uuidString)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        let url = folder.appending(path: name + ".jpg"), earlier = await Array(Editor.exports.values)
-        let (photo, state) = (photo, state)
-        try await Task.detached(priority: .userInitiated) {
+        let url = folder.appending(path: name + ".jpg"), photo = photo
+        let (state, earlier, id) = await MainActor.run { (editor.state, Array(Editor.exports.values), UUID()) }
+        let task = Task.detached(priority: .userInitiated) {
             // One at a time, because each needs a lot of memory.
             for export in earlier { _ = await export.result }
             await Editor.findWhatIsNeeded(state, in: photo)
             try Renderer.shared.write(photo, state, ExportSettings(), to: url)
-        }.value
+        }
+        await MainActor.run { Editor.exports[id] = task }
+        let result = await task.result
+        await MainActor.run {
+            Editor.exports[id] = nil
+            if !editor.showsExport { photo.releasePrepared() }
+            editor.canvas?.needsDisplay = true // drawing frees the full-size images the share needed
+        }
+        try result.get()
         return url
+    }
+
+    /// Shares from more than a day ago. The receiving app has long since copied them.
+    private static func removeOld() {
+        let temporary = FileManager.default.temporaryDirectory, dayAgo = Date.now.addingTimeInterval(-86_400)
+        let old = (try? FileManager.default.contentsOfDirectory(at: temporary, includingPropertiesForKeys: [.creationDateKey])) ?? []
+        for folder in old where folder.lastPathComponent.hasPrefix(folderPrefix) {
+            if let made = try? folder.resourceValues(forKeys: [.creationDateKey]).creationDate, made < dayAgo { try? FileManager.default.removeItem(at: folder) }
+        }
     }
 }

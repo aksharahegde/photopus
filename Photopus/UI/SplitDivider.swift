@@ -38,7 +38,8 @@ struct SplitDivider: View {
                     label("After")
                 }
                 .fixedSize()
-                .position(x: x, y: 64)
+                // Kept on screen when the divider is near an edge.
+                .position(x: min(max(x, 70), max(space.size.width - 70, 70)), y: 64)
                 .allowsHitTesting(false)
                 .accessibilityHidden(true)
             }

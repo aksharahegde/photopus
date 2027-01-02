@@ -34,3 +34,7 @@ From the UI review of 1.6, item 9. Photopus has many single-letter keys (A, E, C
 - Remapping keys.
 
 The list already names the keys Phases 41 (copy and paste edits), 42 (previous and next photo) and 43 (clipping) add.
+
+## What review changed
+
+- Checked: every key in the window is registered, and none has two owners. ⌘/ doesn't clash with the Help menu's search (⇧⌘/).

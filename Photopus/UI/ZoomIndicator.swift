@@ -8,20 +8,23 @@ struct ZoomIndicator: View {
     var body: some View {
         let percent = Viewport.percent(editor.zoomScale), isFit = editor.viewport.zoom == nil
         Menu {
-            Button("Zoom to Fit") { editor.canvas?.zoomToFit() }
+            // The keys are in the titles: as shortcuts here they would have two owners with the View menu.
+            Button("Zoom to Fit (⌘9)") { editor.canvas?.zoomToFit() }
             Button("50%") { editor.canvas?.animateZoom(to: 0.5) }
-            Button("Actual Size") { editor.canvas?.animateZoom(to: 1) }
+            Button("Actual Size (⌘0)") { editor.canvas?.animateZoom(to: 1) }
             Button("200%") { editor.canvas?.animateZoom(to: 2) }
         } label: {
+            // The padding is inside the label, so the whole capsule opens the menu.
             Text(isFit ? "Fit · \(percent)" : percent).monospacedDigit()
+                .padding(.horizontal, 12)
+                .padding(.vertical, 6)
+                .contentShape(.capsule)
         }
         .menuStyle(.button)
         .buttonStyle(.plain)
         .menuIndicator(.hidden)
         .fixedSize()
         .font(.callout)
-        .padding(.horizontal, 12)
-        .padding(.vertical, 6)
         .glassEffect(.regular.interactive(), in: .capsule)
         .overlay { if contrast == .increased { Capsule().strokeBorder(.primary, lineWidth: 1) } }
         .padding(12)

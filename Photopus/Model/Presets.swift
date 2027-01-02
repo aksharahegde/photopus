@@ -110,33 +110,46 @@ extension Preset {
 
 // MARK: Your presets
 
-/// Saved with Save as Preset…, from docs/phases/phase-41.md.
+/// Saved with Save as Preset…, from docs/phases/phase-41.md. `defaults` is for tests, which must never touch the real ones.
 extension Preset {
     private struct Stored: Codable {
         var id: String, name: String, adjustments: LayerAdjustment, vignette: Double, monochrome: Monochrome.Preset?
     }
 
     static let mineKey = "presets.mine"
-    /// Tests use their own.
-    nonisolated(unsafe) static var defaults = UserDefaults.standard
 
-    private static var stored: [Stored] {
-        get { defaults.data(forKey: mineKey).flatMap { try? JSONDecoder().decode([Stored].self, from: $0) } ?? [] }
-        set { defaults.set(try? JSONEncoder().encode(newValue), forKey: mineKey) }
+    /// Nil when what is saved can't be read, say from a newer version: then nothing may overwrite it.
+    private static func stored(_ defaults: UserDefaults) -> [Stored]? {
+        guard let data = defaults.data(forKey: mineKey) else { return [] }
+        return try? JSONDecoder().decode([Stored].self, from: data)
     }
 
-    static var mine: [Preset] {
-        stored.map { Preset(id: $0.id, group: .mine, help: "Your preset", adjustments: $0.adjustments, monochrome: $0.monochrome, vignette: $0.vignette, displayName: $0.name) }
+    private static func store(_ list: [Stored], _ defaults: UserDefaults) {
+        if let data = try? JSONEncoder().encode(list) { defaults.set(data, forKey: mineKey) }
     }
+
+    static func mine(in defaults: UserDefaults = .standard) -> [Preset] {
+        (stored(defaults) ?? []).map {
+            Preset(id: $0.id, group: .mine, help: "Your preset", adjustments: $0.adjustments, monochrome: $0.monochrome, vignette: $0.vignette, displayName: $0.name)
+        }
+    }
+
+    static var mine: [Preset] { mine() }
 
     /// Keeps what a preset can hold: the whole-photo sliders and wheels, the vignette's strength and the Black & White style.
-    @discardableResult static func save(_ name: String, from state: EditDocumentState) -> Preset {
+    @discardableResult static func save(_ name: String, from state: EditDocumentState, in defaults: UserDefaults = .standard) -> Preset? {
+        guard var list = stored(defaults) else { return nil }
         let mono = state.monochrome.enabled && state.monochrome.shown != .custom ? state.monochrome.shown : nil
         let new = Stored(id: "mine.\(UUID().uuidString)", name: String(name.prefix(100)), adjustments: state.globalAdjustments,
                          vignette: state.vignette.enabled ? state.vignette.intensity : 0, monochrome: mono)
-        stored.append(new)
-        return named(new.id)!
+        list.append(new)
+        store(list, defaults)
+        return mine(in: defaults).first { $0.id == new.id }
     }
 
-    static func delete(_ id: String) { stored.removeAll { $0.id == id } }
+    static func delete(_ id: String, in defaults: UserDefaults = .standard) {
+        guard var list = stored(defaults) else { return }
+        list.removeAll { $0.id == id }
+        store(list, defaults)
+    }
 }

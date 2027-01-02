@@ -54,6 +54,8 @@ struct PresetsCard: View {
                 return .handled
             }
             .onExitCommand { editor.removePreset() }
+            // Leaving the grid, gaps included, shows the real photo at once.
+            .onHover { if !$0 { hover(nil, false) } }
             if isCollapsible {
                 Button(showsAll ? "Show Less" : "Show All") { showsAll.toggle() }
                     .buttonStyle(.link)

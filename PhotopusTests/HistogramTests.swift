@@ -30,6 +30,15 @@ struct HistogramTests {
         #expect(try #require(Histogram.measure(photo, darker)).clipsHighlights == false)
     }
 
+    /// A turned photo's empty corners are neither black nor white.
+    @Test func transparentIsNotClipped() {
+        let clear = CIImage(color: .clear).cropped(to: CGRect(x: 0, y: 0, width: 4, height: 4))
+        var p = [Float](repeating: 1, count: 4)
+        Renderer.shared.export.render(Kernels.clipping(clear, CIVector(x: 1, y: 0, z: 0, w: 1), CIVector(x: 0, y: 0, z: 1, w: 1)), toBitmap: &p, rowBytes: 16,
+                                      bounds: CGRect(x: 1, y: 1, width: 1, height: 1), format: .RGBAf, colorSpace: nil)
+        #expect(p == [0, 0, 0, 0])
+    }
+
     @Test @MainActor func clippingPaintsWhiteRedAndBlackBlue() throws {
         let photo = try Photo(url: Self.thirds), size = CGSize(width: 600, height: 200)
         let image = CanvasMetalView.compose(photo, .init(), viewport: .init(), canvas: size, margin: 0, headroom: 1, clipping: true)

@@ -31,3 +31,7 @@ From the UI review of 1.6, item 4. The Light, Color, Grading and Detail sliders 
 ## Tests
 
 - None: it only reads `selectedID` and `outline`, which existing tests cover.
+
+## What review changed
+
+- Checked: the row only sets `selectedID`, as the list does, and shows only on the Adjust tab.

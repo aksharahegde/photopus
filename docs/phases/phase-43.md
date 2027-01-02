@@ -47,3 +47,13 @@ From the UI review of 1.6, item 1, and deferred since 1.0 (`docs/plan.md`: "Copy
 
 - Highlights roll off (`RenderGraph.output`): the brightest value the edits can make is mapped to white and everything below it is kept. So Exposure alone never clips; only what the file already has at its brightest reaches pure white, and lowering Whites brings it back under. The indicator and overlay show exactly that: detail the file never had. The tests use a black, grey and white photo instead of brightening grey.
 - The tone curve works in stops, so a true zero stays black whatever Blacks does. Shadow clipping therefore marks pixels the file has as pure black.
+
+## What review changed
+
+- Transparent pixels, such as a turned photo's corners in the Crop tab, are neither black nor white.
+- The shadow and highlight flags use the same rule as the overlay: a second histogram of each pixel's brightest channel. A saturated colour with one channel at 0 no longer lights the shadow triangle while Show Clipping shows nothing. The overlay's white threshold is the histogram's last level (0.987 linear).
+- An SDR photo on an XDR screen is not drawn a second time for the overlay.
+- The histogram uses the quick lens blur, so it doesn't replace the canvas's cached blur layers.
+- Show Clipping no longer stays hidden after the depth view was used on the Effects tab.
+- The overlay is drawn under the mask overlay, not last: the mask is what you are working on.
+- The test for plain menu keys used J, which Show Clipping now owns; it uses G.

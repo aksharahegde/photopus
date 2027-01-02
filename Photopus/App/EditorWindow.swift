@@ -72,21 +72,33 @@ struct EditorWindow: View {
             } message: { Text($0.text) }
     }
 
+    /// Loads into a fresh editor first, so the panel and photo don't flash, and a photo that can't be opened leaves this one here.
     private func go(to new: URL) {
-        editor.wantsURL = nil
-        if Editor.isOpen(new) { return openWindow(value: new) }
-        let tab = editor.tab
-        editor = Editor()
-        if tab != .crop { editor.tab = tab }
-        url = new
+        let old = editor
+        guard !Editor.isOpen(new) else { old.wantsURL = nil; return openWindow(value: new) }
+        Task {
+            let next = Editor()
+            if old.tab != .crop { next.tab = old.tab }
+            (next.canvasSize, next.canvasBacking, next.wantsHistogram) = (old.canvasSize, old.canvasBacking, old.wantsHistogram)
+            await next.load(new)
+            old.wantsURL = nil
+            guard next.photo != nil, editor === old else {
+                if let notice = next.notice { old.notice = notice }
+                return
+            }
+            old.close()
+            editor = next
+            url = new // the window's photo; the load above already happened, so its task does nothing
+        }
     }
 
     /// The photo and everything over it.
     private var canvas: some View {
         CanvasView(editor: editor)
             .accessibilityLabel(editor.photo == nil ? "Empty canvas" : "Photo")
+            // Under the handles, so a gradient or crop handle on the line still moves.
+            .overlay { if let split = editor.drawnSplit, editor.photo != nil { SplitDivider(editor: editor, split: split) } }
             .overlay { MaskHandles(editor: editor) }
-            .overlay { if let split = editor.split, editor.photo != nil, !editor.showsOriginal, !editor.showsWholePhoto { SplitDivider(editor: editor, split: split) } }
             .overlay { if url == nil, editor.photo == nil, !editor.isLoading { WelcomeView(editor: editor, isDropTarget: isDropTarget) } }
             .overlay { if isSlow { ProgressView() } }
             .overlay { if isDropTarget { Rectangle().strokeBorder(Color.accentColor, lineWidth: 3) } }

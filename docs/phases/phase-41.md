@@ -47,3 +47,9 @@ From the UI review of 1.6, item 2, and deferred since 1.0 (`docs/plan.md`, "Copy
 - Copy in one editor, paste in another: globals, local edits (new ids), blur, black & white and vignette match; the crop doesn't; one undo step brings the old edits back.
 - Pasting out-of-range values clamps them.
 - A saved preset from a state applies back to a fresh state with those sliders; deleting removes it. Against a test `UserDefaults` suite, never the real one.
+
+## What review changed
+
+- A paste ends what Auto learns from this photo, as Revert does: a pasted look is another photo's, not a correction to Auto.
+- Saved presets that can't be read (from a newer version, say) are never overwritten, and a failed encode writes nothing.
+- The store is passed in (`in: defaults`) rather than swapped in a global, so the test can't race others.

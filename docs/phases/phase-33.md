@@ -35,3 +35,10 @@ From the UI review of 1.6 (smaller items): nothing on the canvas says the zoom l
 ## Deferred
 
 - Typing a zoom level. The menu and keys cover it.
+
+## What review changed
+
+- The canvas does write back its size (`Editor.canvasSize`, `canvasBacking`), only when they change: SwiftUI can't know the drawable size. `updateNSView` never reads them, so there is no update loop.
+- After Previous or Next Photo (Phase 42) the new editor gets the size at once, or the capsule read "Fit · 0.1%".
+- The menu's keys are in the titles ("Zoom to Fit (⌘9)"): as shortcuts they would have two owners with the View menu.
+- The padding is inside the menu's label, so the whole capsule opens it.

@@ -17,6 +17,7 @@ struct CanvasView: NSViewRepresentable {
         if view.editor !== editor {
             view.editor = editor
             editor.canvas = view
+            view.noteSize()
         }
         if view.photo !== editor.photo {
             view.window?.makeFirstResponder(view)
@@ -28,13 +29,13 @@ struct CanvasView: NSViewRepresentable {
         let selected = editor.tab == .adjust ? editor.selectedID : LensBlur.step
         if view.selected != selected { view.endFade() }
         view.selected = selected
-        view.showsDepth = editor.showsDepth && editor.tab == .effects && editor.state.lensBlur.enabled && editor.state.lensBlur.mode == .auto && !editor.showsOriginal
+        view.showsDepth = editor.showsDepthMap
         view.isPainting = editor.painting != nil
         view.showsMask = (editor.showsMask || editor.isAdjustingMask) && !editor.showsOriginal
-        view.showsClipping = (editor.showsClipping || editor.isShowingClipping) && !editor.showsDepth
+        view.showsClipping = editor.showsClipping || editor.isShowingClipping
         view.isWhole = editor.showsWholePhoto
         _ = (editor.viewport, editor.subject, editor.areas, editor.parts, editor.depth, editor.cropProgress, editor.state.crop) // drawing depends on these too
-        view.split = editor.showsOriginal || editor.showsWholePhoto ? nil : editor.split
+        view.split = editor.drawnSplit
         view.original = editor.originalState
         view.previewsSDR = editor.previewsSDR
         view.showsHDROverlay = editor.showsHDROverlay && editor.isHDR
@@ -179,7 +180,7 @@ final class CanvasMetalView: MTKView, MTKViewDelegate {
     }
 
     /// For the zoom indicator. Only when it changes, as the editor is observed.
-    private func noteSize(_ size: CGSize? = nil) {
+    func noteSize(_ size: CGSize? = nil) {
         guard let editor else { return }
         let size = size ?? drawableSize
         if editor.canvasSize != size { editor.canvasSize = size }
@@ -281,7 +282,8 @@ final class CanvasMetalView: MTKView, MTKViewDelegate {
         }
         // Show Clipping: judged on the SDR picture, as a file would hold it.
         if clipping {
-            let sdr = headroom == 1 ? image : place(Renderer.shared.finished(photo, state, size: size, headroom: 1, cacheBefore: cacheBefore, isDragging: isDragging))
+            // An SDR photo's picture is the same at any headroom.
+            let sdr = headroom == 1 || state.dynamicRange != .hdr ? image : place(Renderer.shared.finished(photo, state, size: size, headroom: 1, cacheBefore: cacheBefore, isDragging: isDragging))
             image = Kernels.clipping(sdr, clippedHigh, clippedLow).composited(over: image)
         }
         // At the size being drawn, because a full-size mask is slow to make.

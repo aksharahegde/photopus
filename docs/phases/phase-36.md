@@ -38,3 +38,10 @@ From the UI review of 1.6, item 8. Today the save panel closes and nothing else 
 ## Deferred
 
 - Export Again (above).
+
+## What review changed
+
+- Share counts as an export: it waits its turn, quitting waits for it, and it frees the full-size images afterwards, as `export(to:)` does.
+- `SharedPhoto` holds the editor and reads the edits when a destination is picked, so the toolbar and File menu aren't rebuilt on every slider step.
+- Shared files from more than a day ago are removed before the next share.
+- File ▸ Share is dimmed whenever the toolbar's is.

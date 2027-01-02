@@ -28,3 +28,7 @@ From the UI review of 1.6, item 5. Local edits are what Photopus is for, but the
 ## Tests
 
 - None: buttons call `addEdit`, which `EditingTests` covers.
+
+## What review changed
+
+- Checked: "(None Found)" shows in both the + menu and Image ▸ Add Edit; the suggestions go once any local edit exists.

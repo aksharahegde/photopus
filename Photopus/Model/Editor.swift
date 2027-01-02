@@ -29,7 +29,11 @@ final class Editor {
             let new = Outline(state, untouched: untouched)
             if new != outline { outline = new; findAreas() }
             findDepth() // free unless depth is still unknown
-            if state != oldValue { measureHistogram() }
+            if state != oldValue {
+                measureHistogram()
+                // A preview shows a look from the old edits; the pointer has to move again to see one.
+                previewedPreset = nil
+            }
             // A different crop, such as after undo, has a different Fit.
             if tab != .crop, state.crop != oldValue.crop { viewport = Viewport() }
             // One set of points at a time: the ones that belong to what was changed last.
@@ -176,6 +180,14 @@ final class Editor {
         if showsWholePhoto { (shown.crop, shown.vignette) = (Crop(), Vignette()) }
         return shown
     }
+
+    /// The canvas shows the depth map instead of the photo.
+    var showsDepthMap: Bool {
+        showsDepth && tab == .effects && state.lensBlur.enabled && state.lensBlur.mode == .auto && !showsOriginal
+    }
+
+    /// Before & After is drawn: not over the original, the depth map or the Crop tab's whole photo.
+    var drawnSplit: Double? { showsOriginal || showsDepthMap || showsWholePhoto ? nil : split }
 
     /// The photo without edits. The crop stays, so the picture does not jump.
     var originalState: EditDocumentState {
@@ -382,8 +394,9 @@ final class Editor {
     /// Keeps how far you are from the latest Auto that can still be undone. Undoing it, or going back to the original, takes back what was learned.
     private func learn() {
         guard let photoID = state.source?.fingerprint else { return }
+        // A pasted look is another photo's, not a correction to Auto.
         guard let i = undoSteps.lastIndex(where: { $0.learningFrom != nil }), let base = undoSteps[i].learningFrom,
-              !undoSteps[i...].contains(where: { $0.name == Self.revertName }) else { return taste.forget(photo: photoID) }
+              !undoSteps[i...].contains(where: { $0.name == Self.revertName || $0.name == Self.pasteName }) else { return taste.forget(photo: photoID) }
         // After Forget What Auto Learned, an Auto from before it doesn't count.
         guard base.generation == taste.generation else { return }
         // A preset is a look, not taste: what its steps changed is left out.
@@ -427,12 +440,21 @@ final class Editor {
     // MARK: Export
 
     /// Every export still being written, in all windows. Quitting waits for them.
-    private(set) static var exports: [UUID: Task<Void, any Error>] = [:]
+    static var exports: [UUID: Task<Void, any Error>] = [:]
     /// Originals of open photos, which an export must not replace.
     private static let open = NSHashTable<Editor>.weakObjects()
 
     /// Whether another window already has this photo.
     static func isOpen(_ url: URL) -> Bool { open.allObjects.contains { $0.url == url.standardizedFileURL } }
+
+    /// Its window moved on to another photo. Tasks still holding it must not make it count as open, or keep measuring.
+    func close() {
+        Self.open.remove(self)
+        wantsHistogram = false
+        histogramTask?.cancel()
+        noteTask?.cancel()
+        exportedTask?.cancel()
+    }
 
     /// Exports the edits as they are now. Later changes do not get in.
     func export(to target: URL, _ settings: ExportSettings = ExportSettings()) async {
@@ -475,7 +497,7 @@ final class Editor {
     /// What Share sends: the edits as they are now.
     var shared: SharedPhoto? {
         guard let photo, let url else { return nil }
-        return SharedPhoto(photo: photo, state: state, name: url.deletingPathExtension().lastPathComponent + " Edited")
+        return SharedPhoto(editor: self, photo: photo, name: url.deletingPathExtension().lastPathComponent + " Edited")
     }
 
     /// Without this, exporting right after opening would miss the subject, or the sky.

@@ -167,7 +167,19 @@ static float4 fit(float4 s, float target, float peak) {
     return (max(s.r, max(s.g, s.b)) > 1.0 && stripe) ? color : float4(0);
 }
 
+// The histogram's first and last of 256 levels once encoded with the sRGB curve, in linear light.
+constant float kClippedHigh = 0.9870; // 255/256 encoded
+constant float kClippedLow = 0.0003;  // 1/256 encoded
 /// Show Clipping (Phase 43): pure white in any channel in `high`, pure black in all in `low`, nothing elsewhere. Premultiplied colours.
+/// The thresholds are the histogram's end levels in linear light. Transparent pixels, such as a turned photo's corners, are neither.
 [[stitchable]] float4 clipping(coreimage::sample_t s, float4 high, float4 low) {
-    return max(s.r, max(s.g, s.b)) >= 0.999 ? high : max(s.r, max(s.g, s.b)) <= 0.0003 ? low : float4(0);
+    if (s.a < 0.5) return float4(0);
+    float m = max(s.r, max(s.g, s.b)) / s.a;
+    return m >= kClippedHigh ? high : m <= kClippedLow ? low : float4(0);
+}
+
+/// The brightest channel in all three, for the histogram's clipping, so it uses the overlay's rule.
+[[stitchable]] float4 brightestChannel(coreimage::sample_t s) {
+    float m = max(s.r, max(s.g, s.b));
+    return float4(m, m, m, s.a);
 }

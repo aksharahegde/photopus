@@ -28,3 +28,7 @@ From the UI review of 1.6, item 7. Today the crop inspector has Auto and Reset C
 ## Tests
 
 - Existing crop tests cover `finishCrop` and `cancelCrop`. The bar only calls them.
+
+## What review changed
+
+- The Crop tab fits the photo above a 56 pt strip (`Editor.cropBarRoom`), so the bar never covers the bottom handles or the turning margin.

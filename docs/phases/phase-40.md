@@ -39,3 +39,10 @@ From the UI review of 1.6, item 6. The Show Original button uses the split-view 
 
 - `CanvasTests`: compose a photo with Exposure +2 and its original, split at the middle; a pixel left of the middle equals the original's, right of it the edited one's.
 - `EditorTests`-style: `originalState` keeps the crop; choosing the Crop tab clears `split`.
+
+## What review changed
+
+- One condition, `Editor.drawnSplit`, decides where the split shows, for the canvas and the divider alike: not over the original, the depth map or the Crop tab. The divider used to show over the depth map.
+- The divider sits under the handles, so a gradient or focus handle on the line still moves. Its labels stay on screen near the edges.
+- RAW: the preview cache keeps three versions and moves one to the front when used, so the original isn't decoded again on every other frame of an Exposure or white balance drag.
+- **Known limit:** zoomed in on a RAW file whose Exposure or white balance changed, the Before side is the preview enlarged, a little softer than the After side.
