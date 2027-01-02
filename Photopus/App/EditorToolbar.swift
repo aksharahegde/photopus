@@ -43,6 +43,15 @@ struct EditorToolbar: CustomizableToolbarContent {
                 .help("Export (⇧⌘E)")
                 .disabled(editor.photo == nil || editor.isExporting)
         }.hidden(editor.photo == nil)
+        ToolbarItem(id: "share", placement: .primaryAction) {
+            if let shared = editor.shared {
+                ShareLink(item: shared, preview: SharePreview(shared.name + ".jpg")) {
+                    Label("Share", systemImage: "square.and.arrow.up.on.square")
+                }
+                .help("Share a JPEG of the edited photo, without its location")
+                .disabled(!editor.canEdit)
+            }
+        }.hidden(editor.photo == nil)
         ToolbarSpacer(.fixed, placement: .primaryAction)
         ToolbarItem(id: "inspector", placement: .primaryAction) {
             Button("Inspector", systemImage: "sidebar.trailing") { showsInspector.toggle() }

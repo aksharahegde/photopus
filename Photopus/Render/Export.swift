@@ -1,4 +1,5 @@
 import CoreImage
+import CoreTransferable
 import ImageIO
 import UniformTypeIdentifiers
 
@@ -148,5 +149,33 @@ extension Renderer {
         }
         try Task.checkCancellation()
         _ = try FileManager.default.replaceItemAt(url, withItemAt: temporary)
+    }
+}
+
+/// What Share sends: a JPEG of the edits, written only once a destination is picked. Location is left out, as `ExportSettings()` does.
+/// See docs/phases/phase-36.md.
+struct SharedPhoto: Transferable, Sendable {
+    let photo: Photo
+    let state: EditDocumentState
+    let name: String
+
+    static var transferRepresentation: some TransferRepresentation {
+        FileRepresentation(exportedContentType: .jpeg) { SentTransferredFile(try await $0.file()) }
+            .suggestedFileName { $0.name + ".jpg" }
+    }
+
+    /// In a new folder in the temporary directory, so two shares never share a name.
+    func file() async throws -> URL {
+        let folder = FileManager.default.temporaryDirectory.appending(path: "Shared \(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let url = folder.appending(path: name + ".jpg"), earlier = await Array(Editor.exports.values)
+        let (photo, state) = (photo, state)
+        try await Task.detached(priority: .userInitiated) {
+            // One at a time, because each needs a lot of memory.
+            for export in earlier { _ = await export.result }
+            await Editor.findWhatIsNeeded(state, in: photo)
+            try Renderer.shared.write(photo, state, ExportSettings(), to: url)
+        }.value
+        return url
     }
 }

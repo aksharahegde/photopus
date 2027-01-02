@@ -123,6 +123,11 @@ private struct ExportCommand: View {
         Button("Export…") { editor?.showsExport = true }
             .keyboardShortcut("e", modifiers: [.command, .shift])
             .disabled(editor?.photo == nil || editor?.isExporting == true)
+        if let shared = editor?.shared {
+            ShareLink(item: shared, preview: SharePreview(shared.name + ".jpg"))
+        } else {
+            Button("Share") {}.disabled(true)
+        }
     }
 }
 

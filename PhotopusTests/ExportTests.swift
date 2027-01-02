@@ -83,7 +83,7 @@ struct ExportFileTests {
     // MARK: What a file says about the photo
 
     /// A photo with everything personal a camera or another app could have written.
-    private static let personal: URL = {
+    static let personal: URL = {
         let url = Fixtures.folder.appending(path: "personal.jpg"), xmp = CGImageMetadataCreateMutable()
         let to = CGImageDestinationCreateWithURL(url as CFURL, UTType.jpeg.identifier as CFString, 1, nil)!
         let image = Fixtures.scene(width: 300, height: 200), picture = Renderer.shared.export.createCGImage(image, from: image.extent, format: .RGBA8, colorSpace: Renderer.displayP3)!
@@ -244,6 +244,23 @@ struct ExportEditorTests {
         editor.change("Exposure") { $0.globalAdjustments.exposure = 2 }
         await running.value
         #expect(try Data(contentsOf: a) == Data(contentsOf: b))
+    }
+
+    /// Phase 36: a finished export offers Show in Finder.
+    @Test func aFinishedExportSaysWhere() async throws {
+        let place = try Place(), editor = await place.open(), url = place.folder.appending(path: "done.jpg")
+        await editor.export(to: url)
+        #expect(editor.exported == url)
+    }
+
+    /// Phase 36: Share writes a JPEG of the edits, never with the location.
+    @Test func sharingLeavesOutTheLocation() async throws {
+        let place = try Place(ExportFileTests.personal), editor = await place.open()
+        editor.change("Exposure") { $0.globalAdjustments.exposure = 1 }
+        let shared = try #require(editor.shared), url = try await shared.file()
+        #expect(url.lastPathComponent == "photo Edited.jpg")
+        let p = try #require(CGImageSourceCreateWithURL(url as CFURL, nil).flatMap { CGImageSourceCopyPropertiesAtIndex($0, 0, nil) as? [CFString: Any] })
+        #expect(p[kCGImagePropertyGPSDictionary] == nil && p[kCGImagePropertyPixelWidth] as? Int == 200)
     }
 
     @Test func aFailedExportKeepsTheSheet() async throws {

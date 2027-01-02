@@ -170,6 +170,7 @@ Numbers always use `.monospacedDigit()`, so they do not shift while dragging.
 | Trailing, group 2 | Show Original | `square.split.2x1` | Hold to view, or click to toggle |
 | Trailing, group 2 | View Options | `eye` | Menu, below |
 | Trailing, group 3 | Export… | `square.and.arrow.up` | Opens the export sheet |
+| Trailing, group 3 | Share (Phase 36) | `square.and.arrow.up.on.square` | The system share menu, with a JPEG of the edits: full size, quality 90, Display P3, no location |
 | Trailing, group 4 | Inspector | `sidebar.trailing` | Shows or hides the inspector |
 
 **View Options menu** (a checkmark shows what is on)
@@ -492,7 +493,7 @@ A standard sheet on the window, about 420 pt wide, with a grouped form.
 - Exports longer than one second show a moving bar without a percentage, with Cancel in the same sheet.
 - A failed export shows its message on the sheet, which stays open for another try.
 - Large is 4,096 px on the longest edge and Medium 2,048. Photos are never enlarged.
-- Success closes the sheet with no message. Remember the last settings.
+- Success closes the sheet and shows "Exported “IMG_2041 Edited.jpg”" with **Show in Finder** in a glass capsule at the bottom centre of the canvas for 6 seconds (Phase 36). Remember the last settings.
 
 ### 11.2 Welcome screen
 
@@ -550,6 +551,7 @@ Single-letter keys follow Photos where it has one. They are ignored while typing
 | File | Open… | `⌘O` | |
 | | Open Recent | | |
 | | Export… | `⇧⌘E` | |
+| | Share ▸ (Phase 36) | | |
 | | Close | `⌘W` | |
 | Edit | Undo / Redo | `⌘Z` / `⇧⌘Z` | same |
 | | Duplicate Edit | `⌘D` | |

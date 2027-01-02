@@ -106,6 +106,9 @@ final class Editor {
     var describeFocus = 0
     var isDescribing = false
     var note: String?
+    /// The file the latest export wrote, while its Show in Finder capsule shows. See docs/phases/phase-36.md.
+    var exported: URL?
+    @ObservationIgnored var exportedTask: Task<Void, Never>?
     @ObservationIgnored var noteTask: Task<Void, Never>?
 
     enum Search { case finding, missing, found }
@@ -403,13 +406,31 @@ final class Editor {
         guard exportTask == task else { return } // cancelled
         (exportTask, isExporting) = (nil, false)
         switch result {
-        case .success: showsExport = false
+        case .success:
+            showsExport = false
+            showExported(target)
         case .failure(let error): notice = Notice(title: "Unable to export the photo.", text: ExportError.text(error, target: target))
         }
     }
 
+    private func showExported(_ url: URL) {
+        exportedTask?.cancel()
+        exported = url
+        AccessibilityNotification.Announcement("Exported \(url.lastPathComponent)").post()
+        exportedTask = Task {
+            try? await Task.sleep(for: .seconds(6))
+            if !Task.isCancelled { exported = nil }
+        }
+    }
+
+    /// What Share sends: the edits as they are now.
+    var shared: SharedPhoto? {
+        guard let photo, let url else { return nil }
+        return SharedPhoto(photo: photo, state: state, name: url.deletingPathExtension().lastPathComponent + " Edited")
+    }
+
     /// Without this, exporting right after opening would miss the subject, or the sky.
-    private nonisolated static func findWhatIsNeeded(_ state: EditDocumentState, in photo: Photo) async {
+    nonisolated static func findWhatIsNeeded(_ state: EditDocumentState, in photo: Photo) async {
         let isAuto = state.lensBlur.isActive && state.lensBlur.mode == .auto
         if isAuto || state.addsHaze { _ = await photo.depth.find(in: photo) }
         if isAuto || state.localEdits.contains(where: \.mask.needsSubject) { _ = await photo.subject.find(in: photo) }
