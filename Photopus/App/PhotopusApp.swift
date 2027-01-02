@@ -18,11 +18,13 @@ struct PhotopusApp: App {
             CommandGroup(before: .toolbar) { ViewCommands() }
             CommandMenu("Image") { ImageCommands() }
             // There is no help book, and the standard item would only say so.
-            CommandGroup(replacing: .help) {}
+            CommandGroup(replacing: .help) { HelpCommands() }
             ToolbarCommands()
             InspectorCommands()
         }
         Settings { SettingsView() }
+        Window("Keyboard Shortcuts", id: ShortcutsView.windowID) { ShortcutsView() }
+            .windowResizability(.contentSize)
     }
 }
 
@@ -40,6 +42,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationWillTerminate(_ notification: Notification) { Sidecar.waitForSaves() }
+}
+
+private struct HelpCommands: View {
+    @Environment(\.openWindow) private var openWindow
+
+    var body: some View {
+        Button("Keyboard Shortcuts") { openWindow(id: ShortcutsView.windowID) }.keyboardShortcut("/")
+    }
 }
 
 private struct FileCommands: View {

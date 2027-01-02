@@ -574,6 +574,7 @@ Single-letter keys follow Photos where it has one. They are ignored while typing
 | | Fit or 100% | `Z` | same |
 | | Show Inspector | set by `InspectorCommands` | |
 | Canvas | Brush size | `[` and `]` | |
+| Help | Keyboard Shortcuts (Phase 35) | `⌘/` | |
 
 - Undo names the action: "Undo Exposure", "Undo Brush Stroke". [Apple]
 - Commands that need more input end with an ellipsis. [Apple]

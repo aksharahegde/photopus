@@ -12,6 +12,7 @@ struct EditorToolbar: CustomizableToolbarContent {
                 Text("Crop").tag(Editor.Tab.crop)
             }
             .pickerStyle(.segmented)
+            .help("Adjust (A), Effects (E) or Crop (C)")
             .disabled(editor.photo == nil)
         }.hidden(editor.photo == nil)
         ToolbarItem(id: "auto", placement: .primaryAction) {
@@ -39,7 +40,7 @@ struct EditorToolbar: CustomizableToolbarContent {
         ToolbarSpacer(.fixed, placement: .primaryAction)
         ToolbarItem(id: "export", placement: .primaryAction) {
             Button("Export…", systemImage: "square.and.arrow.up") { editor.showsExport = true }
-                .help("Export")
+                .help("Export (⇧⌘E)")
                 .disabled(editor.photo == nil || editor.isExporting)
         }.hidden(editor.photo == nil)
         ToolbarSpacer(.fixed, placement: .primaryAction)
