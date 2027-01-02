@@ -2,7 +2,7 @@
 
 What people using Photopus will notice. Before 1.0, anything may still change, but edits you have saved should keep opening.
 
-## Unreleased
+## 1.7.1 (2 January 2027)
 
 - Opening a second photo while another is open no longer crashes Photopus.
 - Closing a window, or going to the next photo, while Auto is still looking no longer edits the photo you left.
