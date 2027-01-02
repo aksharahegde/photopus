@@ -127,6 +127,21 @@ struct PresetEditorTests {
         #expect(editor.appliedPreset == vivid)
     }
 
+    /// Phase 39: pointing at a tile shows the look on the canvas and changes nothing else.
+    @Test func previewingChangesNothing() async throws {
+        let editor = await editor()
+        let before = editor.state, vivid = try #require(Preset.named("Vivid")), film = try #require(Preset.named("Warm Film"))
+        editor.previewedPreset = vivid.id
+        #expect(editor.visibleState.globalAdjustments == vivid.apply(to: before).globalAdjustments)
+        #expect(editor.state == before && editor.undoSteps.isEmpty)
+        editor.choosePreset(film)
+        editor.previewedPreset = ""
+        #expect(editor.visibleState.globalAdjustments == before.globalAdjustments, "Original shows the photo under the applied preset")
+        editor.tab = .adjust
+        editor.tab = .effects
+        #expect(editor.previewedPreset == nil)
+    }
+
     /// Steps that change nothing still count, or the preset could neither be removed at 0% nor show as chosen.
     @Test func presetsThatChangeNothingStillCount() async throws {
         let editor = await editor()

@@ -351,7 +351,7 @@ Each effect is a card with a small switch in its first row. Its controls appear 
 | Amount | Slider, 0–100%, only while a preset other than Mono is applied. Like Auto Amount. |
 | Reset | `arrow.uturn.backward` in the first row while a preset is applied |
 
-Arrow keys move through the grid and apply, `Esc` removes. Image ▸ Presets lists them too.
+Arrow keys move through the grid and apply, `Esc` removes. Image ▸ Presets lists them too. Resting the pointer on a tile for 0.15 s shows that look on the canvas without applying it (Phase 39).
 
 **Lens Blur**
 
@@ -465,6 +465,7 @@ One glass capsule at the top centre of the canvas, 12 pt below the toolbar. It i
 | Text | When |
 |---|---|
 | Original | While showing the original |
+| Previewing Vivid | While the pointer rests on a preset tile (Phase 39) |
 | SDR Preview | While previewing an HDR photo in SDR |
 | Click to change focus | Lens Blur Auto turned on. Fades after 3 seconds. |
 | Nothing to change | Auto or Auto Crop found nothing to do. Fades after 3 seconds. |

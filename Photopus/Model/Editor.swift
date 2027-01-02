@@ -61,6 +61,8 @@ final class Editor {
     var previewsSDR = false
     var screenShowsHDR = false
     var showsMask = false
+    /// The preset tile under the pointer, "" for Original. The canvas shows it until the pointer leaves. See docs/phases/phase-39.md.
+    var previewedPreset: String?
     var viewport = Viewport()
     /// The canvas in pixels, and its pixels per point. Set by the canvas, for the zoom indicator.
     var canvasSize = CGSize.zero
@@ -77,6 +79,7 @@ final class Editor {
     var tab = Tab.adjust {
         didSet {
             findDepth()
+            previewedPreset = nil
             tabChanged(from: oldValue)
         }
     }
@@ -150,6 +153,10 @@ final class Editor {
             (shown.dynamicRange, shown.crop) = (state.dynamicRange, state.crop)
         } else if let painting {
             shown[edit: painting.edit].mask.add(painting.stroke)
+        } else if let id = previewedPreset, beforeChange == nil {
+            let base = presetBase
+            shown = Preset.named(id)?.apply(to: base) ?? base
+            shown.crop = state.crop
         }
         // The Crop tab shows the whole photo. The canvas turns it, and a vignette belongs to the finished frame.
         if showsWholePhoto { (shown.crop, shown.vignette) = (Crop(), Vignette()) }

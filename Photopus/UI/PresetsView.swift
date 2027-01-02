@@ -9,6 +9,8 @@ struct PresetsCard: View {
     @State private var pictures: [String: CGImage] = [:]
     /// What `pictures` show, so a drag that ends with nothing changed underneath draws nothing.
     @State private var drawn: PictureKey?
+    @State private var hovering: Task<Void, Never>?
+    @State private var hovered: String?
     @Environment(\.colorSchemeContrast) private var contrast
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
 
@@ -53,6 +55,7 @@ struct PresetsCard: View {
             }
         }
         .task(id: pictureKey) { await drawPictures() }
+        .onDisappear { hover(nil, false) }
         if let amount = editor.presetAmount {
             AmountSlider(amount: amount, name: "Preset Amount", help: "How much of the preset applies",
                          current: { editor.presetAmount }, set: editor.setPresetAmount)
@@ -93,10 +96,23 @@ struct PresetsCard: View {
             .contentShape(.rect)
         }
         .buttonStyle(.plain)
+        .onHover { hover(id, $0) }
         .focusable(false) // the grid is one focus stop
         .help(preset?.help ?? "The photo without a preset")
         .accessibilityLabel(preset == nil ? "Original" : "\(name), preset")
         .accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
+
+    /// Shows the look on the canvas after a short rest, so sweeping across the grid doesn't flash every one,
+    /// and moving from one tile to the next doesn't flash the real photo in between.
+    private func hover(_ id: String?, _ isInside: Bool) {
+        if isInside { hovered = id } else if id == nil || hovered == id { hovered = nil }
+        hovering?.cancel()
+        guard id != nil else { editor.previewedPreset = nil; return }
+        hovering = Task {
+            try? await Task.sleep(for: .seconds(0.15))
+            if !Task.isCancelled { editor.previewedPreset = hovered }
+        }
     }
 
     /// Arrow keys move the selection through the visible tiles and apply it, like the filters in Photos.
