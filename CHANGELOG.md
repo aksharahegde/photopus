@@ -2,7 +2,7 @@
 
 What people using Photopus will notice. Before 1.0, anything may still change, but edits you have saved should keep opening.
 
-## Unreleased
+## 1.7.2 (2 January 2027)
 
 - Exporting a photo with many edits needs much less memory: about 3 GB at its highest instead of 5, for a 12-megapixel photo with five local edits.
 
