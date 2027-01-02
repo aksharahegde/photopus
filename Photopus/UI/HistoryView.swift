@@ -53,6 +53,12 @@ struct HistoryView: View {
                 editor.go(toStep: pointed)
                 return .handled
             }
+            // The Mac's Delete key sends the second one.
+            .onKeyPress(keys: [.delete, KeyEquivalent("\u{7F}")]) { _ in
+                guard let row = rows.first(where: { $0.end == pointed }) else { return .ignored }
+                editor.remove(row)
+                return .handled
+            }
             .onChange(of: [editor.undoSteps.count, editor.redoSteps.count], initial: true) { rows = editor.historyRows }
             .task { proxy.scrollTo(position); isFocused = true }
         }
@@ -63,7 +69,39 @@ struct HistoryView: View {
 
     private func row(_ row: Editor.HistoryRow) -> some View {
         let isCurrent = row.end == position, isUndone = row.end > position
-        return Button { editor.go(toStep: row.end) } label: {
+        return HStack(spacing: 0) {
+            Button { editor.go(toStep: row.end) } label: { label(row, isCurrent: isCurrent, isUndone: isUndone) }
+                .buttonStyle(.plain)
+                .focusable(false) // the list is one focus stop
+                .accessibilityLabel([row.title, row.detail].compactMap(\.self).joined(separator: ", "))
+                .accessibilityValue(isUndone ? "Undone" : "")
+                .accessibilityAddTraits(isCurrent ? .isSelected : [])
+                .accessibilityActions { if row.canRemove { Button("Remove This Change") { editor.remove(row) } } }
+            if pointed == row.end, row.end > 0, !isUndone {
+                Button("Remove This Change", systemImage: "minus.circle") { editor.remove(row) }
+                    .labelStyle(.iconOnly)
+                    .buttonStyle(.plain)
+                    .focusable(false)
+                    .frame(width: 28)
+                    .frame(maxHeight: .infinity)
+                    .contentShape(.rect)
+                    .opacity(row.canRemove ? 1 : 0.35)
+                    .disabled(!row.canRemove)
+                    .onHover { if $0 { point(at: row.end, removing: row) } else if pointed == row.end { point(at: row.end) } }
+                    .help(row.canRemove ? "Remove this change and keep the later ones" : "Nothing of it is left to remove")
+                    .accessibilityHidden(true) // the row has it as an action
+            }
+        }
+        .fixedSize(horizontal: false, vertical: true)
+        .foregroundStyle(isCurrent ? AnyShapeStyle(.white) : AnyShapeStyle(.primary))
+        .background(isCurrent ? AnyShapeStyle(Color.accentColor) : pointed == row.end ? AnyShapeStyle(.quaternary) : AnyShapeStyle(.clear), in: .rect(cornerRadius: 6))
+        .contentShape(.rect)
+        .onHover { if $0 { point(at: row.end) } }
+        .contextMenu { if row.end > 0, !isUndone { Button("Remove This Change") { editor.remove(row) }.disabled(!row.canRemove) } }
+    }
+
+    private func label(_ row: Editor.HistoryRow, isCurrent: Bool, isUndone: Bool) -> some View {
+
             VStack(alignment: .leading, spacing: 1) {
                 Text(row.title).font(.callout)
                 if let detail = row.detail {
@@ -75,26 +113,17 @@ struct HistoryView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, 8)
             .padding(.vertical, 5)
-            .foregroundStyle(isCurrent ? AnyShapeStyle(.white) : AnyShapeStyle(.primary))
-            .background(isCurrent ? AnyShapeStyle(Color.accentColor) : pointed == row.end ? AnyShapeStyle(.quaternary) : AnyShapeStyle(.clear), in: .rect(cornerRadius: 6))
             .contentShape(.rect)
-        }
-        .buttonStyle(.plain)
-        .focusable(false) // the list is one focus stop
-        .onHover { if $0 { point(at: row.end) } }
-        .accessibilityLabel([row.title, row.detail].compactMap(\.self).joined(separator: ", "))
-        .accessibilityValue(isUndone ? "Undone" : "")
-        .accessibilityAddTraits(isCurrent ? .isSelected : [])
     }
 
     /// Shows the moment after a short rest, so sweeping over the list doesn't flash every one.
-    private func point(at step: Int?) {
+    private func point(at step: Int?, removing row: Editor.HistoryRow? = nil) {
         pointed = step
         resting?.cancel()
         guard let step else { return editor.previewedStep = nil }
         resting = Task {
             try? await Task.sleep(for: .seconds(0.15))
-            if !Task.isCancelled { editor.previewedStep = step }
+            if !Task.isCancelled { (editor.previewedStep, editor.previewedRemoval) = (step, row?.canRemove == true ? row : nil) }
         }
     }
 

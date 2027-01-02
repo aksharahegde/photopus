@@ -150,7 +150,7 @@ struct RandomUseTests {
 
         for step in 0..<1500 {
             let map = try #require(editor.map(view: canvas, backing: 1)), id = editor.state.localEdits.randomElement(using: &dice)?.id
-            switch Int.random(in: 0..<34, using: &dice) {
+            switch Int.random(in: 0..<35, using: &dice) {
             case 0...5:
                 let slider = Self.sliders.randomElement(using: &dice)!, target = editor.selectedID
                 for _ in 0..<3 { let v = random(-100...100); editor.update { $0[adjustments: target][keyPath: slider] = slider == \.shadowGrade.saturation || slider == \.midtoneGrade.hue ? abs(v) / 100 : slider == \.sharpening ? abs(v) : v } }
@@ -177,6 +177,7 @@ struct RandomUseTests {
             case 24: editor.chooseAspect([nil, "original", "1:1", "4:5", "16:9", "9:16"].randomElement(using: &dice)!)
             case 25: editor.dragCrop(handles.randomElement(using: &dice)!, from: editor.state.crop, by: CGSize(width: random(-3000...3000), height: random(-3000...3000)), keepsShape: Bool.random(using: &dice)); editor.commit("Crop")
             case 26: Bool.random(using: &dice) ? editor.cancelCrop() : editor.finishCrop()
+            case 34: if let row = editor.historyRows.randomElement(using: &dice) { editor.remove(row) }
             case 27: editor.turnBlur(on: Bool.random(using: &dice))
             case 28: editor.setBlurMode([.auto, .radial, .linear].randomElement(using: &dice)!)
             case 29: editor.setFocus(point())

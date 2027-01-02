@@ -21,11 +21,18 @@ extension Editor {
 extension Editor {
     /// One line of the list: a change, or several of the same in a row.
     struct HistoryRow: Identifiable, Equatable {
-        var title: String
+        /// The change's own name, without how often.
+        var name: String
+        var count = 1
         var detail: String?
+        /// The steps done before this row's first.
+        var start = 0
         /// How many steps are done once this one is. 0 is how the photo was when opened.
         var end: Int
+        /// Whether anything it did is still there to take out.
+        var canRemove = false
         var id: Int { end }
+        var title: String { count > 1 ? "\(name) ×\(count)" : name }
     }
 
     /// Where the list hangs: from its button, or from the canvas if the button isn't in the toolbar.
@@ -74,18 +81,23 @@ extension Editor {
                 groups.append(i..<(i + 1))
             }
         }
-        return groups.reversed().map { Self.row(steps[$0], end: $0.upperBound) } + [HistoryRow(title: "When Opened", end: 0)]
+        return groups.reversed().map { group in
+            var row = Self.row(steps[group], end: group.upperBound)
+            row.start = group.lowerBound
+            row.canRemove = stateWithout(row).map { $0 != state } ?? false
+            return row
+        } + [HistoryRow(name: "When Opened", end: 0)]
     }
 
     private static func row(_ steps: ArraySlice<Step>, end: Int) -> HistoryRow {
         let first = steps.first!, last = steps.last!
         // An Amount belongs to the Auto or preset before it.
         let named = steps.last { $0.amount == nil } ?? last
-        if let amount = last.amount, named.amount == nil { return HistoryRow(title: named.name, detail: "Amount \(Int((amount * 100).rounded()))%", end: end) }
+        if let amount = last.amount, named.amount == nil { return HistoryRow(name: named.name, detail: "Amount \(Int((amount * 100).rounded()))%", end: end) }
         let isSame = steps.allSatisfy { $0.name == last.name }
         let whole = Step(name: named.name, before: first.before, after: last.after)
         let (place, numbers) = whole.told(whole.before, whole.after)
-        return HistoryRow(title: named.name + (isSame && steps.count > 1 ? " ×\(steps.count)" : ""),
+        return HistoryRow(name: named.name, count: isSame ? steps.count : 1,
                           detail: place == nil && numbers == nil ? nil : [place, numbers].compactMap(\.self).joined(separator: ", "), end: end)
     }
 
@@ -93,6 +105,24 @@ extension Editor {
     func go(toStep end: Int) {
         guard canEdit, beforeChange == nil, painting == nil, end != undoSteps.count, let new = state(afterStep: end) else { return }
         move(toStep: end, new)
+    }
+
+    /// The edits as they are now, without that row's changes. Nil for a row that isn't done.
+    func stateWithout(_ row: HistoryRow) -> EditDocumentState? {
+        guard row.end > row.start, row.end <= undoSteps.count, let before = state(afterStep: row.start), let after = state(afterStep: row.end) else { return nil }
+        return state.removing(from: before, to: after)
+    }
+
+    /// Takes one change out and keeps the later ones, as a new step.
+    func remove(_ row: HistoryRow) {
+        guard canEdit, beforeChange == nil, painting == nil, let new = stateWithout(row), new != state else { return }
+        let steps = undoSteps[row.start..<row.end]
+        let removed: Step.Removed? = steps.contains { $0.learningFrom != nil || $0.removed == .auto } ? .auto : steps.contains { $0.preset != nil || $0.removed == .preset } ? .preset : nil
+        // Taking out a Remove brings the change back.
+        let isBack = row.name.hasPrefix("Remove "), name = isBack ? String(row.name.dropFirst(7)) : row.name
+        update { $0 = new }
+        commit((isBack ? "Restore " : "Remove ") + name, removed: removed)
+        showNote((isBack ? "Restored " : "Removed ") + name, for: 2)
     }
 }
 

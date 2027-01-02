@@ -2,7 +2,7 @@
 
 **Goal:** Going back is easy to find, shows you the result before you choose it, and doesn't cost you the good changes you made since.
 
-Planned on 2 January 2027. Steps 1 and 2 are built; step 3 is not.
+Planned on 2 January 2027. All three steps are built.
 
 ## Why
 
@@ -32,8 +32,9 @@ Undo and redo already work: every change is a named snapshot in `Editor.undoStep
 
 - Example: Auto, then Temperature, then a vignette. Remove Temperature, and Auto and the vignette stay.
 - The rule is one sentence: **what you changed again later stays.** If Auto set Exposure and you then moved Exposure, removing Auto leaves your Exposure.
-- If everything it did has been changed since, ⊖ is dimmed, and its tooltip says "Changed again since".
-- Removing is itself a change at the top of the list, so ⌘Z brings it back.
+- If everything it did has been changed since, ⊖ is dimmed, and its tooltip says "Nothing of it is left to remove".
+- Point at ⊖ and the photo shows without that change, under the badge **Without Temperature**.
+- Removing is itself a change at the top of the list, so ⌘Z brings it back. Removing a "Remove Temperature" row later gives "Restore Temperature".
 
 **History lasts until you quit,** so it is still there after Previous / Next Photo or closing and reopening the window.
 
@@ -69,7 +70,7 @@ func pick<T: Equatable>(_ now: T, _ before: T, _ after: T) -> T { now == after ?
 |---|---|
 | Sliders | Each one alone |
 | Colour wheels | Each wheel whole |
-| Crop, Black & White | Whole: their values only make sense together |
+| Crop, black & white style | Whole: their values only make sense together. Black & White on or off is separate |
 | Lens blur | Each value alone, but mode and shape together |
 | Vignette, dynamic range | Each value alone |
 | Local edits, by `id` | In both: each value alone, the mask whole. Added by the step: goes if unchanged since, else stays. Deleted by the step: comes back at its old place |
@@ -88,6 +89,10 @@ func pick<T: Equatable>(_ now: T, _ before: T, _ after: T) -> T { now == after ?
 **`UI/HistoryView.swift`** (new): the popover. Hover uses the 0.15 s rest from the preset tiles (Phase 39).
 
 **Also:** `EditorToolbar`, `UndoCommands`, `ShortcutsView`, the badge, the Revert alert ("You can undo this until you quit Photopus."), prd.md, design.md §2, §8, §10.6, §12, and the README.
+
+**`Model/RemovedChange.swift`** (new): the merge. Nothing of a brush stroke that was deleted comes back once more has been painted.
+
+**Delete** is also the shortcut of Delete Edit, which rests while the list is open.
 
 **Without its button** (a customised or hidden toolbar), ⌥⌘Z opens the list from the top right of the canvas.
 
@@ -113,7 +118,7 @@ Each can ship alone.
 
 1. [x] **Visible undo.** Toolbar arrows, tooltips, badge, and history kept until you quit.
 2. [x] **History popover.** Rows, folding, preview, going to a row, keyboard, VoiceOver.
-3. [ ] **Remove This Change.** The merge, `learn()`, ⊖.
+3. [x] **Remove This Change.** The merge, `learn()`, ⊖.
 
 ## Tests
 
@@ -121,14 +126,14 @@ Each can ship alone.
 
 - [x] Going to any row gives exactly that state, with one save. Going back again returns the same state.
 - [x] Folding: same name and target fold; the same slider on another edit doesn't; Auto and its Amount do; presets in a row do; done and undone don't.
-- [ ] Removing the last row equals undoing it.
-- [ ] Removing a middle change keeps later ones, for each line of the merge table.
-- [ ] A slider changed since stays, and a row with nothing left to remove is dimmed.
-- [ ] Removing, then undo, gives back the exact state.
-- [ ] Removing Auto forgets its sample. Removing a preset teaches nothing.
+- [x] Removing the last row equals undoing it.
+- [x] Removing a middle change keeps later ones, for each line of the merge table.
+- [x] A slider changed since stays, and a row with nothing left to remove is dimmed.
+- [x] Removing, then undo, gives back the exact state.
+- [x] Removing Auto forgets its sample. Removing a preset teaches nothing.
 - [x] History returns after Next then Previous Photo, and not if the saved edits changed elsewhere.
 - [x] A preview changes neither `state` nor the steps.
-- [ ] `HardeningTests`: add going to a row (done) and removing to the random actions. Every state still saves and reopens.
+- [x] `HardeningTests`: add going to a row and removing to the random actions. Every state still saves and reopens.
 
 By hand: the toolbar at 900 pt, both arrows with a number field active, previews with lens blur on a RAW photo, VoiceOver.
 

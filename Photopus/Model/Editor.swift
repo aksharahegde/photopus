@@ -20,6 +20,9 @@ final class Editor {
         var amount: Double?
         /// Set on a preset's steps (choosing, Amount and removing it): which preset. Taste leaves out what they changed.
         var preset: String?
+        /// Set when it took another change out, if that matters to Taste.
+        var removed: Removed?
+        enum Removed { case auto, preset }
     }
 
     private(set) var url: URL?
@@ -82,7 +85,9 @@ final class Editor {
     var previewedPreset: String?
     /// History: where its list shows, and the step pointed at, as in `state(afterStep:)`. See docs/phases/phase-44.md.
     var historyPlace: HistoryPlace?
-    var previewedStep: Int?
+    var previewedStep: Int? { didSet { if previewedStep == nil { previewedRemoval = nil } } }
+    /// Its remove button is pointed at: the photo shows without that change.
+    var previewedRemoval: HistoryRow?
     /// Previous or Next Photo: the window opens this one next. See docs/phases/phase-42.md.
     var wantsURL: URL?
     /// Save as Preset… asks for a name.
@@ -179,7 +184,7 @@ final class Editor {
             shown = originalState
         } else if let painting {
             shown[edit: painting.edit].mask.add(painting.stroke)
-        } else if let previewedStep, beforeChange == nil, let then = self.state(afterStep: previewedStep) {
+        } else if let previewedStep, beforeChange == nil, let then = previewedRemoval.flatMap(stateWithout) ?? self.state(afterStep: previewedStep) {
             shown = then
             // The position of a zoomed photo belongs to the crop it has now.
             if viewport.zoom != nil { shown.crop = state.crop }
@@ -312,11 +317,11 @@ final class Editor {
 
     /// Ends a drag as one undo step.
     /// `keepsUnchanged` records a step even when nothing changed, for a preset whose choosing or removing must still show.
-    func commit(_ name: String, learningFrom base: Taste.Base? = nil, preset: String? = nil, amount: Double? = nil, keepsUnchanged: Bool = false) {
+    func commit(_ name: String, learningFrom base: Taste.Base? = nil, preset: String? = nil, amount: Double? = nil, removed: Step.Removed? = nil, keepsUnchanged: Bool = false) {
         guard let before = beforeChange else { return }
         beforeChange = nil
         guard before != state || keepsUnchanged else { return }
-        undoSteps.append(Step(name: name, before: before, after: state, learningFrom: base, amount: amount, preset: preset))
+        undoSteps.append(Step(name: name, before: before, after: state, learningFrom: base, amount: amount, preset: preset, removed: removed))
         redoSteps = []
         lastCommit = .now
         save()
@@ -418,14 +423,14 @@ final class Editor {
     /// Keeps how far you are from the latest Auto that can still be undone. Undoing it, or going back to the original, takes back what was learned.
     private func learn() {
         guard let photoID = state.source?.fingerprint else { return }
-        // A pasted look is another photo's, not a correction to Auto.
+        // A pasted look is another photo's, not a correction to Auto. Removing Auto isn't one either.
         guard let i = undoSteps.lastIndex(where: { $0.learningFrom != nil }), let base = undoSteps[i].learningFrom,
-              !undoSteps[i...].contains(where: { $0.name == Self.revertName || $0.name == Self.pasteName }) else { return taste.forget(photo: photoID) }
+              !undoSteps[i...].contains(where: { $0.name == Self.revertName || $0.name == Self.pasteName || $0.removed == .auto }) else { return taste.forget(photo: photoID) }
         // After Forget What Auto Learned, an Auto from before it doesn't count.
         guard base.generation == taste.generation else { return }
         // A preset is a look, not taste: what its steps changed is left out.
         var kept = state.globalAdjustments
-        for step in undoSteps[(i + 1)...] where step.preset != nil {
+        for step in undoSteps[(i + 1)...] where step.preset != nil || step.removed == .preset {
             for (slider, _) in Taste.sliders { kept[keyPath: slider] -= step.after.globalAdjustments[keyPath: slider] - step.before.globalAdjustments[keyPath: slider] }
         }
         taste.keep(Taste.Sample(photo: photoID, features: Taste.features(base.facts), offset: Taste.offset(kept: kept, base: base),

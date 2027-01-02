@@ -114,6 +114,7 @@ struct EditorWindow: View {
     }
 
     private var previewedStep: String? {
+        if let row = editor.previewedRemoval { return "Without " + row.name }
         guard let end = editor.previewedStep, end != editor.undoSteps.count else { return nil }
         return "Previewing " + (editor.name(ofStep: end) ?? "When Opened")
     }

@@ -92,7 +92,8 @@ struct EditCommands: View {
             if !Self.deleteInText(NSApp.keyWindow?.firstResponder), let id = editor?.shownID { editor?.deleteEdit(id) }
         }
         .keyboardShortcut(.delete, modifiers: [])
-        .disabled(editor?.shownID == nil)
+        // In History, Delete removes the change pointed at.
+        .disabled(editor?.shownID == nil || editor?.historyPlace != nil)
     }
 
     /// While a name or number is being typed, Delete belongs to the text.

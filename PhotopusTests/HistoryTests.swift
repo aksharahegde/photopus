@@ -1,4 +1,5 @@
-import Foundation
+import AppKit
+import SwiftUI
 import Testing
 @testable import Photopus
 
@@ -121,6 +122,125 @@ struct HistoryTests {
         #expect(rows().first == "Auto | Amount 30%" && editor.historyRows.count == 7)
     }
 
+    /// One change taken out of the middle, for each part of the edits. The later changes stay.
+    @Test func removingKeepsLaterChanges() throws {
+        typealias Change = (inout EditDocumentState) -> Void
+        let linear = LocalEdit(name: "Linear", mask: .newLinear), sky = LocalEdit(name: "Sky", mask: .sky, isAuto: true), brush = LocalEdit(name: "Brush", mask: .brush(strokes: [stroke(0)]))
+        var start = EditDocumentState()
+        start.localEdits = [linear, sky, brush]
+        func check(_ name: String, _ change: Change, later: Change, line: Int = #line) {
+            var after = start
+            change(&after)
+            var now = after
+            later(&now)
+            var expected = start
+            later(&expected)
+            #expect(now.removing(from: start, to: after) == expected, "\(name), line \(line)")
+            #expect(after.removing(from: start, to: after) == start, "\(name) as the last change, line \(line)")
+        }
+        let another: Change = { $0.globalAdjustments.tint = 7; $0[adjustments: linear.id].blacks = 3; $0.vignette.radius = 20 }
+        check("slider", { $0.globalAdjustments.exposure = 1 }, later: another)
+        check("noise", { $0.globalAdjustments.noiseReduction = 20 }, later: another)
+        check("wheel", { $0.globalAdjustments.shadowGrade = ToneGrade(hue: 0.5, saturation: 0.5) }, later: another)
+        check("crop", { $0.crop.rotationDegrees = 3 }, later: another)
+        check("range", { $0.dynamicRange = .hdr }, later: another)
+        check("blur", { $0.lensBlur.enabled = true }, later: { $0.lensBlur.falloff = 10 })
+        check("blur shape", { $0.lensBlur.mode = .linear; $0.lensBlur.manualGeometry = .newLinear }, later: { $0.lensBlur.intensity = 10 })
+        check("style", { $0.monochrome.choose(.noir) }, later: { $0.monochrome.enabled = true })
+        check("vignette", { $0.vignette.enabled = true; $0.vignette.intensity = -30 }, later: another)
+        check("local slider", { $0[adjustments: linear.id].contrast = 5 }, later: another)
+        check("name, switch and opacity", { $0.localEdits[0].name = "New"; $0.localEdits[0].isEnabled = false; $0.localEdits[0].opacity = 0.5 }, later: another)
+        check("mask", { $0.localEdits[1].mask = .water }, later: another)
+        check("add", { $0.localEdits.insert(LocalEdit(name: "Added", mask: .subject), at: 1) }, later: another)
+        check("delete", { $0.localEdits.remove(at: 1) }, later: another)
+        check("delete all", { $0.localEdits = [] }, later: { $0.globalAdjustments.tint = 7 })
+        check("move", { $0.localEdits.swapAt(0, 2) }, later: another)
+        check("replace", { $0.localEdits = [LocalEdit(name: "Pasted", mask: .subject)] }, later: { $0.localEdits.append(brush2) })
+        check("stroke", { $0.localEdits[2].mask.add(stroke(1)) }, later: { $0.localEdits[2].mask.add(stroke(2)) })
+    }
+
+    private let brush2 = LocalEdit(name: "Later", mask: .newBrush)
+    private func stroke(_ x: Double) -> BrushStroke { BrushStroke(points: [CGPoint(x: x / 10, y: 0.5)], size: 0.1, hardness: 0.5, opacity: 1) }
+
+    @Test func whatChangedAgainStays() throws {
+        let start = EditDocumentState()
+        var after = start
+        (after.globalAdjustments.exposure, after.globalAdjustments.contrast) = (0.5, 10)
+        (after.lensBlur.mode, after.lensBlur.manualGeometry) = (.radial, .newRadial)
+        after.localEdits = [LocalEdit(name: "Sky", mask: .sky), LocalEdit(name: "Water", mask: .water)]
+        var now = after
+        now.globalAdjustments.exposure = 0.8
+        now.lensBlur.manualGeometry = .newLinear
+        now.localEdits[0].adjustments.tint = 4
+        let left = now.removing(from: start, to: after)
+        #expect(left.globalAdjustments.exposure == 0.8 && left.globalAdjustments.contrast == 0)
+        #expect(left.lensBlur == now.lensBlur, "mode and shape stay together")
+        #expect(left.localEdits == [now.localEdits[0]], "an edit changed since stays, the untouched one goes")
+    }
+
+    @Test func removingARow() async throws {
+        let editor = try await open()
+        func row(_ title: String) throws -> Editor.HistoryRow { try #require(editor.historyRows.first { $0.title == title }) }
+        editor.change("Exposure") { $0.globalAdjustments.exposure = 0.3 }
+        editor.change("Exposure") { $0.globalAdjustments.exposure = 0.6 }
+        editor.change("Contrast") { $0.globalAdjustments.contrast = 10 }
+        editor.change("Tint") { $0.globalAdjustments.tint = 5 }
+        editor.change("Contrast") { $0.globalAdjustments.contrast = 20 }
+        let all = editor.state
+        #expect(editor.historyRows.map(\.canRemove) == [true, true, false, true, false], "the first Contrast no longer shows, and When Opened isn't a change")
+        #expect(editor.historyRows.map(\.start) == [4, 3, 2, 0, 0])
+
+        // Pointing at the button shows the photo without the change.
+        (editor.previewedStep, editor.previewedRemoval) = (2, try row("Exposure ×2"))
+        #expect(editor.visibleState.globalAdjustments == LayerAdjustment(contrast: 20, tint: 5) && editor.state == all)
+        editor.previewedStep = nil
+        #expect(editor.previewedRemoval == nil && editor.visibleState == all)
+
+        editor.remove(try row("Exposure ×2"))
+        #expect(editor.state.globalAdjustments == LayerAdjustment(contrast: 20, tint: 5) && editor.undoSteps.count == 6 && editor.note == "Removed Exposure")
+        let removal = try row("Remove Exposure"), exposure = try row("Exposure ×2")
+        #expect(!exposure.canRemove && removal.detail == "+0.60 → 0.00")
+        editor.remove(exposure)
+        #expect(editor.undoSteps.count == 6, "nothing is left to remove")
+        editor.undo()
+        #expect(editor.state == all)
+        editor.redo()
+        editor.change("Shadows") { $0.globalAdjustments.shadows = 9 }
+        editor.remove(try row("Remove Exposure"))
+        #expect(editor.state.globalAdjustments.exposure == 0.6 && editor.state.globalAdjustments.shadows == 9 && editor.undoSteps.last?.name == "Restore Exposure")
+
+        // An undone row isn't done, so there is nothing to take out. Nor during a drag.
+        editor.go(toStep: 3)
+        let undone = try row("Tint"), done = try row("Exposure ×2")
+        editor.remove(undone)
+        editor.update { $0.globalAdjustments.tint = 50 }
+        editor.remove(done)
+        #expect(editor.undoSteps.count == 3)
+    }
+
+    /// Taking Auto or a preset out isn't a correction of Auto's sliders.
+    @Test func removingTeachesAutoNothing() async throws {
+        let facts = AutoFacts(middle: -2, hasPerson: true, subjects: 1, subjectShare: 0.2, subjectDepth: 0.5, focus: CGPoint(x: 0.4, y: 0.6))
+        let editor = try await open(), clean = editor.state
+        editor.applyAuto(facts)
+        editor.change("Exposure") { $0.globalAdjustments.exposure += 0.3 }
+        let learned = try #require(editor.taste.taste.samples.first)
+
+        editor.choosePreset(try #require(Preset.named("Moody")))
+        editor.change("Vignette") { $0.vignette.radius = 30 }
+        editor.remove(try #require(editor.historyRows.first { $0.name == "Preset Moody" }))
+        let same = try #require(editor.taste.taste.samples.first)
+        #expect(Taste.sliders.allSatisfy { abs(same.offset[keyPath: $0.0] - learned.offset[keyPath: $0.0]) < 1e-9 })
+        #expect(editor.appliedPreset == nil)
+
+        let exposure = editor.state.globalAdjustments.exposure
+        editor.remove(try #require(editor.historyRows.first { $0.name == Editor.autoName }))
+        #expect(editor.taste.taste.samples.isEmpty)
+        #expect(editor.state.globalAdjustments == LayerAdjustment(exposure: exposure) && editor.state.vignette.radius == 30 && editor.state.localEdits == clean.localEdits)
+        editor.undo()
+        #expect(editor.taste.taste.samples.count == 1)
+    }
+
     @Test func historyComesBackWithThePhoto() async throws {
         let first = try await open(), url = try #require(first.url)
         first.change("Exposure") { $0.globalAdjustments.exposure = 1 }
@@ -158,5 +278,37 @@ struct HistoryTests {
         // Nor another photo's, even with the same contents.
         let other = try await open()
         #expect(other.undoSteps.isEmpty)
+    }
+}
+
+/// The keys in the History list, in a window of its own.
+@MainActor @Suite(.serialized)
+struct HistoryCanvasTests {
+    @Test func arrowsReturnAndDelete() async throws {
+        let folder = Fixtures.folder.appending(path: UUID().uuidString), editor = Editor()
+        await editor.load(Fixtures.jpeg, editsFolder: folder)
+        editor.change("Exposure") { $0.globalAdjustments.exposure = 1 }
+        editor.change("Tint") { $0.globalAdjustments.tint = 5 }
+        editor.change("Contrast") { $0.globalAdjustments.contrast = 10 }
+        let window = NSWindow(contentRect: CGRect(x: 100, y: 100, width: 300, height: 300), styleMask: [.titled], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.contentView = NSHostingView(rootView: HistoryView(editor: editor))
+        window.makeKeyAndOrderFront(nil)
+        defer { window.close() }
+        try await Task.sleep(for: .seconds(0.3))
+        func press(_ code: UInt16, _ character: String) async throws {
+            for type in [NSEvent.EventType.keyDown, .keyUp] {
+                window.sendEvent(try #require(NSEvent.keyEvent(with: type, location: .zero, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
+                                                               context: nil, characters: character, charactersIgnoringModifiers: character, isARepeat: false, keyCode: code)))
+            }
+            try await Task.sleep(for: .seconds(0.3))
+        }
+        try await press(125, "\u{F701}")
+        #expect(editor.previewedStep == 2 && editor.undoSteps.count == 3, "down previews the change before")
+        try await press(51, "\u{7F}")
+        #expect(editor.undoSteps.last?.name == "Remove Tint" && editor.state.globalAdjustments == LayerAdjustment(exposure: 1, contrast: 10), "the Mac's Delete key")
+        try await press(125, "\u{F701}")
+        try await press(36, "\r")
+        #expect(editor.undoSteps.map(\.name) == ["Exposure"] && editor.redoSteps.count == 3, "Return goes there")
     }
 }

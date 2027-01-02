@@ -6,6 +6,7 @@ What people using Photopus will notice. Before 1.0, anything may still change, b
 
 - Undo and Redo are in the toolbar. After each one, a short message over the photo says what changed, such as "Undid Exposure · Subject, +0.85 → +0.40".
 - History (the clock in the toolbar, or ⌥⌘Z) lists every change. Point at one to see the photo as it was then, and click to go there. What you went back past stays in the list until you change something.
+- Remove This Change (the minus on a row in History, or Delete) takes out one change and keeps the later ones. Point at the minus to see the photo without it. What you changed again later stays as it is.
 - You can still undo after going to another photo and back, or closing and reopening a window, until you quit Photopus.
 
 ## 1.7.2 (2 January 2027)
