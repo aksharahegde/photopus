@@ -270,6 +270,8 @@ Right after Auto, an "Auto" section with one slider, **Amount**, 0–100%, sits 
 | Right-click | Rename, Duplicate, Turn Off, Reset, Delete |
 | Below the rows | Opacity slider, for local edits only |
 | Many edits | Grows to six rows, then scrolls inside itself |
+| Only Global (Phase 38) | "Change just one part of the photo:" in `.subheadline` secondary, then a 3 × 2 grid of small bordered buttons: Subject, Background, Sky, Brush, Linear, Radial. Dimmed with a tooltip when the mask was not found |
+| Not found, in menus | "Sky (None Found)", dimmed |
 | New edit names | "Subject", then "Subject 2" |
 
 `listRowBackground` did not draw the selection inside a grouped form in testing. [Measured] The preview uses plain rows with their own background, so arrow keys, focus and drag must be added by hand.
